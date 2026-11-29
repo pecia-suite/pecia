@@ -4,15 +4,15 @@
 
 ## Adesso
 
-- **Tappa**: 0.1 · Il guscio (in corso, passo 1 di 7 fatto)
-- **Ultimo passo fatto** (30/11/2026): installati Rust 1.100 e Node 26; creata l'app Tauri in `app/` con la finestra a tre pannelli (libreria, anteprima, strumenti), palette e logo di Pecia, testi in italiano e inglese, icone dal logo. Provata: si compila e si apre, in inglese e in italiano
-- **Prossimo passo**: passo 2, il ponte. Il nucleo in Rust avvia `uv run strumenti/<script>.py --spec` e il pannello destro disegna le opzioni dal JSON (sezione, campo, popup, spunte, info, aiuto, `mostra_se`), con Pulisci come primo strumento
+- **Tappa**: 0.1 · Il guscio (in corso, passo 2 di 7 fatto)
+- **Ultimo passo fatto** (30/11/2026): il ponte. Il nucleo in Rust ha il comando `leggi_opzioni`, che avvia `uv run strumenti/<script>.py --spec`; il pannello destro, cliccando Pulisci o Conta parole, disegna le opzioni (sezioni, popup, campi, spunte, info, aiuto, `mostra_se`). Compilata e avviata l'app (si apre senza errori); **non ho potuto cliccare nella finestra**: la lettura di `--spec` l'ho provata da terminale, il disegno delle opzioni va visto da te
+- **Prossimo passo**: passo 3, libreria ed esecuzione: trascinare i file nella libreria, premere il pulsante dello strumento (oggi disattivato), avanzamento, rapporto nell'anteprima, uscite in una cartella nuova accanto al file, errori in italiano semplice. Gli script Confronta, Correzioni e Indice non hanno ancora `--spec`: va aggiunto (è un'aggiunta, non una riscrittura)
 - **Modello per la prossima sessione**: Sonnet, effort medio (`/model sonnet`, `/effort medium`)
-- **Da provare**: apri `app/src-tauri/target/debug/bundle/macos/Pecia.app` con doppio clic: deve aprirsi la finestra scura con i tre pannelli, in inglese perché il tuo Mac è in inglese. Il file non è nel repository: si ricrea con `npm run tauri build -- --debug --bundles app` dentro `app/` (vedi `app/LEGGIMI.md`)
+- **Da provare**: ricrea l'app (`npm run tauri build -- --debug --bundles app` in `app/`) e aprila: nel pannello destro clicca «Clean up» / «Pulisci»: devono comparire le opzioni (Template, Lingua e convenzione, Virgolette…) con un menu a tendina ciascuna; «‹ Strumenti» torna all'elenco. Il pulsante in fondo è grigio (arriva al passo 3). Serve `uv` installato (c'è sul tuo Mac); incluso nell'app al passo 4
 
 ### Piano della tappa 0.1 (un passo per sessione)
 1. ✅ Guscio: finestra Tauri + Svelte con i tre pannelli, palette, testi IT/EN
-2. Ponte: il nucleo avvia gli script con `--spec`; il pannello destro disegna le opzioni (Pulisci per primo)
+2. ✅ Ponte: il nucleo avvia gli script con `--spec`; il pannello destro disegna le opzioni (Pulisci per primo)
 3. Libreria ed esecuzione: trascinare i file nella libreria; premere il pulsante dello strumento; avanzamento; il rapporto nell'anteprima; uscite in una cartella nuova accanto al file; errori in italiano semplice
 4. Python incluso: uv dentro l'app, Python e librerie preparati al primo avvio; prova su un utente del Mac che non ha mai visto gli script
 5. Primo avvio: scelta del profilo (autore, editore, grafico, tutto) e impostazioni (lingua dell'interfaccia)
@@ -39,6 +39,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 ## Diario
 
 <!-- Una riga per sessione, la più recente in alto: data · cosa è stato fatto · cosa provare -->
+- 2026-11-30 · Tappa 0.1 passo 2: il ponte (`--spec` → pannello opzioni) · aprire Pecia, cliccare Pulisci
 - 2026-11-30 · Tappa 0.1 passo 1: Rust e Node installati, app Tauri con i tre pannelli, IT/EN · aprire Pecia.app
 - 2026-11-29 · Tappa 0 chiusa: repository pubblico su GitHub (pecia-project/pecia) · controllare la pagina del repository
 - 2026-11-29 · Tappa 0 con Claude Code: repository locale, licenza, README, crediti, cartelle, logo (diritti riservati), esempi, script di Pulisci ripuliti in /strumenti e provati; decisioni su font e lingue · provare gli esempi, poi primo commit e pubblicazione

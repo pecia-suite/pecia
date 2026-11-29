@@ -1,16 +1,47 @@
 <script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
   import { linguaDiSistema, testi } from '$lib/testi';
+  import Opzioni, { type Spec } from '$lib/Opzioni.svelte';
 
   const t = testi(linguaDiSistema());
 
   // Strumenti della tappa 0.1 (modulo Testo). Gli altri moduli arrivano nelle tappe successive.
   const strumentiTesto = [
-    { nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto },
-    { nome: t.s_conta, aiuto: t.s_conta_aiuto },
+    { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto },
+    { id: 'conta_parole', nome: t.s_conta, aiuto: t.s_conta_aiuto },
     { nome: t.s_confronta, aiuto: t.s_confronta_aiuto },
     { nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto },
     { nome: t.s_indice, aiuto: t.s_indice_aiuto },
   ];
+
+  // Strumento aperto nel pannello destro: le sue opzioni vengono lette dallo script (`--spec`).
+  let aperto = $state<{ id: string; nome: string } | null>(null);
+  let spec = $state<Spec | null>(null);
+  let errore = $state('');
+  let carico = $state(false);
+  let scelte = $state<Record<string, string>>({});
+
+  async function apri(s: { id?: string; nome: string }) {
+    if (!s.id) return;
+    aperto = { id: s.id, nome: s.nome };
+    spec = null;
+    errore = '';
+    scelte = {};
+    carico = true;
+    try {
+      spec = await invoke<Spec>('leggi_opzioni', { strumento: s.id });
+    } catch (e) {
+      errore = String(e);
+    } finally {
+      carico = false;
+    }
+  }
+  function chiudi() {
+    aperto = null;
+    spec = null;
+    errore = '';
+  }
+
   const moduliFuturi = [t.modulo_stampa, t.modulo_copertina, t.modulo_immagini, t.modulo_mockup];
 </script>
 
@@ -42,6 +73,19 @@
   </main>
 
   <aside class="pannello strumenti">
+    {#if aperto}
+      <button class="indietro" onclick={chiudi}>{t.indietro}</button>
+      <h2 class="titolo-sezione">{aperto.nome}</h2>
+      {#if carico}
+        <p class="aiuto">{t.carico_opzioni}</p>
+      {:else if errore}
+        <p class="errore">{errore}</p>
+        <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
+      {:else if spec}
+        <Opzioni {spec} bind:scelte pulsanteAttivo={false} />
+        <p class="aiuto">{t.scegli_file_per_avviare}</p>
+      {/if}
+    {:else}
     <h2 class="titolo-sezione">{t.strumenti_titolo}</h2>
     <p class="aiuto intro">{t.strumenti_aiuto}</p>
 
@@ -49,9 +93,11 @@
       <h3 class="titolo-modulo">{t.modulo_testo}</h3>
       <ul>
         {#each strumentiTesto as s (s.nome)}
-          <li class="strumento">
-            <span class="nome">{s.nome}</span>
-            <span class="aiuto">{s.aiuto}</span>
+          <li>
+            <button class="strumento" disabled={!s.id} onclick={() => apri(s)}>
+              <span class="nome">{s.nome}</span>
+              <span class="aiuto">{s.aiuto}</span>
+            </button>
           </li>
         {/each}
       </ul>
@@ -63,6 +109,7 @@
         <span class="presto">{t.presto}</span>
       </section>
     {/each}
+    {/if}
   </aside>
 </div>
 
@@ -196,6 +243,13 @@
     padding: 0;
   }
   .strumento {
+    width: calc(100% + 20px);
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -203,11 +257,31 @@
     margin: 0 -10px;
     border-radius: var(--raggio);
   }
-  .strumento:hover {
+  .strumento:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  .strumento:not(:disabled):hover {
     background: var(--rilievo);
   }
   .strumento .nome {
     font-size: 13px;
+  }
+  .indietro {
+    font: inherit;
+    font-size: 12px;
+    color: var(--accento);
+    background: none;
+    border: 0;
+    padding: 0;
+    margin-bottom: 12px;
+    cursor: pointer;
+  }
+  .errore {
+    font-size: 13px;
+    color: #e8a07a;
+    line-height: 1.4;
+    margin-bottom: 10px;
   }
   .futuro {
     display: flex;

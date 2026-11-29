@@ -39,3 +39,4 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 | 2026-11-29 | Tauri + script Python esistenti come motore per la 1.0; Rust per le parti di testo dopo | Arrivare presto a qualcosa di usabile |
 | 2026-11-29 | Mac per la 1.0; Windows, Linux, browser dopo | Contenere le prove |
 | 2026-11-29 | Open source su GitHub, licenza proposta GPL-3 | Aiutare quante più persone possibile |
+| 2026-11-30 | Ponte: il nucleo Rust avvia solo script di un elenco chiuso (pulisci, conta_parole) e cerca `uv` in posti fissi (non nel PATH del Terminale) | L'interfaccia non può far avviare file a piacere; un'app aperta con doppio clic non vede il PATH |

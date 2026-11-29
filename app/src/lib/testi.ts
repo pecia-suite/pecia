@@ -32,6 +32,10 @@ const it = {
   s_indice_aiuto: 'Persone e luoghi con le pagine',
 
   presto: 'Arriva presto',
+  indietro: '‹ Strumenti',
+  carico_opzioni: 'Carico le opzioni…',
+  riprova: 'Riprova',
+  scegli_file_per_avviare: 'Per avviare lo strumento scegli prima un file nella libreria.',
   stato_versione: 'Versione di sviluppo',
 };
 
@@ -68,6 +72,10 @@ const en: Testi = {
   s_indice_aiuto: 'People and places with page numbers',
 
   presto: 'Coming soon',
+  indietro: '‹ Tools',
+  carico_opzioni: 'Loading options…',
+  riprova: 'Try again',
+  scegli_file_per_avviare: 'To run the tool, pick a file in the library first.',
   stato_versione: 'Development version',
 };
 
