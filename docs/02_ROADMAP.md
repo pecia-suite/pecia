@@ -37,6 +37,7 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 7. Scrivania personalizzabile (strumenti spostabili, come Adobe).
 8. Pacchetto facoltativo con i dizionari genovesi.
 9. Ricerca di materiali Poly Haven dentro l'app.
+10. Unità di misura doppie: i formati restano come nello standard (per esempio 6 × 9 in), con tra parentesi l'equivalente nel sistema preferito dall'utente (mm o pollici), e viceversa; impostazione nelle preferenze.
 
 ## Rischi principali
 
