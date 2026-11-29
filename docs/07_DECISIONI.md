@@ -1,0 +1,37 @@
+# Registro delle decisioni
+
+Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una riga nuova invece di cancellare la vecchia.
+
+| Data | Decisione | Perché |
+| --- | --- | --- |
+| 2026-11-29 | Principio 8, «Professionale e universale»: strumenti neutri e standard, il carattere sta nel logo e nell'interfaccia | Pecia deve servire a qualsiasi editore, genere e stile, non riprodurre il gusto di chi l'ha iniziata |
+| 2026-11-29 | Crea copertina (tappa 0.2): 19 impaginazioni riordinate in 9 famiglie, approvate dal curatore; la famiglia Illustrazione va rifatta neutra; il profilo «Italiano» è sostituito da scelte che seguono lo stampatore (codice a barre, editore sul dorso, prezzo) | Niente doppioni né stili personali; KDP, IngramSpark e gli altri hanno regole diverse sul codice a barre |
+| 2026-11-29 | Fiverr resta solo come nome di un formato d'immagine (gallerie Fiverr e Reedsy); «Set Fiverr» diventa «Set completo», «Esporta per social e Fiverr» diventa «Esporta per social e negozi» | Pecia è per tutti, non per una piattaforma |
+| 2026-11-29 | Lingue: italiano e inglese (US e UK) curati a mano; alla 0.5 almeno francese, tedesco, spagnolo e portoghese con convenzioni tipografiche di base, Hunspell, FrequencyWords e LanguageTool | LanguageTool da solo non basta: controlla grammatica e ortografia, ma virgolette, lineette e spazi di ogni lingua li deve sistemare Pulisci |
+| 2026-11-29 | `it_frequenze.json.gz` incluso: è la lista FrequencyWords (OpenSubtitles 2018, CC BY-SA 4.0), verificato voce per voce | Senza, Pulisci corregge meno refusi da solo (prova sul manoscritto d'esempio) |
+| 2026-11-29 | Logo ¶ escluso dalla GPL: tutti i diritti riservati (titolare in CREDITI.md); si può usare senza modifiche per parlare di Pecia; i fork cambiano nome e logo | Fa parte dell'identità visiva personale del curatore |
+| 2026-11-29 | Profili e convenzioni di un editore reale resi generici: profilo «Italiano» (stili) e «Italiano – Dizionario a voci»; convenzione «Italiano – interventi leggeri»; profilo di copertina «Italiano» | Nessun riferimento a clienti nel repository; stesso comportamento |
+| 2026-11-29 | Font: nessuno incluso nell'app; interfaccia con il font di sistema, strumenti con i font installati dall'utente. Alla tappa 0.4, ricerca e installazione con un clic di font liberi (OFL, Apache, UFL) da Fontsource, con il repository GitHub di Google Fonts come riserva; niente API di Google Fonts | App leggera. Stessi font di Google Fonts, ma senza chiave API e senza passare dai server di Google; la licenza si vede prima di installare |
+| 2026-11-29 | Gli script di Pulisci stanno tutti insieme in `/strumenti`, con `dizionari/` e `profili/` accanto; `/strumenti/condivisi` resta vuota per ora | Gli script si chiamano tra loro e cercano dizionari e profili nella propria cartella: spostarli vorrebbe dire riscriverli (vietato prima della 1.0) |
+| 2026-11-29 | File d'esempio generati da uno script (`esempi/genera_esempi.py`), con difetti voluti per le prove | Si rifanno in qualsiasi momento e si sa esattamente cosa contengono |
+| 2026-11-29 | `.gitignore` esclude ovunque DOCX, PDF, IDML, EPUB, progetti Affinity e InDesign, tranne in `/esempi` e `/risorse`, e le uscite degli strumenti | Rete di sicurezza contro i file dei clienti nel repository |
+| 2026-11-29 | File del logo rinominati senza spazi: `risorse/logo/pecia-logo-antracite.png`, `-pergamena.png`, `-trasparente.png` | Nomi senza spazi, sicuri nel codice e sul web |
+| 2026-11-29 | Logo di Pecia: pilcrow serif a doppia asta in blu `#405AFF`, in tre versioni (fondo antracite, fondo pergamena, trasparente) nella cartella `Logo Pecia/`; disposizione con la parola «Pecia» ancora da decidere | Segno editoriale, distinto dal marchio personale; il ¶ da solo regge come icona e foto profilo |
+| 2026-11-29 | Palette di marchio e interfaccia: antracite `#1A1A1A`, pergamena `#EFE6D2`, accento unico blu `#405AFF` (contrasto 3,42 su antracite, 4,10 su pergamena, 5,09 su bianco) | Pochi colori, usati sempre allo stesso modo. Il blu va usato per segni grandi e riempimenti (testo bianco sopra), non per testi piccoli su fondo scuro; colori di stato (errori, avvisi) da definire |
+| 2026-11-29 | Slogan: «A book maker's best friend.» (descrizione dell'organizzazione GitHub e chiusura del README) | Si ricorda subito e si rivolge a tutti: autori, editori, grafici |
+| 2026-11-29 | Organizzazione GitHub: **pecia-project** (nome visualizzato «Pecia»); dominio da scegliere tra pecia.dev e getpecia.org, entrambi liberi al 29/11 | `pecia-app` risulta occupato dall'app spagnola Pecia.app; suffisso neutro e internazionale, che non si confonde con il nome |
+| 2026-11-29 | Nome dell'app: **Pecia**, con il ¶ nel logo | Significato perfetto (produzione standardizzata dei libri nel Medioevo); nessun software né marchio in classe 9/42 trovato; pecia.app (app spagnola di lettura in beta) e account GitHub «pecia» (vuoto) già presi: si usano un altro dominio e un'organizzazione `pecia-app` |
+| 2026-11-29 | Interfaccia: impostazioni comuni InDesign/Affinity con controlli veri, il resto in un elenco testuale; modello interno = IDML | Completezza senza un'interfaccia infinita |
+| 2026-11-29 | Libreria di stili con importazione da IDML, creazione automatica e anteprima dal vivo (testo italiano vero, non lorem ipsum) | Non ricreare gli stili a ogni libro |
+| 2026-11-29 | Griglia di base nell'IDML | Richiesta esplicita |
+| 2026-11-29 | Scheda per l'editore nella 1.0 | Ponte tra autore e impaginatore; funziona anche al contrario |
+| 2026-11-29 | Strumenti per autori nella 1.0: calcolatore di stampa e royalty, requisiti KDP e IngramSpark, pagine iniziali e finali, cartelle da 1800 battute | Molto richiesti, quasi introvabili gratis, codice in buona parte esistente |
+| 2026-11-29 | LanguageTool integrato con un clic, in locale, come Blender | Preflight più forte di quello di Affinity, senza installazioni a mano |
+| 2026-11-29 | Profili al primo avvio (autore, editore, grafico, tutto); scrivania personalizzabile dopo la 1.0 | Ogni utente vede solo ciò che gli serve |
+| 2026-11-29 | Prepara immagini potenziato (anche da cartelle qualsiasi, stampa e web) | Utile ad autori ed editori |
+| 2026-11-29 | Pulisci → IDML nella 1.0, come uscita di Pulisci | Massimo valore per chi impagina |
+| 2026-11-29 | No mini-suite (niente fork di ArtCraft, niente ritocco immagini, niente rimozione sfondo) | Nessuno ha bisogno di un'altra suite fatta male; il progetto è complementare |
+| 2026-11-29 | Blender scaricato dall'app con un clic, mai visibile | Compromesso accettato: usare Blender senza esporlo |
+| 2026-11-29 | Tauri + script Python esistenti come motore per la 1.0; Rust per le parti di testo dopo | Arrivare presto a qualcosa di usabile |
+| 2026-11-29 | Mac per la 1.0; Windows, Linux, browser dopo | Contenere le prove |
+| 2026-11-29 | Open source su GitHub, licenza proposta GPL-3 | Aiutare quante più persone possibile |

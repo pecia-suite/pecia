@@ -1,0 +1,39 @@
+# Istruzioni per Claude Code
+
+Questo file va nella radice del repository. Claude Code lo legge a ogni sessione.
+
+## Il progetto
+
+**Pecia**: app open source per Mac (Windows e Linux dopo) che porta in un'unica interfaccia gli strumenti editoriali di «Pulisci»: pulizia del manoscritto, controlli di stampa, copertine, mockup 3D con Blender, ebook, immagini, esportazione IDML. Pensata per autori, editori e grafici poco tecnici. Leggere `docs/01_VISIONE.md` prima di proporre funzioni nuove.
+
+Documenti in `docs/`: VISIONE, ROADMAP, ARCHITETTURA, STRUMENTI, IDML_E_STILI, RISORSE_E_LICENZE, DECISIONI. Lo stato del lavoro è in `STATO.md`.
+
+## Chi lavora con te
+
+Il curatore del progetto, grafico editoriale. Basi di programmazione rudimentali: non dare per scontato che legga il codice. Spiega cosa hai fatto e cosa deve provare lui in termini di risultato («apri l'app, trascina un .docx, premi Pulisci: deve comparire…»), non di implementazione.
+
+## Come lavorare
+
+- **Lingua**: rispondi in italiano. Interfaccia dell'app in italiano e inglese.
+- **Un passo per sessione**: finisci un pezzo piccolo che si può provare, poi aggiorna `STATO.md` (cosa è fatto, cosa provare, cosa viene dopo). I limiti del piano possono fermare la sessione: lo stato deve permettere di riprendere da zero.
+- **Niente perfezionismo**: segui la roadmap. Le idee nuove vanno in «Dopo la 1.0» di `docs/02_ROADMAP.md`, non nel codice.
+- **Chiedi solo quando la scelta è davvero sua** (gusto, priorità, nomi). Le scelte tecniche con un'opzione standard le fai tu e le scrivi in `docs/07_DECISIONI.md`.
+- **Non riscrivere gli script Python esistenti** prima della 1.0, salvo bug. L'app li avvia con il loro protocollo (`--spec` → JSON delle opzioni; poi esecuzione con le scelte).
+- **Prova prima di dire «fatto»**: ogni strumento ha una prova in `/prove` sui file di `/esempi`. Se non hai potuto provare qualcosa (per esempio la resa con Blender), dillo chiaramente.
+
+## Regole che non si toccano
+
+- **Mai dati di clienti nel repository**: niente manoscritti, copertine o PDF reali. Solo materiale inventato in `/esempi`. Controlla `git status` prima di ogni commit.
+- **Tutto in locale**: nessuna chiamata di rete tranne i download dichiarati (Blender, LanguageTool e Java, materiali Poly Haven, font liberi cercati dall'utente).
+- **Lavora su copie**: non sovrascrivere i file dell'utente; le uscite vanno in cartelle nuove accanto al file di partenza.
+- **Niente operazioni distruttive** sul Mac dell'utente senza chiedere.
+- **Ogni valore che arriva dal sistema va convertito esplicitamente** (lezione di Pulisci 5.6: macOS ha iniziato a restituire numeri come testo).
+- **Licenze**: ogni dipendenza nuova va in `CREDITI.md` con la sua licenza; solo licenze compatibili con GPL-3.
+
+## Qualità dell'interfaccia
+
+- Lo stile di riferimento è Lightroom: libreria a sinistra, anteprima al centro, pannello strumenti a destra.
+- Ogni pannello: sezioni con titolo, una colonna, aiuto in grigio sotto i campi che ne hanno bisogno, righe che compaiono solo quando servono (`mostra_se`).
+- Messaggi d'errore in italiano semplice con cosa fare, mai un traceback.
+- Tipografia curata: è un'app per chi fa tipografia.
+- Professionale e universale: valori predefiniti neutri e standard, mai tarati sul gusto di una persona o sulle abitudini di un cliente. Il carattere sta nel logo e nell'interfaccia (principio 8 di `docs/01_VISIONE.md`).

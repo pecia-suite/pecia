@@ -1,0 +1,91 @@
+{
+  "nome": "Italiano",
+  "lingua": "it-IT",
+  "virgolette": "rispetta",
+  "lineette": "applica",
+  "autore_revisioni": "Pulisci",
+  "stili": {
+    "titolo": "Titoli",
+    "corpo": "Corpo",
+    "corpo_primo": "Corpo (no indent)",
+    "citazione": "Citazione",
+    "trascrizione": "Trascrizione documenti",
+    "didascalia": "Didascalie",
+    "dediche": "Dediche o Ringraziamenti",
+    "firma": "Firma in calce",
+    "firma_ruolo": "Firma in calce (ruolo, data, fonte)",
+    "bibliografia": "Bibliografia",
+    "note": "Note",
+    "autore_frontespizio": "Nome Autore Frontespizio",
+    "titolo_frontespizio": "Titolo Opera Frontespizio",
+    "sottotitolo_frontespizio": "Sottotitolo Frontespizio",
+    "segnaposto_immagine": "Corpo (no indent)",
+    "corsivo": "Corsivo",
+    "maiuscoletto": "Maiuscoletto"
+  },
+  "stili_che_sono_gia_corsivi": [
+    "didascalia",
+    "trascrizione",
+    "dediche",
+    "firma",
+    "firma_ruolo",
+    "citazione",
+    "titolo",
+    "autore_frontespizio",
+    "titolo_frontespizio",
+    "sottotitolo_frontespizio"
+  ],
+  "stili_senza_grassetto": [
+    "titolo",
+    "firma",
+    "firma_ruolo",
+    "autore_frontespizio",
+    "titolo_frontespizio",
+    "sottotitolo_frontespizio",
+    "didascalia",
+    "dediche"
+  ],
+  "titoli_noti": [
+    "ringraziamenti",
+    "dedica",
+    "presentazione",
+    "prefazione",
+    "introduzione",
+    "premessa",
+    "postfazione",
+    "bibliografia",
+    "appendice",
+    "indice",
+    "note",
+    "epilogo",
+    "prologo",
+    "conclusioni",
+    "nota dell'autore",
+    "nota del curatore",
+    "fonti",
+    "sitografia"
+  ],
+  "stima_pagine": {
+    "riferimento": "romanzo di 86 pagine, 14×21 cm, EB Garamond 12",
+    "caratteri_pagina": 1750,
+    "caratteri_pagina_citazioni": 1500,
+    "caratteri_pagina_note": 2600,
+    "pagine_per_immagine": 0.5,
+    "pagine_per_capitolo": 2.8,
+    "pagine_fisse": 10,
+    "formato_mm": [
+      140,
+      210
+    ]
+  },
+  "immagini": {
+    "colore": "grigio",
+    "gabbia_mm": [
+      101,
+      159
+    ],
+    "dpi": 300,
+    "dpi_minimo": 200
+  },
+  "convenzione": "leggero"
+}

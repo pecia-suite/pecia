@@ -1,0 +1,51 @@
+# Roadmap fino alla prima release pubblica
+
+*Ultimo aggiornamento: 29 novembre 2026*
+
+Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla successiva solo quando la precedente funziona. Prima Mac, poi gli altri sistemi.
+
+## Le tappe
+
+| Tappa | Cosa introduce | Si chiude quando | Stima |
+| --- | --- | --- | --- |
+| **0 · Preparazione** | Nome, repository GitHub, licenza GPL-3, file CREDITI, script di Pulisci 5.7 ripuliti da dati e percorsi personali, copertine e manoscritti d'esempio inventati | Il repository è pubblico (anche quasi vuoto) e nessun file contiene lavori di clienti | 1 settimana |
+| **0.1 · Il guscio** | App Tauri per Mac con libreria, anteprima e pannello strumenti; scelta del profilo al primo avvio; Python incluso (uv); dentro l'app: Pulisci, Conta parole, Confronta documenti, Elenco correzioni, Indice dei nomi | Pulisci e Conta parole funzionano da dentro l'app su un Mac che non ha mai visto gli script | 3–4 settimane |
+| **0.2 · Stampa e immagini** | Controlla PDF, Gabarit copertina, Crea copertina (impaginazioni riordinate in 9 famiglie, scelte che seguono lo stampatore: vedi 04_STRUMENTI), Crea ebook; Prepara immagini potenziato; tre strumenti nuovi: Esporta per social e negozi, Miniatura in negozio, Palette dalla copertina | Un libro va dal PDF impaginato a copertina, ebook e immagini pronte senza uscire dall'app | 2–3 settimane |
+| **0.3 · Mockup** | Blender scaricato dall'app con un clic; Copertina 3D e Mockup 2D; anteprima Lampo nel pannello; coda dei lavori (la resa finale gira mentre si lavora) | Una persona poco tecnica arriva da sola dalla copertina al set completo di immagini | 2–3 settimane |
+| **0.4 · IDML e stili** | Pulisci → IDML (formato, margini, griglia di base, stili, pagine mastro, sezioni, testo scorso, note vere, campioni colore, segnaposti dell'indice, stile del sommario); libreria di stili con importazione da IDML, creazione automatica e anteprima dal vivo; **font**: l'app usa i font già installati sul Mac, segnala quelli che mancano a uno stile o a un IDML e li cerca e installa con un clic da un catalogo di font liberi (vedi docs/06_RISORSE_E_LICENZE.md) | L'IDML di un libro vero si apre in InDesign e in Affinity; si sa per iscritto cosa arriva in Affinity e cosa no; un font mancante si installa senza uscire dall'app | 5–7 settimane |
+| **0.5 · Lingua e autori** | LanguageTool integrato (un clic, in locale); **altre lingue** oltre a italiano e inglese US/UK (almeno francese, tedesco, spagnolo, portoghese): convenzioni tipografiche di base per ciascuna (virgolette, lineette, spazi), dizionari Hunspell di LibreOffice e liste di frequenza FrequencyWords, grammatica da LanguageTool; EPUBCheck in Crea ebook; strumenti per autori: Scheda per l'editore, Calcolatore di stampa e royalty, Requisiti KDP e IngramSpark, Pagine iniziali e finali; cartelle da 1800 battute in Conta parole | Un autore prepara il pacchetto per l'editore e il file per KDP senza aiuto; un manoscritto francese o tedesco esce pulito con le virgolette giuste | 4–5 settimane |
+| **0.9 · Beta privata** | 3–5 colleghi la provano; correzioni; prova automatica di ogni strumento su file d'esempio; decisione sulla firma Apple; README in italiano e inglese con video breve | Nessun tester ha bisogno di chiedere come si installa o come si usa uno strumento | 2–3 settimane |
+| **1.0 · Release pubblica** | Pacchetto per Mac su GitHub, pagina del progetto, annuncio | — | — |
+
+**Totale stimato: 19–26 settimane, cioè 4½–6 mesi.**
+
+### Su cosa si basa la stima
+
+- Tempo volontario, in sessioni con Claude Code entro i limiti d'uso (che rallentano: si lavora a sessioni distribuite, non a sprint).
+- La tappa più incerta è la 0.4: la specifica completa dell'IDML non è più pubblicata da Adobe, si lavora dal cookbook dell'SDK di InDesign e da file d'esempio. Può allungarsi.
+- Le stime non includono imprevisti di macOS (come il pulsante della finestra che a novembre 2026 ha iniziato a restituire testo invece di numeri).
+- Con più tempo o limiti d'uso più ampi i tempi si accorciano; la sequenza resta la stessa.
+
+## Dopo la 1.0 (solo se c'è pubblico)
+
+1. Versione Windows, poi Linux.
+2. Immagini piazzate dentro l'IDML.
+3. Imposizione a segnature (per chi rilega a mano).
+4. Codice a barre ISBN generato in locale.
+5. Passaggio in Rust delle parti di testo più usate, per alleggerire.
+6. Versione nel browser per chi ha un server (Docker), con interfaccia che si adatta al telefono per consultare rapporti e mockup.
+7. Scrivania personalizzabile (strumenti spostabili, come Adobe).
+8. Pacchetto facoltativo con i dizionari genovesi.
+9. Ricerca di materiali Poly Haven dentro l'app.
+
+## Rischi principali
+
+| Rischio | Cosa succede | Come evitarlo |
+| --- | --- | --- |
+| Perfezionismo | La 1.0 non esce mai | Si pubblica quando le tappe sono raggiunte; le idee nuove vanno in «Dopo la 1.0» |
+| App non firmata da Apple | macOS dice «danneggiata» o «sviluppatore non identificato» e molti si fermano | Abbonamento Apple Developer (a pagamento, annuale) oppure pagina di istruzioni illustrata: si decide alla 0.9 |
+| macOS cambia qualcosa | Uno strumento smette di funzionare in silenzio | Prova automatica di ogni strumento prima di ogni release |
+| Blender o LanguageTool cambiano | I mockup o il controllo si rompono | Versioni fisse e provate, aggiornate solo con l'app |
+| Troppe richieste | La manutenzione diventa un lavoro | README chiaro sul progetto volontario; segnalazioni con un modulo guidato |
+| Limiti d'uso dell'IA | Le sessioni si fermano a metà | Un passo per sessione, STATO.md sempre aggiornato |
+| Dati dei clienti nel repository | Un manoscritto finisce pubblico | Cartelle di prova fuori dal repository (.gitignore), controllo prima di ogni pubblicazione |

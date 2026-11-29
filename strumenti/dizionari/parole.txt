@@ -1,0 +1,2 @@
+# Parole da non segnalare mai come errori: una per riga (nomi, termini, dialetto).
+# Le righe che iniziano con # sono note e vengono ignorate.

@@ -1,0 +1,509 @@
+NOTA DI PECIA: questo è il manuale di Pulisci 5.7, la raccolta di azioni rapide del Finder da cui nasce Pecia.
+Descrive cosa fanno gli script in /strumenti. Le parti su installazione, azioni rapide e cartelle in
+Application Support non valgono per Pecia: l'app avvierà gli script da sola (tappa 0.1).
+Il genovese (dizionari ligure, liguria_e_popolare.txt) e i profili di editori reali non sono inclusi.
+
+STRUMENTI DI IMPAGINAZIONE – azioni rapide del Finder
+(Pulisci, Conta parole, Prepara immagini, Controlla PDF, Mockup, Gabarit copertina, Crea ebook)
+
+INSTALLAZIONE (una volta sola, e ogni volta che arriva una versione nuova)
+1. Apri Terminale (Spotlight: "Terminale").
+2. Incolla questa riga e premi Invio:
+      bash <cartella Pulisci>/installa.sh
+   Oppure, più semplice: doppio clic su «Installa (doppio clic).command» nella cartella Pulisci.
+   Se dopo un aggiornamento un'azione nuova non compare nel menu: tasto destro → Azioni rapide →
+   Personalizza…, chiudi la finestra delle impostazioni e riprova.
+   Alla fine prova anche la finestra delle opzioni: se scrive «ok», tutte le azioni la useranno.
+
+LA FINESTRA DELLE OPZIONI
+Pulisci, Conta parole, Prepara immagini, Mockup, Gabarit, Crea ebook, Crea copertina e Copertina 3D aprono
+una finestra
+con le scelte prima di partire. Stesso stile per tutti: in alto il nome dello strumento e del file, poi le
+scelte divise in sezioni con il titolo, una colonna, etichette a destra, un aiuto in grigio sotto i campi
+che ne hanno bisogno; in basso «Annulla» (o Esc) e il pulsante che parte (o Invio). Le righe che non
+servono non compaiono (es. lo spessore del foglio solo con «Tipografia», le alette solo con le alette) e la
+finestra è alta quanto serve: in Crea copertina e Copertina 3D cambia altezza a ogni scheda.
+Ricorda le ultime scelte (tranne le pagine del mockup e il numero di pagine del gabarit).
+Se su un Mac la finestra non si aprisse, le stesse domande arrivano una alla volta.
+
+PULISCI – prepara il manoscritto per Affinity
+- Tasto destro sul manoscritto (.docx, .doc, .odt, .rtf o PDF) → Azioni rapide → Pulisci.
+- Nella finestra:
+    Template (stili)       quale profilo usare (nomi degli stili, stima delle pagine)
+    Lingua e convenzione
+      Italiano – interventi leggeri: virgolette e trattini dell'autore restano
+         com'erano; si sistemano solo le cose sicure (virgolette e apostrofi dritti → tipografici,
+         spazi, puntini, accenti sbagliati tipo «perchè», trattino degli incisi → lineetta « – »)
+      Italiano – norme editoriali complete: virgolette uniformate a « » (e “ ” dentro),
+         lineette proposte come revisioni
+      Inglese (US): “ ” (e ‘ ’ dentro), incisi con la lineetta lunga chiusa «word—word»,
+         dizionario americano, segnala le grafie britanniche (colour → color)
+      Inglese (UK): ‘ ’ (e “ ” dentro), incisi « – », dizionario britannico, segnala le grafie
+         americane (color → colour)
+    Virgolette            «Come da convenzione», oppure rispetta quelle dell'autore, oppure uniforma
+                          a « », “ ” o ‘ ’ a scelta (utile se il cliente ha una preferenza)
+    Modifiche             correzioni sicure subito e il resto come revisioni (normale), oppure TUTTO
+                          come revisioni: il cliente vede e approva ogni singola modifica
+    Ortografia e coerenza commenti nel .docx e nel rapporto / solo nel rapporto / non controllare
+- Dopo qualche secondo il Finder mostra la cartella «<nome> – Pulisci» con:
+    <nome>_pulito.docx    → testo pulito con gli stili del template
+    <nome>_rapporto.txt   → convenzione usata, cosa è stato fatto, cosa controllare, stima delle
+                            pagine, sostituzioni di stile da fare in Affinity
+    immagini/             → le immagini del manoscritto, numerate come i segnaposto [IMG nn]
+- I .doc, .odt e .rtf vengono convertiti da soli se è installato LibreOffice.
+- Riconosce da solo, oltre a titoli e corpo:
+    titoli su due livelli (sezioni grandi e titoli degli articoli in grassetto/corsivo):
+      i grandi vanno in «Titoli parte» (se il template non lo ha, arriva come stile nuovo)
+    righe di fonte in fondo all'articolo («Apparso su “Il Giornale” del…», «Pubblicato in…»)
+      → Firma in calce (ruolo, data, fonte)
+    didascalie: il testo subito dopo un'immagine e staccato dal resto, anche se è in tondo
+      e della stessa grandezza del corpo
+    frontespizio anche senza salto pagina, dedica ed esergo nelle pagine iniziali
+- Controlla anche ortografia e coerenza. Commenta in Word solo i probabili refusi
+  (terrra → terra, bamini → bambini, inun → in un) e le parole scritte in modi diversi nello
+  stesso libro (Lopez / López, Gio Batta / Giobatta). Dialetto (creuza, piggiâ, figieu: il genovese
+  lo riconosce dai dizionari Frisoni e Casaccia, vedi IL GENOVESE),
+  parole composte o derivate (poggiapiatti, carducciano), termini ed esclamazioni vanno solo
+  nel rapporto, in elenchi separati: si scorrono in un minuto. Anche le ripetizioni volute
+  («via via», «fresca fresca», «se c’era era») non vengono più commentate.
+  Dizionari: italiano, inglese (US e UK), spagnolo. Le citazioni in un'altra lingua
+  vengono riconosciute da sole. NON controlla la grammatica e i refusi che sono
+  parole vere («a» invece di «al»): quelli restano da leggere.
+
+MANOSCRITTI IN PDF
+- Pulisci e Conta parole leggono direttamente i PDF che hanno il testo selezionabile (quelli
+  esportati da Word, Pages, Google Docs, LibreOffice). Non serve convertirli.
+- Ricostruisce paragrafi, corsivi, grassetti, titoli, note con i loro richiami e immagini;
+  toglie numeri di pagina e testatine. Provato su un manoscritto vero: stessi stili del
+  .docx, una sola riga in più divisa in due paragrafi.
+- Da controllare a occhio: nel PDF un a capo può essere un paragrafo nuovo o solo una riga
+  andata a capo a mano. Il rapporto lo ricorda.
+- Rinominare il file da .pdf a .docx NON funziona: sono formati diversi, Word non lo apre.
+- Se il PDF è una scansione (pagine fotografate, il testo non si seleziona) serve prima l'OCR:
+  meglio chiedere al cliente il file originale. Se il cliente ha il .docx, chiedi sempre quello:
+  è più fedele di qualunque PDF.
+- Evita i convertitori online per i manoscritti inediti: il testo finisce sui loro server.
+
+CONTA PAROLE – i numeri per il preventivo
+- Tasto destro sul manoscritto (.docx, .doc o PDF) → Azioni rapide → Conta parole.
+- Nella finestra: template e LINGUA E CONVENZIONE (le stesse di Pulisci: il conteggio «dopo
+  Pulisci» è fatto con quella), e se vuoi le tue tariffe (per 1000 parole, per pagina, per
+  immagine, per tabella) e il formato su cui fare il conto delle pagine.
+- Non crea il .docx pulito e non tocca il manoscritto: si apre solo «<nome>_preventivo.txt» con
+    parole come le conta Word (testo, note, totale) prima e dopo Pulisci, battute e cartelle
+    capitoli, paragrafi, note, tabelle, citazioni, didascalie…
+    immagini e quali sono troppo piccole per la stampa
+    pagine stimate con il template e in altri formati (5×8, 5,5×8,5, 6×9, 14×21, A5, 17×24)
+    stato del manoscritto: revisioni non accettate, commenti, righe vuote, salti pagina, tab,
+    font diversi, refusi probabili, grafie US/UK mescolate: quanto lavoro di pulizia serve
+    il conto del preventivo, se hai scritto le tariffe
+
+PREPARA IMMAGINI – le immagini pronte per la stampa
+- Tasto destro sulla cartella «immagini» creata da Pulisci, su alcune immagini, oppure direttamente sul
+  manoscritto (.docx, .doc, .odt, .rtf, PDF) → Azioni rapide → Prepara immagini.
+  Dal manoscritto le immagini vengono estratte nell'ordine del testo, con gli stessi numeri dei segnaposto
+  [IMG nn] di Pulisci.
+- Nella finestra (ricorda le ultime scelte):
+    Template       la gabbia del testo a cui adattarle (dal profilo)
+    Colore         scala di grigi per la stampa in bianco e nero, oppure a colori come sono
+    Immagini piccole  lasciarle come sono, oppure portarle a 300 dpi a piena gabbia (ingrandimento con un
+                   filo di nitidezza, fino a ×4: non aggiunge dettaglio, il rapporto dice quanto sono state
+                   ingrandite e qual è la loro risoluzione vera)
+    Ritocco        nessuno, oppure livelli automatici leggeri (utile sulle scansioni spente)
+- Crea «immagini – stampa» (o «<manoscritto> – immagini stampa»): TIFF senza perdita e senza trasparenza,
+  con i dpi impostati in modo che in Affinity entrino già nella gabbia.
+- Il rapporto dice per ognuna la risoluzione a piena gabbia, quali sono troppo piccole (con la misura massima
+  a 300 e a 200 dpi), quali sono state ingrandite e se qualcosa non si è potuto estrarre.
+
+CONTROLLA PDF – controlla il libro impaginato prima di mandarlo
+- Esporta il PDF da Affinity: pagine singole o doppie pagine vanno bene tutte e due (le doppie pagine le
+  divide da solo e i numeri di pagina del rapporto sono quelli veri). Vale anche per Mockup, Indice dei
+  nomi e Crea ebook. Il capolettera non crea più falsi refusi («N» + «on poche» = «Non poche»).
+- Seleziona il PDF e il .docx che hai importato (Cmd+clic su tutti e due),
+  tasto destro → Azioni rapide → Controlla PDF.
+  Se selezioni solo il PDF, ti chiede se vuoi scegliere il .docx o fare solo i controlli sul PDF.
+- Si apre «<nome PDF>_controllo.txt» (salvato accanto al PDF). In cima c'è il riassunto «IN BREVE».
+  Controlla: testo perso, cambiato o spostato rispetto al .docx; note in sequenza;
+  virgolette aperte e mai chiuse; caratteri incoerenti; parole spezzate tra due pagine;
+  ortografia e coerenza sul testo finale (con le pagine);
+  righe isolate; pagine e fogli bianchi; multipli di 4/8/16; font non incorporati;
+  immagini RGB o sotto i 300 dpi; titolo e autore nei metadati; colophon (© e ISBN, con la verifica
+  della cifra di controllo).
+- Spaziatura e colore del testo: righe lasche (spazi tra le parole oltre il doppio della media del
+  libro, si vedono i «buchi»), righe strette, la stessa parola all'inizio o alla fine di tre righe di
+  fila, ultime righe di paragrafo con una sola parolina. Con la pagina e l'inizio della riga.
+- Ortografia: una parola che esiste solo in un'altra lingua ma è a una lettera da una parola italiana
+  («inteligente», «postra») ora viene segnalata come refuso.
+- «Probabile» nel rapporto = verifica a occhio: il controllo si basa sulla posizione delle righe.
+
+ELENCO CORREZIONI – dalla bozza annotata alla lista delle cose da fare
+- Quando il cliente o l'editore ti rimanda il PDF con i commenti (Anteprima, Acrobat, Reader, iPad…):
+  tasto destro sul PDF → Azioni rapide → Elenco correzioni.
+- Si apre nel browser una lista da spuntare: pagina, tipo (nota, da togliere, da inserire, da
+  sostituire, evidenziato…), cosa fare («sostituisci "sirena" con "campana"») e la frase intorno, con
+  la parola evidenziata. Cerca in Affinity due o tre parole di quella frase e sei al punto giusto.
+- Le spunte restano anche se chiudi e riapri la pagina. C'è anche la versione .txt da girare.
+- Dopo aver corretto: esporta il PDF nuovo e fai Controlla PDF su vecchio + nuovo per verificare che
+  siano entrate tutte (e nient'altro).
+
+(Il correttore automatico usa anche una lista di frequenza dell'italiano: dizionari/it_frequenze.json.gz.)
+
+CONFRONTA DOCUMENTI – due versioni pulite a confronto
+- Pulisci lo stesso manoscritto due volte (per esempio «Ortografia: solo rapporto» = prudente, e
+  «Ortografia: commenti» o «Tutto come revisioni» = spinto), poi seleziona i DUE .docx in Finder →
+  tasto destro → Azioni rapide → Confronta documenti. I file sono messi in ordine alfabetico: [1] è
+  il primo, [2] il secondo (i nomi sono scritti in cima al rapporto).
+- Si apre «<primo>__<secondo>_differenze.txt»: sostituzioni più frequenti, poi ogni differenza con la
+  frase in entrambe le versioni (le parole che cambiano sono tra [[ ]]), lo stile del paragrafo e la
+  riga da cercare; infine differenze di solo stile e commenti presenti in una sola versione.
+- Si confronta il testo con tutte le revisioni accettate, note comprese. Il controllo finale a mano
+  si fa sul documento spinto: dove la correzione non convince, la si annulla.
+
+INDICE DEI NOMI – persone e luoghi con le pagine
+- Tasto destro sul PDF impaginato → Azioni rapide → Indice dei nomi.
+- Primo giro: trova da solo i nomi propri e crea «<nome>_indice_voci.txt» (da ripulire: cancella le
+  righe sbagliate, unisci le varianti sulla stessa riga «Rossi, Mario = Mario Rossi») e un primo
+  «<nome>_indice.txt».
+- Secondo giro: seleziona il PDF + il file delle voci ripulito → indice esatto, con le pagine stampate
+  raggruppate (33–35) e le lettere A, B, C… Si incolla in Affinity in uno stile con la tabulazione a
+  destra e i puntini di guida.
+- Dopo l'ultima correzione rilancialo: le pagine si ricalcolano da sole.
+- Al primo giro unisce da solo «Barilli Renato» (come in bibliografia) a «Barilli, Renato».
+
+CONFRONTA DUE VERSIONI (dopo un giro di correzioni)
+- Seleziona il PDF vecchio e quello nuovo (Cmd+clic), tasto destro → Azioni rapide → Controlla PDF.
+- Si apre «<nome nuovo>_confronto.txt»: ogni parola cambiata, tolta, aggiunta o spostata, con la
+  pagina di prima e quella di adesso, e da quale pagina l'impaginazione si è spostata.
+  Serve per verificare che siano entrate tutte le correzioni e nient'altro.
+- Il PDF più vecchio lo riconosce dalla data del file.
+
+MOCKUP – immagini per presentare il libro (portfolio, negozi, social)
+- Tasto destro sul PDF impaginato → Azioni rapide → Mockup.
+- Nella finestra:
+    doppie pagine: 4 (griglia 2×2), 2 (affiancate) o 1 (una sola, grande)
+    pagine: vuoto = scelte in automatico (apertura di capitolo, immagine, note, testo pieno),
+            oppure scrivi i numeri (es. 8, 20, 42, 60)
+    sfondo: dalla tavolozza, «Trasparente (PNG)», oppure un codice hex (se lo scrivi vale quello)
+    (il PDF può essere esportato anche a doppie pagine: le divide da solo)
+    formato: orizzontale 1280×769 per le gallerie di Fiverr e Reedsy (+ PNG 4000×2403, il loro massimo),
+             quadrato 1080×1080, verticale 4:5 1080×1350 (portfolio, Instagram)
+    carta avorio o bianca; copertina grigia, antracite, chiara o brossura (senza bordo);
+    ombra morbida/marcata/nessuna; doppie pagine dritte o leggermente ruotate
+- Accanto al PDF trovi «<nome>_mockup_<doppie>_<formato>.png» (grande) e «….jpg» (da pubblicare).
+  Con lo sfondo trasparente escono due PNG («…_trasparente.png» e «…_trasparente_piccolo.png»):
+  libro e ombre su fondo trasparente, da mettere su qualunque sfondo in Affinity o Canva.
+
+GABARIT COPERTINA – la copertina aperta per ogni stampatore e legatura
+- Tasto destro sull'immagine del fronte → Azioni rapide → Gabarit copertina.
+- Nella finestra: Stampa (KDP, IngramSpark, Lulu, Tipografia) e Legatura (brossura, brossura con alette,
+  copertina rigida, sovraccoperta), formato, pagine, carta.
+  Se hai il template ufficiale dello stampatore scrivi anche «Dorso dal template» e/o «Misure totali template»:
+  vincono sui calcoli (se le misure totali non tornano, la differenza va sul dorso e il rapporto lo dice).
+- Cosa sa fare (misure dalle guide ufficiali, ottobre 2026):
+    KDP          brossura: abbondanza 3,2 mm, dorso pagine × spessore carta, testo sul dorso da 79 pagine
+                 rigida: rimbocco 15 mm, cartoni pagina + 5 mm / + 6 mm, cerniera 10 mm senza testi,
+                 dorso STIMATO (blocco + 4,8 mm): confrontalo con il template KDP
+    IngramSpark  brossura: abbondanza 3,2 mm, sicurezza 6 mm, testo sul dorso da 48 pagine; il dorso esatto
+                 c'è solo nel loro template (senza, è una stima)
+                 rigida: rimbocco 16 mm, cartoni pagina − 4,7 mm / + 6,35 mm, cerniera 13 mm per lato
+                 sovraccoperta: alette 83 mm, pieghe 6 mm, piatti pagina + 11 mm / + 6,35 mm (fino a 6,14×9,25")
+    Lulu         brossura: dorso = pagine/444 + 0,06", sicurezza 12,7 mm, testo sul dorso oltre le 80 pagine
+                 rigida e sovraccoperta: dorso dalla tabella Lulu, il resto dalle misure totali del loro template
+    Tipografia   brossura, alette (scrivi la larghezza), cartonato e sovraccoperta con valori tipici:
+                 chiedi sempre misure o template alla tipografia
+- Accanto all'immagine trovi:
+    <nome>_gabarit.pdf  la copertina aperta alla misura esatta: rifilo e pieghe, abbondanza o rimbocco,
+                        dorso, cerniere, alette, margini di sicurezza, riquadro del codice a barre con la
+                        linguetta del prezzo
+- Margini e codice sono gli stessi di Crea copertina (5 mm dal rifilo, 2,5 mm dalle pieghe del dorso,
+  riquadro 40 × 24 mm + linguetta 7 mm): più prudenti dei minimi degli stampatori, che restano scritti nel
+  file delle misure. Con IngramSpark resta la loro area del codice (lo mettono loro).
+    <nome>_tela.png     tela a 300 dpi con il fronte già piazzato, il resto del colore del bordo
+    <nome>_misure.txt   tutte le misure pannello per pannello, la fonte e cosa verificare
+
+CREA COPERTINA 2.1 – la copertina intera già impostata, da rifinire in Affinity
+- Nel Finder seleziona insieme le immagini (copertina, logo, eventuale illustrazione di quarta o foto
+  dell'autore), il PDF dell'interno e, se vuoi, un .txt con i testi → tasto destro → Azioni rapide →
+  Crea copertina. Basta anche solo un'immagine: formato e pagine li scrivi nella finestra.
+- Una sola finestra con sette schede brevi, una colonna ciascuna, sezioni con il titolo e un aiuto in grigio
+  sotto i campi che ne hanno bisogno. Tutto è già proposto dai file e dall'ultima volta; le righe che non
+  servono non compaiono e quelle sotto salgono (es. «HEX» solo con il colore personalizzato, «Numero
+  d'uscita» solo nella Griglia di collana, le alette solo con la legatura con alette).
+    Immagini           per ogni immagine l'anteprima, il nome e un menu «come usarla»: Copertina, Quarta (a
+                       destra di codice e prezzo), Seconda illustrazione (Vignetta), Foto dell'autore, Logo, Non
+                       usare. Il ruolo è già indovinato: i nomi dei file non contano. «Aggiungi immagine…» apre il
+                       selettore del Mac per aggiungere fino a 4 immagini dimenticate nel Finder (un'illustrazione
+                       di quarta, la foto dell'autore, il logo). Poi fondo dei disegni, inquadratura, colore del
+                       disegno (solo con un disegno a una tinta), foto dell'autore in bianco e nero o a colori.
+    Stampa             stampatore, legatura, alette; formato e pagine (dal PDF interno), carta; misure dal
+                       template ufficiale (facoltative, vincono sui calcoli).
+    Impaginazione      profilo editore, impaginazione del fronte e le sue opzioni, verso del testo sul dorso.
+    Colori             fondo e titolo, con il quadratino che mostra il colore.
+    Caratteri          carattere e stile del titolo, carattere e stile dei testi. In cima alla tendina i
+                       caratteri consigliati che hai installato (graziati, senza grazie, da titolo), poi tutti
+                       gli altri; un consigliato che installi più avanti sale da solo in cima. «Stile» elenca i
+                       pesi e i corsivi veri della famiglia (Light, Book, Medium, Demi Bold, Italic…).
+    Testi              titolo, sottotitolo, autore (collana, numero, a cura di, nota quando servono), citazione,
+                       testo di quarta, note sull'autore: letti dal .txt e modificabili lì. Se non c'era un .txt,
+                       i testi scritti si salvano accanto come <nome>_testi_copertina.txt.
+    Quarta e codice    editore, prezzo (scrivi «16»: diventa «€ 16,00»), ISBN, posizione del codice, credito,
+                       testi delle alette.
+- Testo sul dorso: dall'alto verso il basso (uso attuale, ISO e KDP: libro sdraiato col fronte in su, si
+  legge dritto). Il verso opposto resta disponibile. (Nella 1.3 la scelta «uso italiano» rimaneva ricordata:
+  era quella che capovolgeva il dorso.)
+- Impaginazioni del fronte:
+    Classica illustrata  autore in maiuscolo spaziato, titolo nel colore d'accento, sottotitolo e nota,
+                         al centro il disegno libero, in basso «a cura di» e il logo.
+    Classica con foto    la stessa struttura con la foto in un filetto sottile, su fondo avorio.
+    Immagine al vivo     foto a tutta pagina, con una sfumatura scura per leggere il titolo
+    Riquadro / Cornice   immagine in un riquadro su fondo pieno (Cornice: dentro un filetto a 5 mm dal rifilo)
+    Collana              fascia di colore in alto con collana, autore e titolo, immagine sotto
+    Fascia               immagine in alto, testi sotto
+    Tipografica          titolo protagonista, immagine piccola
+    Vignetta             fondo pieno e illustrazione libera; testi sopra o sotto; anche due disegni
+    Biblioteca           doppio filetto e linea divisoria, autore in corsivo, titolo maiuscolo spaziato
+    Bianca               carta bianca, quadrato di colore, testi allineati a sinistra
+  Nuove (2.0, dalle copertine 2025–26):
+    Titolo gigante       il titolo riempie il fronte (maiuscolo, interlinea stretta); con una foto, la foto
+                         al vivo sotto e il logo in alto a destra. Sta bene con caratteri forti (Anton,
+                         Bebas Neue, Oswald) o un graziato nero. Si legge anche in miniatura su Amazon.
+    Titolo verticale     titolo grande lungo il lato esterno, a sinistra autore e immagine in un pannello.
+    Griglia di collana   schema fisso: collana e numero d'uscita in alto con un filetto, autore e titolo
+                         sulla griglia, filetto e logo in basso. Cambia solo il colore: per Ancora/Oblò o serie.
+    Oggetto unico        campo di colore e un solo soggetto al centro ottico, testi piccoli e precisi.
+    Archivio in bicromia la foto diventa a due tinte (inchiostro + carta) con grana leggera: il colore scelto,
+                         se scuro, è l'inchiostro. Salvata accanto come <nome>_bicromia.jpg.
+    Immagine stirata     la parte alta della foto resta, poi i pixel si allungano fino in fondo (pixel
+                         stretch); i testi stanno nella parte stirata. Salvata come <nome>_stirata.jpg.
+                         Con un disegno su fondo bianco diventa «Vignetta».
+    Galleria             dipinto o foto in un passe-partout chiaro su parete di colore, didascalia sotto
+                         allineata a sinistra come in un museo.
+    Tondo                immagine ritagliata in un cerchio (o disco di colore con il disegno sopra).
+- Regole comuni (le stesse in tutte, scritte in copertina.py: REGOLE, MARGINI, RICETTE):
+    margini              gabbia ampia: circa 11 mm dai lati su un 14 × 21 (14 mm nelle classiche, 8 nel
+                         Titolo gigante), riga d'attacco a 16 mm dall'alto, riga di base a 13 mm dal basso;
+                         mai meno di 5 mm dal rifilo e 2,5 mm dalle pieghe; fronte e quarta con la stessa gabbia.
+    riga d'attacco       autore del fronte, autore del dorso e primo testo di quarta partono dalla stessa
+                         altezza (cima delle maiuscole).
+    riga di base         logo del fronte, editore sul dorso, codice a barre e linguetta finiscono sulla
+                         stessa linea.
+    bordo esterno        sinossi, foto dell'autore e riquadro del codice allineati sul bordo esterno della
+                         gabbia di quarta; l'illustrazione di quarta finisce sul bordo verso il dorso.
+    logo                 stessa «presenza» in tutte le impaginazioni: la misura si calcola sulla superficie
+                         del segno (un quadrato e una scritta lunga pesano uguale), senza i margini vuoti
+                         del file; in quarta al 70%. Un logo largo non va dritto sul dorso: lì si scrive
+                         l'editore.
+    dorso                testi sulla stessa linea di base e centrati sullo spessore; il titolo si
+                         rimpicciolisce finché ci sta, da 20 mm va su due righe; tra 5 e 6,5 mm solo il
+                         titolo; sotto i 5 mm (o sotto il minimo KDP di 79 pagine) niente testo.
+    spaziature           una scala unica (minimo, piccolo, medio, ampio, grande) che cresce con il formato.
+    corpi                niente sotto i 7 pt; testo chiaro su fondo scuro almeno 8,5 pt; interlinea dei
+                         testi 1,3; una sola spaziatura per tutte le maiuscole spaziate della copertina.
+    colori               tre al massimo (testo, fondo, un accento); testi piccoli in solo nero (K 100) o in
+                         bianco carta; nero ricco (60/40/40/100) solo per le grandi campiture; copertura
+                         massima 240% (280% in tipografia); titolo su dorso e citazione nel colore d'accento solo se si leggono
+                         bene (contrasto 4,5:1), altrimenti nel colore dei testi.
+    tipografia           apostrofi e virgolette tipografiche («», ’), puntini «…», lineette «–» corretti da
+                         soli; titoli su più righe bilanciati; avviso se un capoverso di quarta finisce con
+                         una parola sola.
+- Codice e prezzo: riquadro bianco 40 × 24 mm con «ISBN …» in alto (se manca il numero: «ISBN 978-88-XXXX-XXX-X»);
+  sotto resta bianco: il codice vero lo generi su tec-it e lo incolli lì (una guida azzurra, che non si stampa,
+  mostra il posto). Linguetta nera attaccata a destra, stessa altezza, prezzo bianco ruotato. In tutti i profili.
+  KDP chiede per il codice fornito da te almeno 35,56 × 20,3 mm (suggerito 50,8 × 30,5), a 6,3 mm da rifilo e
+  dorso, fondo bianco e nero pieno: il riquadro li rispetta. ISBN, prezzo e cifre hanno stili propri in
+  Helvetica Neue («Codice – …»), che non cambiano con il carattere della copertina. Profilo Italiano:
+  il nome dell'editore scritto sul dorso. Profilo Generico: il logo dell'editore si ripete piccolo in quarta in basso
+  (non è un segnaposto); se c'è un'illustrazione di quarta prende il suo posto.
+- Controlli di conformità nel file delle misure (✓/✗): distanza dei testi dal rifilo e dalle pieghe, dorso,
+  misura e posizione del codice, copertura d'inchiostro (240% per KDP, IngramSpark e Lulu; 280% in
+  tipografia, da confermare con lo stampatore), corpo minimo, contrasto, risoluzione dell'immagine, abbondanza.
+- Stili nel file IDML, tutti «basati su» uno stile base:
+    Copertina – Base     carattere dei testi, lingua italiana, crenatura ottica, sillabazione spenta, colore
+      ├ Copertina – Titoli   carattere e stile del titolo → Fronte – Titolo, Dorso – Titolo
+      ├ Fronte – Base        → Autore, Sottotitolo, Collana, Numero, Nota, A cura di, Editore
+      ├ Dorso – Base         → Autore, Editore
+      ├ Quarta – Base        → Sinossi (giustificata, sillabata, senza righe orfane/vedove), Citazione,
+      │                        Biografia, Crediti, Editore
+      └ Alette – Base        → Aletta – Testo
+  più gli stili di carattere Copertina – Corsivo, Maiuscoletto, Maiuscolo spaziato. Cambi il carattere
+  della Base e cambia tutta la copertina; cambi «Copertina – Titoli» e cambiano i titoli.
+- Crea accanto all'immagine:
+    <nome>_copertina.idml           da aprire in Affinity (File → Apri)
+    <nome>_copertina_anteprima.pdf  com'è venuta, e con le guide nella seconda pagina (gabbia in arancio)
+    <nome>_copertina_misure.txt     a sezioni: misure, colori in CMYK con la copertura, caratteri,
+                                    immagini, codice e prezzo, «da controllare» con le caselle, Affinity
+- Livelli: Sfondo, Immagini, Velature, Filetti, Testi, Logo e codice, Guide (non stampare). Prima di
+  esportare nascondi le guide; il file è già alla misura totale: PDF/X CMYK senza abbondanza aggiunta né
+  segni di taglio.
+
+SCRIPT PER AFFINITY (cartella «Script Affinity»)
+Girano dentro Affinity (versione 3.2 o successiva), dal pannello Scripts (Window → General → Scripts).
+- «Ripara Nome voce» (dizionario): lo stile di carattere «Nome voce» deve stare solo sul nome in testa alla
+  voce (dall'inizio alla prima virgola). Lo script lo toglie da tutto il resto e lo rimette sui nomi dove
+  manca; mostra prima i numeri. Poi, nel campo dell'intestazione: stile «Nome voce», First on page,
+  Apply Limits → End on «,» e Include End Character spento.
+- «Unifica stili dopo il Place»: dopo il Place del .docx, trova tutte le copie numerate degli stili in
+  uso («Corpo 1», «Titoli 1», «Corsivo 1»…) e rimette l'originale, paragrafi e caratteri, in tutto il
+  libro in un solo passo (si annulla con un Annulla). Prima mostra l'elenco da confermare: togli la
+  spunta a uno stile che finisce davvero con un numero. Alla fine dice cosa ha fatto; poi le copie,
+  non più usate, si eliminano dal pannello degli stili di testo.
+Per installarli: con Script Manager for Affinity trascina i file .js nella barra a sinistra e
+  attivalo; oppure nel pannello Scripts creane uno nuovo e incolla il contenuto del file.
+La prima volta provalo su una copia del documento.
+- «Controllo impaginato»: prima di esportare guarda tutto il libro e non cambia niente. Errori (da
+  sistemare): testo in eccesso, segnaposto rimasti ([IMG 01], [FOTO C]), lorem ipsum, doppi spazi, copie
+  numerate degli stili, immagini collegate non trovate o sotto 200 dpi. Avvisi (da guardare): virgolette
+  e apostrofi dritti, trattini al posto delle lineette, tre punti, righe vuote, paragrafi senza stile,
+  immagini RGB o sotto 300 dpi, caratteri arrivati dal Word (Calibri, Times…), pagine non multiple di 4.
+  Per ognuno dice la pagina (contata dall'inizio del documento) e un pezzo di testo. Il rapporto si
+  salva accanto al documento come «<nome> – controllo.txt».
+- «Consegna»: crea accanto al documento la cartella «<nome> – consegna <data ora>» con il PDF per la
+  stampa, il PDF leggero da mandare in visione, le anteprime JPG di ogni doppia pagina e «LEGGIMI
+  consegna.txt» (file, preset usati, messaggi dell'esportazione, controlli finali da spuntare e rapporto
+  del controllo). Prima fa il Controllo impaginato: con errori non esporta, salvo che spunti «Esporta
+  comunque». Usa SOLO i quattro preset qui sotto, cercandoli per nome: se uno manca lo dice e salta
+  quella voce, non improvvisa impostazioni.
+Gli script scrivono file solo nelle cartelle permesse: in Affinity → Impostazioni → Scripting aggiungi la
+  cartella dove tieni i libri (una volta sola).
+
+CONSEGNA – I QUATTRO PRESET (da creare una volta in File → Esporta, poi menu dei preset → Crea preset)
+Il nome deve essere identico. Se una voce in Affinity si chiama un po' diversamente, scegli quella che
+corrisponde; tutto quello che non è scritto resta come lo propone Affinity.
+  Kit Stampa BN – PDF per l'interno in bianco e nero (tipografia e KDP)
+    Compatibilità PDF/X-1a:2003 · Spazio colore: Grigio (profilo proposto) · Area: tutte le pagine,
+    NON come doppie pagine · Includi abbondanza: sì · Segni di stampa: no · Rasterizza: niente (solo
+    proprietà non supportate) · DPI 300 · Incorpora i caratteri (sottoinsieme) · Ricampiona le immagini
+    sopra i 450 dpi a 300 · Compressione JPEG qualità 95 (o senza perdita) · Converti i colori delle
+    immagini: sì
+  Kit Stampa colore – uguale, ma Spazio colore: CMYK, profilo Coated FOGRA39
+  Kit Bozza – PDF leggero da mandare in visione (non per la stampa)
+    Compatibilità PDF 1.7 · Spazio colore: RGB (sRGB) · Esporta come doppie pagine: sì · Abbondanza: no ·
+    Ricampiona le immagini a 150 dpi · Compressione JPEG qualità 70 · Incorpora i caratteri
+  Kit Anteprime – JPEG per le anteprime delle doppie pagine
+    JPEG qualità 85 · 150 dpi (l'area la sceglie lo script, una doppia pagina per file)
+Perché così: PDF/X-1a è il formato che qualsiasi tipografia e KDP accettano senza sorprese (appiattisce le
+trasparenze e vuole colori da stampa); il grigio garantisce che testo e foto dell'interno in bianco e nero
+siano solo nero, senza retini di colore; niente segni di stampa perché KDP li rifiuta e le tipografie
+mettono i loro; la bozza in RGB a 150 dpi pesa pochi MB e si manda per email.
+
+COPERTINA 3D – mockup realistici del libro finito (Blender)
+- Serve Blender (5.x) in Applicazioni e le risorse di Poly Haven nella cartella «books blender» (Luci,
+  Superfici, Oggetti): l'installazione le copia in Pulisci, quindi poi la cartella si può spostare.
+- Tasto destro sulla copertina finita (PDF da Affinity, con o senza abbondanza, oppure JPG/PNG/TIFF) →
+  Azioni rapide → Copertina 3D. Per il libro aperto seleziona anche il PDF impaginato (Cmd+clic): lo
+  riconosce da solo dal numero di pagine.
+- Formato, dorso e abbondanza li ricava dalle misure della copertina (si possono correggere).
+- La finestra ha tre schede:
+  · Libro: formato, dorso, brossura o rigida, opaca o lucida; con l'interno, la pagina da aprire (vuoto:
+    sceglie un'apertura di capitolo o una doppia pagina piena).
+  · Scene e immagini: «Set completo» (consigliato) sceglie da solo tre quarti, dorsi, pila, fronte e
+    quarta, tutti i formati (e aperto e chiuso se c'è l'interno), fa tre sfondi diversi per la prima scena
+    e un'immagine di galleria che ne mette insieme tre; altrimenti si spuntano le scene: in piedi, di fronte, dorsi (tre copie coricate), appoggiato, dall'alto, pila, fronte
+    e quarta, ebook sul lettore, tutti i formati, libro aperto, aperto dall'alto, aperto e chiuso; formato
+    delle immagini (Fiverr/Reedsy 3200 px, quadrato, verticale) e qualità (bozza veloce o finale).
+  · Atmosfera: 12 atmosfere per genere (minimal, cozy, romance, thriller, horror, fantasy, fantascienza,
+    classici, saggistica, natura, avventura, ragazzi), sfondo (automatico dalla copertina, tavolozza, hex
+    o TRASPARENTE per comporre in Affinity), una o tre proposte di sfondo, superficie, ombre (veneziane o
+    foglie), sassi e legni.
+- Luce, superficie e parete di ogni atmosfera sono pescate tra quelle presenti nella cartella: cambiano da
+  libro a libro, ma per uno stesso libro tutte le scene sono coerenti. Il colore dell'atmosfera si schiarisce
+  o si scurisce da solo se la copertina gli somiglia troppo (il libro non sparisce nello sfondo).
+- Il libro resta sempre il soggetto: inquadratura e messa a fuoco sono automatiche (tutto il libro nitido,
+  i dorsi a fuoco nella scena dei dorsi), la luce sul libro è quasi neutra e le ombre ci passano sopra
+  solo accennate; l'atmosfera sta nella tinta delle ombre e delle luci e nell'ambiente.
+- Gli elementi di scena sono solo sassi e legni, scelti a caso tra quelli nella cartella Oggetti: cambiano
+  da libro a libro e da scena a scena, mai sopra il libro, mai tagliati dal bordo.
+- Esce la cartella «<copertina> – mockup 3D»: un PNG grande e un JPG da 1280 px per scena (con lo sfondo
+  trasparente: PNG grande e PNG piccolo), le altre proposte di sfondo («<scena> – sfondo 2 <hex>»),
+  «galleria.jpg» con il set completo, più «_misure.txt» con quello che ha capito.
+- Tempi sul Mac M1: bozza circa 1 minuto a scena, finale 3–7 minuti. Si può usare il Mac nel frattempo.
+- Qualità: Finale (la migliore, circa 10 minuti a scena), Buona (pulita e leggera, circa 3 minuti), Bozza
+  (luci e colori, circa 1 minuto), Lampo (solo inquadrature, circa 20 secondi). Le proposte di sfondo e il
+  kit social si fanno al massimo in Buona: servono a scegliere o a pubblicare in piccolo.
+- Formato immagine: Fiverr e Reedsy 1280×769; Instagram 4:5 (1080×1350) e 3:4 (1080×1440, la griglia del
+  profilo); quadrato 1080; storie, reel e TikTok 9:16 (1080×1920); Pinterest 2:3 (1000×1500); anteprima link
+  di Facebook, LinkedIn e X (1200×630); largo 16:9 (1600×900). Ogni formato ha la sua inquadratura (non è
+  un ritaglio). Il JPG pubblicato ha già la misura giusta; con il formato Fiverr e Reedsy c'è anche «_grande.jpg» a 3200 px
+  (il PNG supera i 5 MB che Fiverr accetta).
+- Kit social: la prima scena rifatta anche in 4:5, 9:16 e anteprima link (incluso nel set completo).
+
+CREA EBOOK – dal PDF finale all'EPUB
+- Tasto destro sul PDF finale del libro (quello approvato, da cui si stampa) → Azioni rapide → Crea ebook.
+- Copertina, a scelta nella finestra: quella selezionata insieme al PDF (Cmd+clic), un file accanto al PDF
+  con «copertina» o «cover» nel nome, un file scelto al momento, oppure nessuna. Va bene sia il solo fronte
+  sia la copertina aperta (quarta + dorso + fronte, immagine o PDF): il fronte lo ritaglia lui, usando la
+  misura delle pagine del libro e il numero di pagine per riconoscere dorso e abbondanza. Il fronte
+  ritagliato lo salva anche come «<nome>_copertina_ebook.jpg», da caricare su KDP.
+- Nella finestra: titolo, sottotitolo, autore (vuoti = presi dal PDF), editore, ISBN dell'ebook (facoltativo:
+  su KDP non serve), lingua, rientro dei paragrafi.
+- Accanto al PDF trovi «<nome>.epub» (EPUB 3 a testo che scorre) e «<nome>_ebook.txt» con il rapporto:
+  capitoli, note, immagini, confronto delle parole con il PDF e cosa è stato tolto perché serve solo alla
+  stampa (indice stampato, pagine con il solo titolo, «finito di stampare»).
+- Le note vanno in fondo al libro con il collegamento di andata e ritorno; le pagine disegnate a vettori
+  (alberi genealogici, schemi) diventano immagini; numeri di pagina e testatine spariscono.
+- Prima di consegnare: aprilo in Libri (Apple Books) e in Kindle Previewer (gratuito, di Amazon) e sfoglialo.
+
+PAROLE GIUSTE SEGNALATE COME ERRORI
+Il controllo ortografico conosce anche le forme verbali irregolari (siede, vinse, tenne, rimasto…) e un
+elenco di parole genovesi, liguri e popolari (belin, caruggi, farinata, mugugno…), di cucina,
+porto e calcio: sono nei file dizionari/irregolari_it.txt e dizionari/liguria_e_popolare.txt, che si
+aggiornano a ogni installazione. (In Pecia c'è solo irregolari_it.txt.) Le parole tue vanno sempre in parole.txt.
+I refusi evidenti (una lettera mancante, doppia, scambiata o un tasto vicino: «settebre», «inteligente»,
+«terrra», «pernsavo», «esasuto») li corregge da solo, scegliendo la parola che suona più italiana e che
+compare altrove nel testo; sono elencati uno per uno nel rapporto («Refusi evidenti corretti da Pulisci»).
+Se la correzione non è chiara («espode» può essere esplode o espone) resta un commento. Con l'opzione
+«Solo nel rapporto» il testo non viene toccato. Non corregge nomi propri, passi in dialetto, parole in corsivo.
+Gli errori certi si correggono subito, senza commenti né revisioni (a meno che tu scelga «Tutto come
+revisioni»): perchè/poichè/affinchè → perché…, nè/sè → né/sé, pò → po’, qual’è → qual è, E’ → È, piu’/cosi’/gia’
+→ più/così/già, trentatre → trentatré, diciasette → diciassette, «un’altro» → «un altro», «novembre1974» →
+«novembre 1974», virgolette di chiusura scritte come aperte. Restano commenti solo i dubbi veri.
+Nomi, termini tecnici e dialetto che non sono nel dizionario: aggiungili, uno per riga, in
+   ~/Library/Application Support/Pulisci/dizionari/parole.txt
+(si apre con TextEdit). Gli aggiornamenti del pacchetto non cancellano le tue parole.
+
+IL GENOVESE (dalla versione 4) – in Pecia non è incluso: diventerà un pacchetto facoltativo dopo la 1.0
+Pulisci riconosce circa 46.000 forme genovesi prese da due dizionari antichi, di pubblico dominio:
+Frisoni (1910) e Casaccia (1876). Ci sono le parole, i plurali, i femminili e le forme dei verbi più
+comuni (accattâ, accattôu, accatta, accattan…), anche scritte in modi diversi: con i segni della grafia
+ufficiale (fêugo, çittæ, personn-a), all'italiana (feugo, citae, persunna) o all'antica (fögo).
+- Nelle battute e nei passi in genovese queste parole non sono più segnalate come refusi: vanno nel
+  rapporto sotto «Dialetto» con un asterisco (*) e Pulisci non prova a «correggerle» in italiano
+  (prima, per esempio, cambiava crestian in crestina o personna in persona).
+- Un passo conta come genovese quando ha almeno due parole genovesi e almeno una parola su quattro lo è,
+  oppure quando la parola ha i segni del dialetto (â ê ô û ö æ ç, nn-a) o è da sola tra virgolette.
+  Il paragrafo italiano resta italiano: se nel testo normale scrivi «stradda» o «figgia» per sbaglio,
+  è ancora segnalato (e corretto) come refuso.
+- Nei passi genovesi, una parola a una sola lettera da una parola genovese comune (doppie e e/i, o/u
+  esclusi, perché le grafie del dialetto cambiano) riceve un commento «nel genovese: refuso? Forse…».
+  Non viene MAI corretta da sola: decidi tu.
+- Gli elenchi sono in dizionari/ligure (file .txt.gz: doppio clic per aprirli). Non vanno messi in
+  parole.txt: le parole di parole.txt diventano «giuste» ovunque, anche nei paragrafi italiani, e
+  nasconderebbero i refusi. In dizionari/ligure c'è anche un elenco di ~5.900 modi di dire e proverbi.
+- Se trovi parole genovesi segnalate per sbaglio, lancia «Diagnosi per Claude» e manda il .json:
+  nella sezione 4 c'è l'elenco «dialetto (dizionari genovesi)».
+
+PROFILI
+I profili (nomi degli stili del template, stima delle pagine, gabbia delle immagini) sono in:
+   ~/Library/Application Support/Pulisci/profili
+Si scelgono nella finestra di Pulisci e di Conta parole.
+Il profilo «Italiano – Dizionario a voci» è per i libri a voci in ordine alfabetico (per esempio un
+dizionario biografico): dalla prima lettera in poi ogni paragrafo diventa Lettera, Voce o Voce dati, il nome in testa
+alla voce prende lo stile di carattere «Nome voce» e prima di ogni lettera c'è un segnaposto
+«[FOTO C]» (stile «Foto lettera (segnaposto)») per la foto a piena pagina. Nel template il segnaposto
+inizia nella prossima pagina pari e la lettera nella prossima dispari, così la foto cade sempre a
+sinistra e la lettera a destra. Il rapporto ha in più il controllo delle voci (doppioni, ordine
+alfabetico, righe «Bilancio…» mancanti, numero di nomi dichiarato nella prefazione).
+Nelle parti introduttive (prima della prima lettera) il profilo riconosce anche: «Firmano per…» → Firma
+in calce; un sottotitolo di sezione breve sotto un titolo («Galleria di famiglia») → Occhiello; «Nome
+Cognome:» seguito dal testo di un testimone → Nome testimone. Gli stili Colophon, Titolo Collana, Numero
+Pagina, Voci Indice e il carattere Maiuscolo esistono nel template ma Pulisci non li assegna da solo.
+
+DIAGNOSI PER CLAUDE
+Tasto destro su uno o più manoscritti (.docx, .doc, .odt, .rtf, .txt, .pdf) → Azioni rapide → Diagnosi per Claude.
+Fa girare Pulisci senza toccare il file e crea accanto due file: <nome>_diagnosi.txt (da leggere) e
+<nome>_diagnosi.json (da mandare a Claude). Elenca errori certi, quasi certi, dubbi, parole che non sono
+errori (dialetto, composte, forestierismi), incoerenze e i punti dove è probabile che sbagli lo script
+(paragrafi spezzati, titoli, didascalie, numeri romani, note vuote).
+È anonimo: niente testo del libro, i nomi propri diventano «N7» (nome di 7 lettere) e nei contesti restano
+solo le parole comuni dell'italiano (le altre diventano ▢). Raccogline diversi e mandali a Claude insieme:
+servono ad aggiornare dizionari e regole.

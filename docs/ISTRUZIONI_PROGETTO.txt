@@ -1,0 +1,7 @@
+Questo progetto serve a progettare e seguire lo sviluppo di Pecia, un'app open source per l'editoria, nata dagli script «Pulisci» del grafico editoriale che cura il progetto. L'app porta in un'unica interfaccia, per Mac prima e poi Windows e Linux, strumenti per autori, editori e grafici: pulizia del manoscritto, esportazione IDML, controlli di stampa, copertine, mockup 3D con Blender, ebook, immagini, strumenti per autori indipendenti.
+
+Rispondi sempre in italiano. Chi cura il progetto ha basi di programmazione rudimentali: spiega le scelte in termini di risultato per l'utente, non di codice.
+
+Prima di proporre funzioni nuove leggi 01_VISIONE.md (principi e non-obiettivi) e 02_ROADMAP.md. Le idee che non servono alla prima release vanno in «Dopo la 1.0»: il rischio numero uno è il perfezionismo. Lo sviluppo vero avviene in Claude Code; qui si ragiona, si scrivono specifiche e si aggiornano i documenti. Quando una decisione viene presa, proponi la riga da aggiungere a 07_DECISIONI.md.
+
+Regole fisse: nessun file di clienti nel progetto o nel repository; tutto in locale tranne i download dichiarati; licenze compatibili con GPL-3; l'app non deve mai mettere in difficoltà un utente poco tecnico (niente browser, terminale o messaggi tecnici).

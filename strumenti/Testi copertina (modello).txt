@@ -1,0 +1,31 @@
+titolo: Il custode delle maree
+sottotitolo: Racconti di un faro che non c’è
+autore: Livia Arcangeli
+editore: Edizioni dell’Esempio
+collana: I fari
+numero: 7
+a cura di: Anna Esempio, Marco Prova
+credito: In copertina: illustrazione inventata per gli esempi di Pecia
+isbn: 978-88-0000-000-0
+prezzo: € 14,00
+
+[nota]
+Racconti apparsi su «Il Corriere del Molo»
+nella rubrica settimanale «Storie di mare»
+
+[citazione]
+«Il mare non ha fretta, ma arriva sempre.»
+
+[quarta]
+Qui il testo della quarta di copertina (la sinossi). Un paragrafo vuoto separa i capoversi.
+
+Secondo capoverso della quarta.
+
+[autore]
+Due o tre righe sull'autore: vanno accanto alla sua foto, se c'è.
+
+[aletta anteriore]
+Solo per le copertine con alette o la sovraccoperta: la presentazione più lunga.
+
+[aletta posteriore]
+Nota sull'autore per l'aletta posteriore.

@@ -1,0 +1,83 @@
+# ─────────────────────────────────────────────────────────────
+# Pecia · file che NON devono mai finire nel repository
+# ─────────────────────────────────────────────────────────────
+
+# --- macOS
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Icon?
+
+# --- Lavori dei clienti: rete di sicurezza ----------------------------------
+# Manoscritti, impaginati, copertine e progetti sono esclusi OVUNQUE.
+# Gli unici ammessi sono quelli inventati in /esempi e il materiale in /risorse.
+*.docx
+*.doc
+*.odt
+*.rtf
+*.pdf
+*.idml
+*.indd
+*.afpub
+*.afdesign
+*.afphoto
+*.epub
+*.psd
+*.tif
+*.tiff
+!/esempi/**/*.docx
+!/esempi/**/*.pdf
+!/risorse/**/*.pdf
+!/risorse/**/*.tif
+!/risorse/**/*.tiff
+
+# Cartelle dove si lavora sui libri veri (da tenere comunque FUORI dal repository)
+/clienti/
+/lavori/
+/privato/
+_prove*/
+*(si può buttare)*/
+
+# --- Uscite degli strumenti (possono contenere il testo del libro) ----------
+*– Pulisci/
+*- Pulisci/
+*– immagini stampa/
+*_pulito.docx
+*_rapporto.txt
+*_preventivo.txt
+*_controllo.txt
+*_diagnosi.json
+*_diagnosi.txt
+*_correzioni.html
+*_correzioni.txt
+*_indice.txt
+*_indice_voci.txt
+*_confronto.txt
+*_3d/
+*_mockup/
+*_gabarit.pdf
+*_tela.png
+*_misure.txt
+# uscite delle prove automatiche
+/prove/uscite/
+
+# --- Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# --- App (Tauri, Rust, interfaccia web)
+/app/src-tauri/target/
+node_modules/
+dist/
+
+# --- Componenti scaricati (Blender, LanguageTool, Java, materiali)
+/risorse/scaricati/
+*.blend1
+
+# --- Editor
+.vscode/
+.idea/
+*.swp

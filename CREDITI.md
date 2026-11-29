@@ -1,0 +1,57 @@
+# Crediti e licenze
+
+*Ultimo aggiornamento: 29 novembre 2026*
+
+Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati tutti i componenti di terze parti: nome, licenza, link e cosa fanno nell'app. Ogni dipendenza nuova va aggiunta qui, e solo se ha una licenza compatibile con la GPL-3.
+
+«Da verificare» vuol dire che la licenza va controllata sul sito ufficiale prima della 1.0.
+
+## Librerie Python (usate dagli script in `/strumenti`, installate da uv)
+
+| Componente | Licenza | Link | Cosa fa |
+| --- | --- | --- | --- |
+| lxml | BSD-3-Clause | https://lxml.de | Lettura e scrittura di DOCX, IDML ed EPUB (XML) |
+| pdfplumber | MIT | https://github.com/jsvine/pdfplumber | Lettura del testo e delle posizioni nei PDF |
+| pypdf | BSD-3-Clause | https://github.com/py-pdf/pypdf | Lettura dei PDF, metadati, pagine |
+| pypdfium2 (con PDFium) | Apache-2.0 o BSD-3-Clause; PDFium BSD-3-Clause | https://github.com/pypdfium2-team/pypdfium2 | Immagini delle pagine PDF (mockup, anteprime, copertine 3D) |
+| Pillow | MIT-CMU (HPND) | https://python-pillow.org | Immagini: conversioni, ridimensionamenti, grigi |
+| ReportLab | BSD-3-Clause | https://www.reportlab.com | Creazione di PDF (gabarit, copertine) |
+| NumPy | BSD-3-Clause | https://numpy.org | Calcoli sulle immagini (colori della copertina) |
+| python-docx | MIT | https://github.com/python-openxml/python-docx | Solo per generare i file d'esempio in `/esempi` |
+
+## Strumenti
+
+| Componente | Licenza | Link | Cosa fa |
+| --- | --- | --- | --- |
+| uv | MIT o Apache-2.0 | https://github.com/astral-sh/uv | Prepara Python e le librerie e avvia gli script |
+
+## Dizionari (in `/strumenti/dizionari`, dettagli in `FONTI.md`)
+
+| Componente | Licenza | Fonte | Cosa fa |
+| --- | --- | --- | --- |
+| Dizionario italiano Hunspell (`it_IT`), © Turconi, Prina, Pescetti, LibreItalia | GPL-3.0 (dichiarata nel file .aff) | https://github.com/LibreOffice/dictionaries | Ortografia italiana |
+| Lista di frequenza dell'italiano (`it_frequenze.json.gz`), da FrequencyWords di Hermit Dave (OpenSubtitles 2018) | CC BY-SA 4.0 | https://github.com/hermitdave/FrequencyWords | Sceglie la correzione più probabile di un refuso; anonimizzazione di Diagnosi |
+| Modello a trigrammi dell'italiano (`it_trigrammi.json.gz`) | GPL-3.0, perché ricavato dal dizionario `it_IT` con `costruisci_lm.py` | generato in casa | Sceglie la correzione più probabile di un refuso |
+| Dizionario inglese US Hunspell (`en_US`, SCOWL) | licenza SCOWL, permissiva: **da verificare** | https://github.com/LibreOffice/dictionaries | Ortografia inglese americana |
+| Dizionario inglese UK Hunspell (`en_GB`), © Marco A. G. Pinto e altri | LGPL (dichiarata nel file .aff): **versione da verificare** | https://github.com/LibreOffice/dictionaries | Ortografia inglese britannica |
+| Dizionario spagnolo Hunspell (`es_ES`, RLA-ES) | GPL / LGPL / MPL (tripla licenza): **da verificare** | https://github.com/LibreOffice/dictionaries | Riconoscere le citazioni in spagnolo |
+| `irregolari_it.txt` | GPL-3.0 (parte di Pecia) | scritto a mano per Pulisci | Forme italiane valide che il dizionario non conosce |
+
+## Componenti scaricati dall'app (dalle tappe successive)
+
+Non sono inclusi nel repository: l'app li scarica dal sito ufficiale quando servono.
+
+| Componente | Licenza | Link | Cosa fa | Tappa |
+| --- | --- | --- | --- | --- |
+| Blender | GPL-2.0 o successiva | https://www.blender.org | Motore 3D invisibile per Copertina 3D | 0.3 |
+| Materiali, luci e oggetti di Poly Haven | CC0 | https://polyhaven.com | Superfici, pareti, luci e oggetti delle scene 3D | 0.3 |
+| LanguageTool | LGPL-2.1 | https://languagetool.org | Controllo di grammatica e stile, in locale | 0.5 |
+| Java (OpenJDK, distribuzione da scegliere) | da verificare | — | Serve a LanguageTool e a EPUBCheck | 0.5 |
+| EPUBCheck | BSD-3-Clause: **da verificare** | https://github.com/w3c/epubcheck | Validazione degli EPUB | 0.5 |
+
+## Materiale di Pecia
+
+| Cosa | Licenza | Note |
+| --- | --- | --- |
+| Logo ¶ (`risorse/logo`) | © Gabriele Porcu, tutti i diritti riservati: **non** è sotto GPL-3.0 | Identità visiva personale; condizioni d'uso in `risorse/logo/LEGGIMI.md` |
+| Manoscritto e copertina d'esempio (`esempi/`) | GPL-3.0 | Testi, nomi e immagini inventati. La copertina usa i font standard del PDF (Times e Helvetica), che non sono incorporati nel file |
