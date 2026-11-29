@@ -17,4 +17,8 @@ controlla "$U/manoscritto_esempio – Pulisci/manoscritto_esempio_rapporto.txt" 
 echo "Conta parole"
 "${P[@]}" strumenti/conta_parole.py "$U/manoscritto_esempio.docx" --scelte "profilo=Italiano	convenzione=leggero" >/dev/null 2>&1
 controlla "$U/manoscritto_esempio_preventivo.txt" "preventivo"
+echo "Confronta documenti"
+"${P[@]}" strumenti/confronta.py "$U/manoscritto_esempio.docx" "$U/manoscritto_esempio – Pulisci/manoscritto_esempio_pulito.docx" >/dev/null 2>&1
+controlla "$U/manoscritto_esempio__manoscritto_esempio_pulito_differenze.txt" "differenze"
+echo "(Elenco correzioni e Indice dei nomi: provati con PDF di prova dalle 16 prove in Rust, prove/prova_tutto.sh)"
 [ $ok = 1 ] && echo "Tutto bene." || { echo "Qualcosa non va."; exit 1; }

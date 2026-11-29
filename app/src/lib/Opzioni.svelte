@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { open as scegliFile } from '@tauri-apps/plugin-dialog';
   // Disegna le opzioni di uno strumento a partire dal JSON di `--spec`.
   // Righe note: sezione, popup, campo, spunte, info. Ogni riga può avere `aiuto` e `mostra_se`.
   export type Riga = {
@@ -9,6 +10,8 @@
     aiuto?: string;
     suggerimento?: string;
     predefinito?: string;
+    estensioni?: string[];
+    obbligatorio?: boolean;
     mostra_se?: { chiave: string; valori?: string[]; non?: string[] };
   };
   export type Spec = { titolo: string; bottone: string; testo?: string; righe: Riga[] };
@@ -28,6 +31,18 @@
       else if (r.tipo === 'campo' || r.tipo === 'spunte') scelte[r.chiave] = String(r.predefinito ?? '');
     }
   });
+
+  // Una riga «file»: l'utente sceglie un altro file dal Mac (il secondo documento, l'elenco delle voci…).
+  async function scegliAltroFile(r: Riga) {
+    const f = await scegliFile({
+      multiple: false,
+      filters: r.estensioni?.length ? [{ name: r.etichetta ?? 'File', extensions: r.estensioni }] : undefined,
+    });
+    if (typeof f === 'string' && r.chiave) scelte[r.chiave] = f;
+  }
+  const nomeFile = (p: string) => p.split('/').pop() ?? p;
+  // Il pulsante resta spento finché manca un file obbligatorio.
+  const completo = $derived(spec.righe.every((r) => !(r.tipo === 'file' && r.obbligatorio && r.chiave) || !!scelte[r.chiave]));
 
   function visibile(r: Riga): boolean {
     const m = r.mostra_se;
@@ -66,6 +81,12 @@
                 {nome}
               </label>
             {/each}
+          {:else if r.tipo === 'file'}
+            <span class="etichetta">{r.etichetta}</span>
+            <div class="scelta-file">
+              <button type="button" class="altro" onclick={() => scegliAltroFile(r)}>{scelte[r.chiave] ? nomeFile(scelte[r.chiave]) : 'Scegli…'}</button>
+              {#if scelte[r.chiave]}<button type="button" class="togli" aria-label="Togli" onclick={() => (scelte[r.chiave!] = '')}>×</button>{/if}
+            </div>
           {:else}
             <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
             {#if r.tipo === 'popup'}
@@ -84,7 +105,7 @@
     {/if}
   {/each}
 
-  <button class="avvia" disabled={!pulsanteAttivo} onclick={() => onavvia?.()}>{spec.bottone}</button>
+  <button class="avvia" disabled={!pulsanteAttivo || !completo} onclick={() => onavvia?.()}>{spec.bottone}</button>
 </div>
 
 <style>
@@ -132,6 +153,33 @@
   input[type='text']:focus {
     outline: 1px solid var(--accento);
     border-color: var(--accento);
+  }
+  .scelta-file {
+    display: flex;
+    gap: 6px;
+  }
+  .altro {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    color: var(--testo);
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    padding: 6px 8px;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .togli {
+    font: inherit;
+    color: var(--testo-3);
+    background: none;
+    border: 0;
+    cursor: pointer;
   }
   .spunta {
     display: flex;

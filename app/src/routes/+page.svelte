@@ -57,9 +57,9 @@
   const strumentiTesto = $derived([
     { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto, per: ['editore', 'grafico'] },
     { id: 'conta_parole', nome: t.s_conta, aiuto: t.s_conta_aiuto, per: ['autore'] },
-    { nome: t.s_confronta, aiuto: t.s_confronta_aiuto, per: ['editore'] },
-    { nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto, per: ['editore'] },
-    { nome: t.s_indice, aiuto: t.s_indice_aiuto, per: ['editore'] },
+    { id: 'confronta', nome: t.s_confronta, aiuto: t.s_confronta_aiuto, per: ['editore'] },
+    { id: 'correzioni', nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto, per: ['editore'] },
+    { id: 'indice', nome: t.s_indice, aiuto: t.s_indice_aiuto, per: ['editore'] },
   ]);
   const strumentiVisibili = $derived(
     strumentiTesto.filter((s) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo)),

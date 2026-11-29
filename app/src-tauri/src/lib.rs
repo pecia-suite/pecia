@@ -13,6 +13,9 @@ fn script_dello_strumento(nome: &str) -> Option<&'static str> {
     match nome {
         "pulisci" => Some("pulisci.py"),
         "conta_parole" => Some("conta_parole.py"),
+        "confronta" => Some("confronta.py"),
+        "correzioni" => Some("correzioni.py"),
+        "indice" => Some("indice.py"),
         _ => None,
     }
 }
@@ -77,7 +80,54 @@ async fn leggi_opzioni(app: tauri::AppHandle, strumento: String) -> Result<serde
     opzioni_di(&Motore::dell_app(&app), &strumento)
 }
 
+/// Gli strumenti che si avviano con i file come argomenti (senza `--spec` né `--scelte`):
+/// le loro opzioni sono descritte qui. Il risultato → (nome della cartella delle uscite, opzioni).
+fn con_argomenti(strumento: &str) -> Option<(&'static str, serde_json::Value)> {
+    use serde_json::json;
+    match strumento {
+        "confronta" => Some((
+            "Confronto",
+            json!({
+                "titolo": "Confronta documenti",
+                "bottone": "Confronta",
+                "testo": "Confronta il file scelto nella libreria con un secondo documento: elenca le parole e gli stili che cambiano.",
+                "righe": [{
+                    "tipo": "file", "etichetta": "Secondo documento", "chiave": "secondo",
+                    "estensioni": ["docx"], "obbligatorio": true,
+                    "aiuto": "Un file .docx, per esempio l'altra versione dello stesso testo."
+                }]
+            }),
+        )),
+        "correzioni" => Some((
+            "Correzioni",
+            json!({
+                "titolo": "Elenco correzioni",
+                "bottone": "Crea l'elenco",
+                "testo": "Legge i commenti messi sul PDF (note, evidenziazioni, testo barrato) e li trasforma in una lista da spuntare.",
+                "righe": []
+            }),
+        )),
+        "indice" => Some((
+            "Indice dei nomi",
+            json!({
+                "titolo": "Indice dei nomi",
+                "bottone": "Crea l'indice",
+                "testo": "Dal PDF impaginato trova i nomi propri e le pagine. Primo giro: solo il PDF, Pecia propone le voci. Secondo giro: aggiungi l'elenco di voci che hai ripulito.",
+                "righe": [{
+                    "tipo": "file", "etichetta": "Elenco delle voci (facoltativo)", "chiave": "voci",
+                    "estensioni": ["txt"],
+                    "aiuto": "Il file «…_indice_voci.txt» del primo giro, dopo che l'hai ripulito."
+                }]
+            }),
+        )),
+        _ => None,
+    }
+}
+
 fn opzioni_di(motore: &Motore, strumento: &str) -> Result<serde_json::Value, String> {
+    if let Some((_, spec)) = con_argomenti(strumento) {
+        return Ok(spec);
+    }
     let script = script_dello_strumento(strumento)
         .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
     let uscita = motore
@@ -114,23 +164,63 @@ async fn esegui_strumento(
     esegui(&Motore::dell_app(&app), &strumento, &file, &scelte)
 }
 
+/// Copia un file nella cartella delle uscite (senza mai toccare l'originale).
+fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<PathBuf, String> {
+    let da = Path::new(originale);
+    if !da.is_file() {
+        return Err("Non trovo più il file: è stato spostato o cancellato?".into());
+    }
+    let mut nome = da.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    if Some(nome.as_str()) == evita {
+        nome = format!("secondo_{nome}");
+    }
+    let a = cartella.join(nome);
+    std::fs::copy(da, &a).map_err(|_| "Non riesco a preparare la cartella dei risultati accanto al file.".to_string())?;
+    Ok(a)
+}
+
 fn esegui(motore: &Motore, strumento: &str, file: &str, scelte: &HashMap<String, String>) -> Result<Risultato, String> {
     let script = script_dello_strumento(strumento)
         .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
     if !Path::new(file).is_file() {
         return Err("Non trovo più il file: è stato spostato o cancellato?".into());
     }
+    // gli strumenti che prendono i file come argomenti lavorano su copie, in una cartella nuova accanto al file
+    let argomenti: Option<Vec<PathBuf>> = match con_argomenti(strumento) {
+        None => None,
+        Some((etichetta, _)) => {
+            let originale = Path::new(file);
+            let radice = originale.parent().unwrap_or(Path::new("."));
+            let stem = originale.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let cartella = radice.join(format!("{stem} – {etichetta}"));
+            std::fs::create_dir_all(&cartella)
+                .map_err(|_| "Non riesco a creare la cartella dei risultati accanto al file.".to_string())?;
+            let primo = copia_in(&cartella, file, None)?;
+            let nome_primo = primo.file_name().map(|n| n.to_string_lossy().into_owned());
+            let mut v = vec![primo];
+            for chiave in ["secondo", "voci"] {
+                if let Some(altro) = scelte.get(chiave).filter(|x| !x.trim().is_empty()) {
+                    v.push(copia_in(&cartella, altro, nome_primo.as_deref())?);
+                }
+            }
+            if strumento == "confronta" && v.len() < 2 {
+                return Err("Scegli il secondo documento da confrontare.".into());
+            }
+            Some(v)
+        }
+    };
     // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6)
     let testo_scelte = scelte
         .iter()
         .map(|(k, v)| format!("{}={}", k.replace(['\t', '\n', '='], " "), v.replace(['\t', '\n'], " ")))
         .collect::<Vec<_>>()
         .join("\t");
-    let uscita = motore
-        .comando(script)?
-        .arg(file)
-        .arg("--scelte")
-        .arg(&testo_scelte)
+    let mut comando = motore.comando(script)?;
+    match &argomenti {
+        Some(v) => comando.args(v),
+        None => comando.arg(file).arg("--scelte").arg(&testo_scelte),
+    };
+    let uscita = comando
         .output()
         .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
     if !uscita.status.success() {
@@ -151,8 +241,13 @@ fn esegui(motore: &Motore, strumento: &str, file: &str, scelte: &HashMap<String,
     }
     let cartella = if p.is_dir() { p.clone() } else { p.parent().map(Path::to_path_buf).unwrap_or_default() };
     // il rapporto: l'ultimo file è già un .txt, oppure c'è un «…_rapporto.txt» nella stessa cartella
-    let file_rapporto = if p.extension().is_some_and(|e| e == "txt") {
+    let accanto = p.file_stem().map(|n| cartella.join(format!("{}_rapporto.txt", n.to_string_lossy())));
+    let file_rapporto = if let Some(a) = accanto.filter(|a| a.is_file()) {
+        Some(a)
+    } else if p.extension().is_some_and(|e| e == "txt") {
         Some(p.clone())
+    } else if let Some(t) = Some(p.with_extension("txt")).filter(|t| strumento == "correzioni" && t.is_file()) {
+        Some(t)
     } else {
         std::fs::read_dir(&cartella).ok().and_then(|d| {
             d.flatten().map(|e| e.path()).find(|f| {
@@ -337,6 +432,91 @@ mod prove {
         let mut con = Motore::del_repository();
         con.parole = Some(diz.clone());
         assert!(esegui(&con, "pulisci", &file, &scelte_base()).is_ok());
+    }
+
+    /// un PDF di prova con un po' di testo, costruito al volo con il Python incluso
+    fn pdf_di_prova(cartella: &Path, commento: bool) -> String {
+        let pdf = cartella.join("libro.pdf");
+        let codice = r#"
+import sys
+from reportlab.pdfgen import canvas
+c = canvas.Canvas(sys.argv[1])
+for n in range(1, 5):
+    c.setFont('Times-Roman', 12)
+    c.drawString(72, 700, 'Ieri Mario Rossi incontro Luisa Bianchi al Porto Fiorito, poi Mario Rossi torno a casa.')
+    c.drawString(72, 680, 'Luisa Bianchi disse che Porto Fiorito era bellissimo.')
+    c.drawString(300, 40, str(n))
+    c.showPage()
+c.save()
+if len(sys.argv) > 2:
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.annotations import Highlight
+    from pypdf.generic import ArrayObject, FloatObject
+    r = PdfReader(sys.argv[1]); w = PdfWriter(clone_from=r)
+    w.add_annotation(page_number=0, annotation=Highlight(rect=(72, 695, 300, 712),
+        quad_points=ArrayObject([FloatObject(x) for x in (72, 712, 300, 712, 72, 695, 300, 695)])))
+    w.write(sys.argv[1] + '.tmp')
+    import os; os.replace(sys.argv[1] + '.tmp', sys.argv[1])
+"#;
+        let mut c = Command::new(&m().python);
+        c.args(["-B", "-E", "-s", "-c", codice]).arg(&pdf);
+        if commento {
+            c.arg("con-commento");
+        }
+        assert!(c.status().unwrap().success());
+        pdf.to_string_lossy().into_owned()
+    }
+    fn cartella_nuova(nome: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("pecia-prova-{nome}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn confronta_due_documenti_in_una_cartella_nuova() {
+        let primo = copia_di_lavoro("manoscritto_esempio.docx");
+        let pulito = esegui(&m(), "pulisci", &primo, &scelte_base()).unwrap().uscita;
+        let s = HashMap::from([("secondo".to_string(), pulito)]);
+        let r = esegui(&m(), "confronta", &primo, &s).unwrap();
+        assert!(r.uscita.ends_with("_differenze.txt"), "{}", r.uscita);
+        assert!(r.cartella.contains("Confronto"));
+        assert!(!r.rapporto.trim().is_empty());
+        assert!(Path::new(&primo).is_file());
+        // senza secondo documento: messaggio chiaro
+        let e = esegui(&m(), "confronta", &primo, &HashMap::new()).unwrap_err();
+        assert!(e.contains("secondo documento"), "{e}");
+    }
+
+    #[test]
+    fn elenco_correzioni_legge_i_commenti_del_pdf() {
+        let d = cartella_nuova("corr");
+        let pdf = pdf_di_prova(&d, true);
+        let r = esegui(&m(), "correzioni", &pdf, &HashMap::new()).unwrap();
+        assert!(r.uscita.ends_with("_correzioni.html"), "{}", r.uscita);
+        assert!(r.rapporto.contains("Evidenziato") || r.rapporto.to_lowercase().contains("evidenziat"), "{}", r.rapporto);
+        // un PDF senza commenti dice cosa fare
+        let d2 = cartella_nuova("corr2");
+        let e = esegui(&m(), "correzioni", &pdf_di_prova(&d2, false), &HashMap::new()).unwrap_err();
+        assert!(e.contains("non ci sono commenti"), "{e}");
+    }
+
+    #[test]
+    fn indice_dei_nomi_in_due_giri() {
+        let d = cartella_nuova("ind");
+        let pdf = pdf_di_prova(&d, false);
+        let r = esegui(&m(), "indice", &pdf, &HashMap::new()).unwrap();
+        assert!(r.uscita.ends_with("_indice.txt"), "{}", r.uscita);
+        assert!(r.rapporto.contains("INDICE DEI NOMI"), "{}", r.rapporto);
+        let indice = std::fs::read_to_string(&r.uscita).unwrap();
+        assert!(indice.contains("Rossi"), "{indice}");
+        // secondo giro con le voci
+        let voci = d.join("voci.txt");
+        std::fs::write(&voci, "Porto Fiorito\n").unwrap();
+        let s = HashMap::from([("voci".to_string(), voci.to_string_lossy().into_owned())]);
+        let r2 = esegui(&m(), "indice", &pdf, &s).unwrap();
+        let indice2 = std::fs::read_to_string(&r2.uscita).unwrap();
+        assert!(indice2.contains("Porto Fiorito") && !indice2.contains("Rossi"), "{indice2}");
     }
 
     #[test]
