@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
+  import { getCurrentWebview } from '@tauri-apps/api/webview';
+  import { open as scegliFile } from '@tauri-apps/plugin-dialog';
+  import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { linguaDiSistema, testi } from '$lib/testi';
   import Opzioni, { type Spec } from '$lib/Opzioni.svelte';
 
@@ -36,6 +40,75 @@
       carico = false;
     }
   }
+
+  // ---- libreria
+  const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff'];
+  type Voce = { percorso: string; nome: string };
+  type Esito = { stato: 'lavoro' } | { stato: 'ok'; uscita: string; cartella: string; rapporto: string } | { stato: 'errore'; messaggio: string };
+  let libreria = $state<Voce[]>([]);
+  let scelto = $state<string | null>(null);
+  let esiti = $state<Record<string, Esito>>({});
+  let trascino = $state(false);
+  let avviso = $state('');
+
+  function aggiungi(percorsi: string[]) {
+    avviso = '';
+    for (const p of percorsi) {
+      const nome = p.split('/').pop() ?? p;
+      const est = nome.split('.').pop()?.toLowerCase() ?? '';
+      if (!estensioni.includes(est)) {
+        avviso = t.formato_non_ammesso;
+        continue;
+      }
+      if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome });
+      scelto = p;
+    }
+  }
+  function togli(p: string) {
+    libreria = libreria.filter((v) => v.percorso !== p);
+    delete esiti[p];
+    if (scelto === p) scelto = libreria[0]?.percorso ?? null;
+  }
+  async function scegliDalMac() {
+    const r = await scegliFile({ multiple: true, filters: [{ name: 'Pecia', extensions: estensioni }] });
+    if (r) aggiungi(Array.isArray(r) ? r : [r]);
+  }
+  onMount(() => {
+    let annulla: (() => void) | undefined;
+    getCurrentWebview()
+      .onDragDropEvent((e) => {
+        const ev = e.payload;
+        if (ev.type === 'enter' || ev.type === 'over') trascino = true;
+        else if (ev.type === 'leave') trascino = false;
+        else if (ev.type === 'drop') {
+          trascino = false;
+          aggiungi(ev.paths);
+        }
+      })
+      .then((f) => (annulla = f));
+    return () => annulla?.();
+  });
+
+  // ---- esecuzione
+  const inLavoro = $derived(!!scelto && esiti[scelto]?.stato === 'lavoro');
+  async function avvia() {
+    if (!aperto || !scelto) return;
+    const file = scelto;
+    esiti[file] = { stato: 'lavoro' };
+    try {
+      const r = await invoke<{ uscita: string; cartella: string; rapporto: string }>('esegui_strumento', {
+        strumento: aperto.id,
+        file,
+        scelte: $state.snapshot(scelte),
+      });
+      esiti[file] = { stato: 'ok', ...r };
+    } catch (e) {
+      esiti[file] = { stato: 'errore', messaggio: String(e) };
+    }
+  }
+  const esito = $derived(scelto ? esiti[scelto] : undefined);
+  const voceScelta = $derived(libreria.find((v) => v.percorso === scelto));
+
   function chiudi() {
     aperto = null;
     spec = null;
@@ -55,21 +128,54 @@
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
   </header>
 
-  <aside class="pannello libreria">
+  <aside class="pannello libreria" class:trascino>
     <h2 class="titolo-sezione">{t.libreria_titolo}</h2>
-    <div class="vuoto-libreria">
-      <p class="vuoto-titolo">{t.libreria_vuota_titolo}</p>
-      <p class="aiuto">{t.libreria_vuota_aiuto}</p>
-      <p class="formati">{t.libreria_formati}</p>
-    </div>
+    {#if libreria.length === 0}
+      <div class="vuoto-libreria">
+        <p class="vuoto-titolo">{trascino ? t.rilascia_qui : t.libreria_vuota_titolo}</p>
+        <p class="aiuto">{t.libreria_vuota_aiuto}</p>
+        <p class="formati">{t.libreria_formati}</p>
+      </div>
+    {:else}
+      <ul class="elenco-file">
+        {#each libreria as v (v.percorso)}
+          <li class:attivo={v.percorso === scelto}>
+            <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
+            <button class="togli" onclick={() => togli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}>×</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if avviso}<p class="errore">{avviso}</p>{/if}
+    <button class="aggiungi" onclick={scegliDalMac}>{t.aggiungi_file}</button>
   </aside>
 
   <main class="anteprima">
-    <div class="vuoto-anteprima">
-      <img class="segno" src="/pecia-logo.png" alt="" width="96" height="96" />
-      <p class="vuoto-titolo">{t.anteprima_vuota_titolo}</p>
-      <p class="aiuto">{t.anteprima_vuota_aiuto}</p>
-    </div>
+    {#if !voceScelta}
+      <div class="vuoto-anteprima">
+        <img class="segno" src="/pecia-logo.png" alt="" width="96" height="96" />
+        <p class="vuoto-titolo">{t.anteprima_vuota_titolo}</p>
+        <p class="aiuto">{t.anteprima_vuota_aiuto}</p>
+      </div>
+    {:else}
+      <div class="risultato">
+        <h2 class="nome-file">{voceScelta.nome}</h2>
+        <p class="aiuto percorso">{voceScelta.percorso}</p>
+        {#if esito?.stato === 'lavoro'}
+          <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p><p class="aiuto">{t.in_corso_aiuto}</p></div></div>
+        {:else if esito?.stato === 'errore'}
+          <p class="vuoto-titolo">{t.errore_titolo}</p>
+          <p class="errore">{esito.messaggio}</p>
+        {:else if esito?.stato === 'ok'}
+          <div class="barra-esito">
+            <span class="fatto">✓ {t.fatto}</span>
+            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}>{t.mostra_nel_finder}</button>
+          </div>
+          <h3 class="titolo-sezione">{t.rapporto}</h3>
+          {#if esito.rapporto}<pre class="rapporto">{esito.rapporto}</pre>{:else}<p class="aiuto">{t.nessun_rapporto}</p>{/if}
+        {/if}
+      </div>
+    {/if}
   </main>
 
   <aside class="pannello strumenti">
@@ -82,8 +188,8 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
       {:else if spec}
-        <Opzioni {spec} bind:scelte pulsanteAttivo={false} />
-        <p class="aiuto">{t.scegli_file_per_avviare}</p>
+        <Opzioni {spec} bind:scelte pulsanteAttivo={!!scelto && !inLavoro} onavvia={avvia} />
+        {#if !scelto}<p class="aiuto">{t.scegli_un_file}</p>{/if}
       {/if}
     {:else}
     <h2 class="titolo-sezione">{t.strumenti_titolo}</h2>
@@ -295,5 +401,125 @@
   .presto {
     font-size: 11px;
     color: var(--testo-3);
+  }
+
+  /* ---- libreria con file */
+  .libreria.trascino {
+    outline: 2px dashed var(--accento);
+    outline-offset: -6px;
+  }
+  .elenco-file {
+    flex: 1;
+  }
+  .elenco-file li {
+    display: flex;
+    align-items: center;
+    border-radius: var(--raggio);
+  }
+  .elenco-file li.attivo {
+    background: var(--rilievo);
+  }
+  .file {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 7px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .togli {
+    font: inherit;
+    color: var(--testo-3);
+    background: none;
+    border: 0;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+  .togli:hover {
+    color: var(--testo);
+  }
+  .aggiungi {
+    margin-top: 12px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--testo);
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+
+  /* ---- risultato nell'anteprima */
+  .anteprima {
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+  .anteprima:has(.vuoto-anteprima) {
+    align-items: center;
+    justify-content: center;
+  }
+  .risultato {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 28px 32px;
+  }
+  .nome-file {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .percorso {
+    margin: 2px 0 18px;
+    word-break: break-all;
+  }
+  .barra-esito {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .barra-esito .indietro {
+    margin-bottom: 0;
+  }
+  .fatto {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accento);
+  }
+  .rapporto {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: var(--testo-2);
+    margin: 0;
+  }
+  .lavoro {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .rotella {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    border: 2px solid var(--bordo);
+    border-top-color: var(--accento);
+    border-radius: 50%;
+    animation: gira 0.8s linear infinite;
+  }
+  @keyframes gira {
+    to {
+      transform: rotate(360deg);
+    }
   }
 </style>

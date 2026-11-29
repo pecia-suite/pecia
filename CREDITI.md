@@ -23,7 +23,7 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 
 | Componente | Licenza | Link | Cosa fa |
 | --- | --- | --- | --- |
-| Tauri 2 (e `tauri-plugin-opener`) | MIT o Apache-2.0 | https://tauri.app | La finestra dell'app e il nucleo in Rust |
+| Tauri 2 (e `tauri-plugin-opener`, `tauri-plugin-dialog`) | MIT o Apache-2.0 | https://tauri.app | La finestra dell'app e il nucleo in Rust |
 | serde, serde_json | MIT o Apache-2.0 | https://serde.rs | Lettura e scrittura dei dati JSON nel nucleo |
 | Svelte 5 e SvelteKit | MIT | https://svelte.dev | L'interfaccia |
 | Vite | MIT | https://vite.dev | Prepara l'interfaccia per l'app (solo sviluppo) |
