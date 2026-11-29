@@ -4,20 +4,20 @@
 
 ## Adesso
 
-- **Tappa**: 0.1 · Il guscio (in corso, passo 4 di 7 fatto)
-- **Ultimo passo fatto** (30/11/2026): Python incluso. Pecia.app contiene un Python 3.13 autonomo con tutte le librerie degli strumenti già installate (`app/python/prepara.sh`, versioni e impronte fissate in `librerie.txt`) e gli script in `Contents/Resources`. Niente uv, niente download, niente preparazione al primo avvio: funziona anche offline. L'app non scrive mai dentro se stessa (firma «ad hoc» verificata prima e dopo l'uso). Scelta e motivi in `docs/07_DECISIONI.md`
-- **Prove**: `prove/prova_tutto.sh` ora ha 4 parti, tutte passano: strumenti sugli esempi, 9 prove del ponte, interfaccia, e `prova_pacchetto.sh` che usa Pecia.app copiata a parte con una cartella personale vuota, come un Mac nuovo. Non provato: l'app su un altro utente o un altro Mac veri, e il trascinamento (vanno fatti a mano)
-- **Problemi aperti**: (1) solo Apple Silicon: per i Mac Intel serve un secondo Python, prima della beta; (2) l'app pesa ~170 MB (si può togliere il sorgente .py della libreria standard, più avanti); (3) il dizionario personale `dizionari/parole.txt` sta dentro l'app: va spostato nella cartella dell'utente (Application Support) per non perderlo agli aggiornamenti, al passo 5 con le impostazioni; (4) da ricordare: principio 8 «Professionale e universale»; testi di Pulisci da rendere neutri rispetto ad Affinity (passo 7); nomi di stile neutri alla 0.4; altre lingue alla 0.5
-- **Prossimo passo**: passo 5, primo avvio: scelta del profilo (autore, editore, grafico, tutto) e impostazioni (lingua dell'interfaccia; cartella dell'utente per il dizionario personale)
-- **Modello per la prossima sessione**: Sonnet, effort medio (`/model sonnet`, `/effort medium`): è soprattutto interfaccia
-- **Da provare**: (a) chi sviluppa, una volta: `app/python/prepara.sh`, poi ricrea l'app (vedi `app/LEGGIMI.md`). (b) Apri Pecia.app, trascina l'esempio, premi Pulisci: deve funzionare come prima, ma ora senza uv. (c) La prova vera: copia Pecia.app su un altro Mac Apple Silicon (o in un altro utente del tuo Mac), aprila con clic destro → Apri (la prima volta macOS avvisa perché non è firmata da Apple) e prova Pulisci su un .docx inventato
+- **Tappa**: 0.1 · Il guscio (in corso, passo 5 di 7 fatto)
+- **Ultimo passo fatto** (30/11/2026): primo avvio e impostazioni. Al primo avvio compare «Benvenuto in Pecia» con la scelta del profilo (autore, editore, grafico, tutto) e della lingua; il pannello Strumenti mostra solo quelli del profilo (con «Mostra tutti gli strumenti»). L'ingranaggio ⚙ in alto a destra apre le impostazioni: lingua (come il Mac / italiano / inglese), profilo, cartella personale. Le impostazioni stanno in `~/Library/Application Support/Pecia/impostazioni.json`; le tue parole in `…/Pecia/dizionari/parole.txt` (Pulisci le legge da lì: piccola aggiunta a `testo_check.py`, variabile `PECIA_PAROLE`, nessuna riscrittura)
+- **Prove**: `prove/prova_tutto.sh` passa (13 prove del ponte, 4 nuove: impostazioni, file rovinato, cartella personale, parole personali). Non provato: l'aspetto della schermata di benvenuto e delle impostazioni a occhio (non ho aperto la finestra), e il cambio lingua dal vivo
+- **Problemi aperti**: (1) solo Apple Silicon: per i Mac Intel serve un secondo Python, prima della beta; (2) l'app pesa ~170 MB (si può togliere il sorgente .py della libreria standard, più avanti); (3) il vecchio `dizionari/parole.txt` dentro l'app resta letto (vuoto nel repository); (4) i profili filtrano solo gli strumenti di testo: gli altri moduli arrivano con le loro tappe; (5) da ricordare: principio 8 «Professionale e universale»; testi di Pulisci da rendere neutri rispetto ad Affinity (passo 7); nomi di stile neutri alla 0.4; altre lingue alla 0.5
+- **Prossimo passo**: passo 6, gli altri strumenti di testo: Conta parole (già dentro), Confronta documenti, Elenco correzioni, Indice dei nomi, con le prove in `/prove`
+- **Modello per la prossima sessione**: Sonnet, effort medio (`/model sonnet`, `/effort medium`): sono script già esistenti da collegare al ponte
+- **Da provare**: (a) `cd app && npm run tauri dev` (o ricrea l'app, vedi `app/LEGGIMI.md`). (b) Primo avvio: deve comparire «Benvenuto in Pecia»; scegli «Editore»: nel pannello destro vedi Pulisci, Confronta, Elenco correzioni, Indice. (c) Chiudi e riapri: niente più benvenuto. (d) ⚙: cambia lingua in English, i testi cambiano subito; cambia profilo e controlla il filtro. (e) ⚙ → «Mostra nel Finder» apre la cartella con `dizionari/parole.txt`. (f) Per rifare il primo avvio: cancella `~/Library/Application Support/Pecia/impostazioni.json`
 
 ### Piano della tappa 0.1 (un passo per sessione)
 1. ✅ Guscio: finestra Tauri + Svelte con i tre pannelli, palette, testi IT/EN
 2. ✅ Ponte: il nucleo avvia gli script con `--spec`; il pannello destro disegna le opzioni (Pulisci per primo)
 3. ✅ Libreria ed esecuzione: trascinare i file nella libreria; premere il pulsante dello strumento; avanzamento; il rapporto nell'anteprima; uscite in una cartella nuova accanto al file; errori in italiano semplice
 4. ✅ Python incluso: uv dentro l'app, Python e librerie preparati al primo avvio; prova su un utente del Mac che non ha mai visto gli script
-5. Primo avvio: scelta del profilo (autore, editore, grafico, tutto) e impostazioni (lingua dell'interfaccia)
+5. ✅ Primo avvio: scelta del profilo (autore, editore, grafico, tutto) e impostazioni (lingua dell'interfaccia, cartella personale)
 6. Gli altri strumenti di testo: Conta parole, Confronta documenti, Elenco correzioni, Indice dei nomi, con le prove in `/prove`
 7. Pacchetto Pecia.app e prova finale; testi di Pulisci resi neutri rispetto ad Affinity
 
@@ -40,6 +40,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 ## Diario
 
 <!-- Una riga per sessione, la più recente in alto: data · cosa è stato fatto · cosa provare -->
+- 2026-11-30 · Tappa 0.1 passo 5: benvenuto con scelta del profilo, impostazioni (lingua, profilo, cartella personale), parole personali fuori dall'app · aprire l'app e seguire «Da provare»
 - 2026-11-30 · Tappa 0.1 passo 4: Python 3.13 con le librerie dentro Pecia.app, niente uv per l'utente; prova del pacchetto su «Mac nuovo» · Pecia.app su un altro Mac o utente
 - 2026-11-30 · Prove automatiche (`prove/prova_tutto.sh`): strumenti, ponte, interfaccia · lanciarlo e leggere «Tutte le prove sono passate»
 - 2026-11-30 · Tappa 0.1 passo 3: libreria con trascinamento, esecuzione, rapporto nell'anteprima · trascinare l'esempio e premere Pulisci

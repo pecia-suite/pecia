@@ -4,19 +4,66 @@
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { open as scegliFile } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
-  import { linguaDiSistema, testi } from '$lib/testi';
+  import { linguaDiSistema, testi, type Lingua } from '$lib/testi';
   import Opzioni, { type Spec } from '$lib/Opzioni.svelte';
 
-  const t = testi(linguaDiSistema());
+  // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
+  type Imp = { lingua: string; profilo: string; cartella: string; cartella_in_uso?: string };
+  let imp = $state<Imp>({ lingua: '', profilo: '', cartella: '' });
+  let caricate = $state(false);
+  let impostazioniAperte = $state(false);
+  let mostraTutti = $state(false);
+  let avvisoImp = $state('');
+  const t = $derived(testi((imp.lingua || linguaDiSistema()) as Lingua));
+  const primoAvvio = $derived(caricate && !imp.profilo);
 
-  // Strumenti della tappa 0.1 (modulo Testo). Gli altri moduli arrivano nelle tappe successive.
-  const strumentiTesto = [
-    { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto },
-    { id: 'conta_parole', nome: t.s_conta, aiuto: t.s_conta_aiuto },
-    { nome: t.s_confronta, aiuto: t.s_confronta_aiuto },
-    { nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto },
-    { nome: t.s_indice, aiuto: t.s_indice_aiuto },
-  ];
+  async function caricaImpostazioni() {
+    try {
+      imp = await invoke<Imp>('leggi_impostazioni');
+    } catch {
+      // senza impostazioni si riparte dal primo avvio
+    }
+    caricate = true;
+  }
+  async function salvaImp(nuove: Partial<Imp>) {
+    const prima = { ...imp };
+    imp = { ...imp, ...nuove };
+    try {
+      await invoke('salva_impostazioni', {
+        nuove: { lingua: imp.lingua, profilo: imp.profilo, cartella: imp.cartella },
+      });
+      avvisoImp = '';
+      if (nuove.cartella !== undefined) await caricaImpostazioni();
+    } catch (e) {
+      imp = prima;
+      avvisoImp = String(e);
+    }
+  }
+  async function cambiaCartella() {
+    const r = await scegliFile({ directory: true, multiple: false });
+    if (typeof r === 'string') await salvaImp({ cartella: r });
+  }
+  async function mostraCartella() {
+    try {
+      revealItemInDir(await invoke<string>('cartella_personale'));
+    } catch (e) {
+      avvisoImp = String(e);
+    }
+  }
+
+  // Strumenti della tappa 0.1 (modulo Testo), con i profili per cui stanno in primo piano
+  // (tabella di docs/01_VISIONE.md). Gli altri moduli arrivano nelle tappe successive.
+  const profili = ['autore', 'editore', 'grafico', 'tutto'] as const;
+  const strumentiTesto = $derived([
+    { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto, per: ['editore', 'grafico'] },
+    { id: 'conta_parole', nome: t.s_conta, aiuto: t.s_conta_aiuto, per: ['autore'] },
+    { nome: t.s_confronta, aiuto: t.s_confronta_aiuto, per: ['editore'] },
+    { nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto, per: ['editore'] },
+    { nome: t.s_indice, aiuto: t.s_indice_aiuto, per: ['editore'] },
+  ]);
+  const strumentiVisibili = $derived(
+    strumentiTesto.filter((s) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo)),
+  );
 
   // Strumento aperto nel pannello destro: le sue opzioni vengono lette dallo script (`--spec`).
   let aperto = $state<{ id: string; nome: string } | null>(null);
@@ -74,6 +121,7 @@
     if (r) aggiungi(Array.isArray(r) ? r : [r]);
   }
   onMount(() => {
+    caricaImpostazioni();
     let annulla: (() => void) | undefined;
     getCurrentWebview()
       .onDragDropEvent((e) => {
@@ -115,7 +163,7 @@
     errore = '';
   }
 
-  const moduliFuturi = [t.modulo_stampa, t.modulo_copertina, t.modulo_immagini, t.modulo_mockup];
+  const moduliFuturi = $derived([t.modulo_stampa, t.modulo_copertina, t.modulo_immagini, t.modulo_mockup]);
 </script>
 
 <div class="finestra">
@@ -126,7 +174,64 @@
       <span>Pecia</span>
     </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
+    <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={t.impostazioni} aria-label={t.impostazioni}>⚙</button>
   </header>
+
+  {#if primoAvvio}
+    <div class="velo">
+      <div class="scheda" role="dialog" aria-label={t.benvenuto_titolo}>
+        <img src="/pecia-logo.png" alt="" width="40" height="40" />
+        <h2>{t.benvenuto_titolo}</h2>
+        <p class="aiuto">{t.benvenuto_aiuto}</p>
+        <div class="profili">
+          {#each profili as p (p)}
+            <button class="profilo" onclick={() => salvaImp({ profilo: p })}>
+              <span class="nome">{t[`p_${p}`]}</span>
+              <span class="aiuto">{t[`p_${p}_aiuto`]}</span>
+            </button>
+          {/each}
+        </div>
+        {#if avvisoImp}<p class="errore">{avvisoImp}</p>{/if}
+        <div class="lingue">
+          <button class:sel={(imp.lingua || linguaDiSistema()) === 'it'} onclick={() => salvaImp({ lingua: 'it' })}>Italiano</button>
+          <button class:sel={(imp.lingua || linguaDiSistema()) === 'en'} onclick={() => salvaImp({ lingua: 'en' })}>English</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if impostazioniAperte}
+    <div class="velo" role="presentation" onclick={(e) => e.target === e.currentTarget && (impostazioniAperte = false)}>
+      <div class="scheda larga" role="dialog" aria-label={t.impostazioni}>
+        <h2>{t.impostazioni}</h2>
+        <label class="campo">
+          <span class="etichetta">{t.imp_lingua}</span>
+          <select value={imp.lingua} onchange={(e) => salvaImp({ lingua: e.currentTarget.value })}>
+            <option value="">{t.imp_lingua_sistema}</option>
+            <option value="it">Italiano</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="campo">
+          <span class="etichetta">{t.imp_profilo}</span>
+          <select value={imp.profilo} onchange={(e) => salvaImp({ profilo: e.currentTarget.value })}>
+            {#each profili as p (p)}<option value={p}>{t[`p_${p}`]}</option>{/each}
+          </select>
+        </label>
+        <div class="campo">
+          <span class="etichetta">{t.imp_cartella}</span>
+          <p class="percorso-cartella">{imp.cartella_in_uso}</p>
+          <p class="aiuto">{t.imp_cartella_aiuto}</p>
+          <div class="azioni">
+            <button class="secondario" onclick={mostraCartella}>{t.imp_cartella_apri}</button>
+            <button class="secondario" onclick={cambiaCartella}>{t.imp_cartella_cambia}</button>
+          </div>
+        </div>
+        {#if avvisoImp}<p class="errore">{avvisoImp}</p>{/if}
+        <div class="azioni fine"><button class="primario" onclick={() => (impostazioniAperte = false)}>{t.chiudi}</button></div>
+      </div>
+    </div>
+  {/if}
 
   <aside class="pannello libreria" class:trascino>
     <h2 class="titolo-sezione">{t.libreria_titolo}</h2>
@@ -198,7 +303,7 @@
     <section class="modulo">
       <h3 class="titolo-modulo">{t.modulo_testo}</h3>
       <ul>
-        {#each strumentiTesto as s (s.nome)}
+        {#each strumentiVisibili as s (s.nome)}
           <li>
             <button class="strumento" disabled={!s.id} onclick={() => apri(s)}>
               <span class="nome">{s.nome}</span>
@@ -208,6 +313,12 @@
         {/each}
       </ul>
     </section>
+
+    {#if imp.profilo && imp.profilo !== 'tutto'}
+      <button class="indietro filtro" onclick={() => (mostraTutti = !mostraTutti)}>
+        {mostraTutti ? t.solo_i_tuoi_strumenti : t.tutti_gli_strumenti}
+      </button>
+    {/if}
 
     {#each moduliFuturi as m (m)}
       <section class="modulo futuro">
@@ -254,6 +365,152 @@
   .versione {
     font-size: 11px;
     color: var(--testo-3);
+  }
+
+  .impostazioni {
+    font: inherit;
+    font-size: 15px;
+    color: var(--testo-3);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .impostazioni:hover {
+    color: var(--testo);
+  }
+  .barra {
+    gap: 12px;
+  }
+  .versione {
+    margin-left: auto;
+  }
+  .filtro {
+    margin: 4px 0 0;
+  }
+
+  /* ---- primo avvio e impostazioni */
+  .velo {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 10, 10, 0.78);
+  }
+  .scheda {
+    width: 440px;
+    max-width: calc(100vw - 48px);
+    background: var(--pannello);
+    border: 1px solid var(--bordo);
+    border-radius: 10px;
+    padding: 28px 30px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .scheda.larga {
+    width: 480px;
+    gap: 16px;
+  }
+  .scheda h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 4px 0 0;
+  }
+  .profili {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .profilo {
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    padding: 11px 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .profilo:hover {
+    border-color: var(--accento);
+  }
+  .profilo .nome {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .lingue {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    margin-top: 6px;
+  }
+  .lingue button {
+    font: inherit;
+    font-size: 12px;
+    color: var(--testo-3);
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .lingue button.sel {
+    color: var(--testo);
+    text-decoration: underline;
+  }
+  .campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .etichetta {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--testo-2);
+  }
+  .campo select {
+    font: inherit;
+    color: var(--testo);
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    padding: 6px 8px;
+  }
+  .percorso-cartella {
+    font-size: 12px;
+    word-break: break-all;
+    margin: 0;
+  }
+  .azioni {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .azioni.fine {
+    justify-content: flex-end;
+  }
+  .secondario,
+  .primario {
+    font: inherit;
+    font-size: 12px;
+    border-radius: var(--raggio);
+    padding: 7px 12px;
+    cursor: pointer;
+  }
+  .secondario {
+    color: var(--testo);
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+  }
+  .primario {
+    color: #fff;
+    background: var(--accento);
+    border: 1px solid var(--accento);
   }
 
   /* ---- pannelli laterali */

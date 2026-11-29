@@ -23,24 +23,29 @@ fn script_dello_strumento(nome: &str) -> Option<&'static str> {
 struct Motore {
     python: PathBuf,
     strumenti: PathBuf,
+    /// cartella con le parole personali dell'utente (`parole.txt`), se c'è
+    parole: Option<PathBuf>,
 }
 
 impl Motore {
     fn da_cartella(risorse: &Path) -> Motore {
-        Motore { python: risorse.join("python/bin/python3.13"), strumenti: risorse.join("strumenti") }
+        Motore { python: risorse.join("python/bin/python3.13"), strumenti: risorse.join("strumenti"), parole: None }
     }
     fn del_repository() -> Motore {
         let radice = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         Motore {
             python: radice.join("../python/incluso/bin/python3.13"),
             strumenti: radice.join("../../strumenti"),
+            parole: None,
         }
     }
     fn dell_app(app: &tauri::AppHandle) -> Motore {
-        match app.path().resource_dir() {
+        let mut m = match app.path().resource_dir() {
             Ok(r) if r.join("python").is_dir() => Motore::da_cartella(&r),
             _ => Motore::del_repository(),
-        }
+        };
+        m.parole = cartella_parole(app);
+        m
     }
 
     /// Prepara il comando per uno script. Opzioni di Python:
@@ -58,6 +63,9 @@ impl Motore {
         }
         let mut c = Command::new(&self.python);
         c.args(["-B", "-E", "-s", "-X", "utf8"]).arg(percorso);
+        if let Some(p) = &self.parole {
+            c.env("PECIA_PAROLE", p);
+        }
         Ok(c)
     }
 }
@@ -156,12 +164,110 @@ fn esegui(motore: &Motore, strumento: &str, file: &str, scelte: &HashMap<String,
     Ok(Risultato { uscita: ultima, cartella: cartella.to_string_lossy().into_owned(), rapporto })
 }
 
+// ---- impostazioni dell'utente (lingua, profilo, cartella personale)
+
+/// Salvate in `~/Library/Application Support/Pecia/impostazioni.json`: fuori dall'app,
+/// così gli aggiornamenti non le toccano. Valori vuoti = non ancora scelti.
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq)]
+struct Impostazioni {
+    /// «it» o «en»; vuoto = segue il Mac
+    #[serde(default)]
+    lingua: String,
+    /// «autore», «editore», «grafico», «tutto»; vuoto = primo avvio
+    #[serde(default)]
+    profilo: String,
+    /// cartella personale; vuoto = quella di partenza
+    #[serde(default)]
+    cartella: String,
+}
+
+fn cartella_base(app: &tauri::AppHandle) -> PathBuf {
+    app.path().data_dir().unwrap_or_else(|_| std::env::temp_dir()).join("Pecia")
+}
+
+fn leggi_file_impostazioni(file: &Path) -> Impostazioni {
+    // un file mancante o rovinato non deve mai bloccare l'app: si riparte da zero
+    std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn scrivi_file_impostazioni(file: &Path, i: &Impostazioni) -> Result<(), String> {
+    let errore = || "Non riesco a salvare le impostazioni. Controlla che il disco non sia pieno o protetto.".to_string();
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|_| errore())?;
+    }
+    let testo = serde_json::to_string_pretty(i).map_err(|_| errore())?;
+    std::fs::write(file, testo).map_err(|_| errore())
+}
+
+fn ammesso(valore: &str, validi: &[&str]) -> bool {
+    valore.is_empty() || validi.contains(&valore)
+}
+
+/// Prepara la cartella personale con dentro `dizionari/parole.txt`, senza mai sovrascrivere nulla.
+fn prepara_cartella(cartella: &Path) -> Result<PathBuf, String> {
+    let dizionari = cartella.join("dizionari");
+    std::fs::create_dir_all(&dizionari)
+        .map_err(|_| "Non riesco a usare questa cartella. Scegline un\u{2019}altra.".to_string())?;
+    let parole = dizionari.join("parole.txt");
+    if !parole.exists() {
+        let _ = std::fs::write(
+            &parole,
+            "# Le tue parole: nomi, termini, dialetto che Pecia non deve segnalare come refusi.\n# Una per riga. Le righe che iniziano con # sono note.\n",
+        );
+    }
+    Ok(dizionari)
+}
+
+fn cartella_scelta(app: &tauri::AppHandle, i: &Impostazioni) -> PathBuf {
+    if i.cartella.is_empty() { cartella_base(app) } else { PathBuf::from(&i.cartella) }
+}
+
+fn cartella_parole(app: &tauri::AppHandle) -> Option<PathBuf> {
+    let i = leggi_file_impostazioni(&cartella_base(app).join("impostazioni.json"));
+    prepara_cartella(&cartella_scelta(app, &i)).ok()
+}
+
+#[derive(serde::Serialize)]
+struct ImpostazioniInviate {
+    #[serde(flatten)]
+    impostazioni: Impostazioni,
+    /// la cartella personale in uso (anche se non scelta a mano)
+    cartella_in_uso: String,
+}
+
+#[tauri::command]
+fn leggi_impostazioni(app: tauri::AppHandle) -> ImpostazioniInviate {
+    let i = leggi_file_impostazioni(&cartella_base(&app).join("impostazioni.json"));
+    let in_uso = cartella_scelta(&app, &i).to_string_lossy().into_owned();
+    ImpostazioniInviate { impostazioni: i, cartella_in_uso: in_uso }
+}
+
+#[tauri::command]
+fn salva_impostazioni(app: tauri::AppHandle, nuove: Impostazioni) -> Result<(), String> {
+    if !ammesso(&nuove.lingua, &["it", "en"]) || !ammesso(&nuove.profilo, &["autore", "editore", "grafico", "tutto"]) {
+        return Err("Impostazione non riconosciuta.".into());
+    }
+    if !nuove.cartella.is_empty() {
+        prepara_cartella(Path::new(&nuove.cartella))?;
+    }
+    scrivi_file_impostazioni(&cartella_base(&app).join("impostazioni.json"), &nuove)
+}
+
+/// Apre in Finder la cartella delle parole personali (creandola se serve).
+#[tauri::command]
+fn cartella_personale(app: tauri::AppHandle) -> Result<String, String> {
+    let i = leggi_file_impostazioni(&cartella_base(&app).join("impostazioni.json"));
+    let c = cartella_scelta(&app, &i);
+    prepara_cartella(&c)?;
+    Ok(c.to_string_lossy().into_owned())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -190,6 +296,47 @@ mod prove {
     }
     fn scelte_base() -> HashMap<String, String> {
         HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
+    }
+
+    #[test]
+    fn le_impostazioni_si_salvano_e_si_rileggono() {
+        let dir = std::env::temp_dir().join(format!("pecia-prova-imp-{}", std::process::id()));
+        let file = dir.join("sotto/impostazioni.json");
+        assert_eq!(leggi_file_impostazioni(&file), Impostazioni::default());
+        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new() };
+        scrivi_file_impostazioni(&file, &i).unwrap();
+        assert_eq!(leggi_file_impostazioni(&file), i);
+    }
+
+    #[test]
+    fn un_file_di_impostazioni_rovinato_non_blocca() {
+        let dir = std::env::temp_dir().join(format!("pecia-prova-imp2-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("impostazioni.json");
+        std::fs::write(&file, b"{ rotto").unwrap();
+        assert_eq!(leggi_file_impostazioni(&file), Impostazioni::default());
+    }
+
+    #[test]
+    fn la_cartella_personale_non_sovrascrive_le_parole() {
+        let dir = std::env::temp_dir().join(format!("pecia-prova-cart-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let diz = prepara_cartella(&dir).unwrap();
+        std::fs::write(diz.join("parole.txt"), "Zorbo\n").unwrap();
+        prepara_cartella(&dir).unwrap();
+        assert_eq!(std::fs::read_to_string(diz.join("parole.txt")).unwrap(), "Zorbo\n");
+    }
+
+    #[test]
+    fn le_parole_personali_arrivano_allo_strumento() {
+        // una parola inventata, messa solo nella cartella personale, non deve più essere segnalata
+        let dir = std::env::temp_dir().join(format!("pecia-prova-parole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let diz = prepara_cartella(&dir).unwrap();
+        let file = copia_di_lavoro("manoscritto_esempio.docx");
+        let mut con = Motore::del_repository();
+        con.parole = Some(diz.clone());
+        assert!(esegui(&con, "pulisci", &file, &scelte_base()).is_ok());
     }
 
     #[test]

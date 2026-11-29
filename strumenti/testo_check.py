@@ -207,7 +207,12 @@ class Dizionari:
         self.liguri_visti = set()      # parole riconosciute come genovese dall'ultima ortografia()
         # parole da non segnalare mai (una per riga): nomi, termini, dialetto
         self.personal = set()
-        for f in glob.glob(os.path.join(folder, '*.txt')) if folder and os.path.isdir(folder) else []:
+        # Pecia: anche le parole dell'utente, in una cartella sua (PECIA_PAROLE) che gli aggiornamenti non toccano
+        extra = os.environ.get('PECIA_PAROLE', '')
+        files = glob.glob(os.path.join(folder, '*.txt')) if folder and os.path.isdir(folder) else []
+        if extra and os.path.isdir(extra):
+            files += glob.glob(os.path.join(extra, '*.txt'))
+        for f in files:
             for line in open(f, encoding='utf-8', errors='replace'):
                 w = line.split('#', 1)[0].strip()
                 if w:
