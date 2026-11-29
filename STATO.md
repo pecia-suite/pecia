@@ -7,6 +7,7 @@
 - **Tappa**: 0 · Preparazione — **fatta** (29/11/2026). Prossima: 0.1 · Il guscio
 - **Ultimo passo fatto** (29/11/2026): repository pubblicato su https://github.com/pecia-project/pecia (pubblico, licenza GPL-3.0 riconosciuta da GitHub). Contiene LICENSE, README IT/EN, CREDITI, `.gitignore` di sicurezza, cartelle dell'architettura, logo (escluso dalla GPL), esempi inventati, script di Pulisci 5.7 ripuliti in `strumenti/` e provati
 - **Prossimo passo**: tappa 0.1. Prima sessione: piano della tappa con Opus; installare Rust (rustup) e Node, chiedendo conferma comando per comando; scegliere l'interfaccia web (Svelte o HTML/TS semplice, vedi 03_ARCHITETTURA); poi una finestra Tauri vuota con i tre pannelli
+- **Modello per la prossima sessione**: Opus, effort alto (inizio della tappa 0.1: piano e scelte). Dopo il piano, per il lavoro quotidiano: Sonnet, effort medio
 - **Da provare**: aprire https://github.com/pecia-project/pecia e controllare che la pagina mostri logo, README e licenza come ti aspetti
 - **Problemi aperti**: nessuno. Da ricordare per le prossime tappe: principio 8 «Professionale e universale» (01_VISIONE); i testi di Pulisci parlano solo di Affinity (da rendere neutri alla 0.1); nomi di stile neutri alla 0.4; altre lingue alla 0.5
 

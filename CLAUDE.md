@@ -21,6 +21,13 @@ Il curatore del progetto, grafico editoriale. Basi di programmazione rudimentali
 - **Non riscrivere gli script Python esistenti** prima della 1.0, salvo bug. L'app li avvia con il loro protocollo (`--spec` → JSON delle opzioni; poi esecuzione con le scelte).
 - **Prova prima di dire «fatto»**: ogni strumento ha una prova in `/prove` sui file di `/esempi`. Se non hai potuto provare qualcosa (per esempio la resa con Blender), dillo chiaramente.
 
+## Modelli e consumi
+
+Il curatore non sa quando cambiare modello o effort: lo gestisci tu, secondo la tabella di `docs/08_HANDOFF_CLAUDE_CODE.md`.
+- All'inizio della sessione, se il lavoro previsto non richiede il modello in uso, suggerisci in una riga il cambio (`/model …`, `/effort …`) prima di cominciare.
+- Alla fine della sessione scrivi in `STATO.md` il modello e l'effort consigliati per la prossima.
+- Dentro una sessione, i lavori meccanici e ben delimitati (tradurre, aggiornare CREDITI, rinominare, cercare nei file) puoi affidarli a un aiutante con un modello più economico. Fallo solo se il lavoro è abbastanza grande da valerne la pena.
+
 ## Regole che non si toccano
 
 - **Mai dati di clienti nel repository**: niente manoscritti, copertine o PDF reali. Solo materiale inventato in `/esempi`. Controlla `git status` prima di ogni commit.
