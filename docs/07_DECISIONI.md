@@ -40,3 +40,6 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 | 2026-11-29 | Mac per la 1.0; Windows, Linux, browser dopo | Contenere le prove |
 | 2026-11-29 | Open source su GitHub, licenza proposta GPL-3 | Aiutare quante più persone possibile |
 | 2026-11-30 | Ponte: il nucleo Rust avvia solo script di un elenco chiuso (pulisci, conta_parole) e cerca `uv` in posti fissi (non nel PATH del Terminale) | L'interfaccia non può far avviare file a piacere; un'app aperta con doppio clic non vede il PATH |
+| 2026-11-30 | Python incluso **già pronto** nel pacchetto (python-build-standalone 3.13 con le librerie installate), avviato direttamente; uv serve solo a chi costruisce l'app | Niente download né preparazione al primo avvio (tutto in locale, funziona anche offline e la prima volta); un solo modo di avviare gli script. Costo: ~135 MB in più nell'app |
+| 2026-11-30 | Python avviato con `-B -E -s -X utf8` | L'app non scrive mai dentro se stessa (firma intatta), ignora le impostazioni Python dell'utente, testo sempre in UTF-8 |
+| 2026-11-30 | Pacchetto firmato «ad hoc» (`signingIdentity: "-"`), macOS 11 o successivo, per ora solo Apple Silicon | Firma coerente con le risorse incluse; la firma Apple vera si decide alla 0.9; Intel (Python per x86_64) da aggiungere prima della beta |

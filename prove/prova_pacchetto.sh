@@ -1,0 +1,22 @@
+#!/bin/zsh
+# Prova di Pecia.app come la vedrebbe un Mac che non ha mai visto gli script:
+# copia l'app in una cartella a parte e fa girare gli strumenti con una cartella personale vuota,
+# senza Terminale, senza uv, senza il repository. Controlla anche che l'app non si modifichi.
+# Uso:  prove/prova_pacchetto.sh   (prima: npm run tauri build -- --debug --bundles app, in app/)
+cd "$(dirname "$0")/.." || exit 1
+APP="app/src-tauri/target/debug/bundle/macos/Pecia.app"
+[ -d "$APP" ] || { echo "Manca Pecia.app: costruiscila prima (vedi app/LEGGIMI.md)"; exit 1; }
+T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/casa" "$T/lavoro"
+cp -R "$APP" "$T/"; cp esempi/manoscritto_esempio.docx "$T/lavoro/"
+R="$T/Pecia.app/Contents/Resources"
+P=(env -i HOME="$T/casa" PATH=/usr/bin:/bin "$R/python/bin/python3.13" -B -E -s -X utf8)
+ok=1
+controlla() { if eval "$1"; then echo "  ok  $2"; else echo "  NO  $2"; ok=0; fi }
+controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "firma del pacchetto"
+controlla '"${P[@]}" "$R/strumenti/pulisci.py" --spec | grep -q "\"bottone\""' "opzioni di Pulisci dal pacchetto"
+controlla '"${P[@]}" "$R/strumenti/pulisci.py" "$T/lavoro/manoscritto_esempio.docx" --scelte "profilo=Italiano	convenzione=leggero" >/dev/null 2>&1 && [ -f "$T/lavoro/manoscritto_esempio – Pulisci/manoscritto_esempio_pulito.docx" ]' "Pulisci dal pacchetto"
+controlla '"${P[@]}" "$R/strumenti/conta_parole.py" "$T/lavoro/manoscritto_esempio.docx" >/dev/null 2>&1 && [ -f "$T/lavoro/manoscritto_esempio_preventivo.txt" ]' "Conta parole dal pacchetto"
+controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "l'app non si è modificata usandola"
+controlla '[ -z "$(ls -A "$T/casa")" ]' "nessun file nella cartella personale"
+[ $ok = 1 ] && echo "Il pacchetto funziona da solo." || { echo "Il pacchetto ha un problema."; exit 1; }

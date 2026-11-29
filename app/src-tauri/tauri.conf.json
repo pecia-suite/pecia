@@ -39,6 +39,16 @@
     ],
     "category": "Productivity",
     "shortDescription": "A book maker's best friend",
-    "license": "GPL-3.0-only"
+    "license": "GPL-3.0-only",
+    "resources": {
+      "../python/incluso/": "python/",
+      "../../strumenti/*.py": "strumenti/",
+      "../../strumenti/profili/*.json": "strumenti/profili/",
+      "../../strumenti/dizionari/*": "strumenti/dizionari/"
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    }
   }
 }

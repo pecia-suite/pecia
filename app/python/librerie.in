@@ -1,0 +1,7 @@
+lxml
+pillow
+pdfplumber
+pypdf
+pypdfium2
+reportlab
+numpy

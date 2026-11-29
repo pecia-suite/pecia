@@ -1,12 +1,19 @@
 # Crediti e licenze
 
-*Ultimo aggiornamento: 29 novembre 2026*
+*Ultimo aggiornamento: 30 novembre 2026*
 
 Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati tutti i componenti di terze parti: nome, licenza, link e cosa fanno nell'app. Ogni dipendenza nuova va aggiunta qui, e solo se ha una licenza compatibile con la GPL-3.
 
 «Da verificare» vuol dire che la licenza va controllata sul sito ufficiale prima della 1.0.
 
-## Librerie Python (usate dagli script in `/strumenti`, installate da uv)
+## Python incluso nell'app (preparato da `app/python/prepara.sh`, versioni fissate in `app/python/librerie.txt`)
+
+| Componente | Licenza | Link | Cosa fa |
+| --- | --- | --- | --- |
+| Python 3.13 | PSF-2.0 (compatibile GPL) | https://www.python.org | Fa girare gli script degli strumenti |
+| python-build-standalone | MPL-2.0 | https://github.com/astral-sh/python-build-standalone | La versione autonoma di Python inclusa nell'app (costruita con libedit, senza readline né GDBM, che sono GPL) |
+
+## Librerie Python (usate dagli script in `/strumenti`, incluse nell'app)
 
 | Componente | Licenza | Link | Cosa fa |
 | --- | --- | --- | --- |
@@ -17,6 +24,10 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | Pillow | MIT-CMU (HPND) | https://python-pillow.org | Immagini: conversioni, ridimensionamenti, grigi |
 | ReportLab | BSD-3-Clause | https://www.reportlab.com | Creazione di PDF (gabarit, copertine) |
 | NumPy | BSD-3-Clause | https://numpy.org | Calcoli sulle immagini (colori della copertina) |
+| cryptography | Apache-2.0 o BSD-3-Clause | https://github.com/pyca/cryptography | Richiesta da pdfminer.six (PDF cifrati) |
+| cffi, pycparser | MIT; BSD-3-Clause | https://cffi.readthedocs.io | Richieste da cryptography |
+| charset-normalizer | MIT | https://github.com/jawah/charset_normalizer | Richiesta da pdfminer.six (codifiche del testo) |
+| pdfminer.six | MIT | https://github.com/pdfminer/pdfminer.six | Richiesta da pdfplumber (lettura dei PDF) |
 | python-docx | MIT | https://github.com/python-openxml/python-docx | Solo per generare i file d'esempio in `/esempi` |
 
 ## App (in `/app`)
@@ -33,7 +44,7 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 
 | Componente | Licenza | Link | Cosa fa |
 | --- | --- | --- | --- |
-| uv | MIT o Apache-2.0 | https://github.com/astral-sh/uv | Prepara Python e le librerie e avvia gli script |
+| uv | MIT o Apache-2.0 | https://github.com/astral-sh/uv | Solo per chi costruisce l'app: scarica Python e installa le librerie. Non è incluso nell'app |
 
 ## Dizionari (in `/strumenti/dizionari`, dettagli in `FONTI.md`)
 

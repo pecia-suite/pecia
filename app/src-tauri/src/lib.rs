@@ -1,10 +1,11 @@
 // Pecia – nucleo in Rust.
-// Il ponte (tappa 0.1, passo 2): avvia gli script di /strumenti con `uv run <script> --spec`
-// e restituisce all'interfaccia la descrizione delle opzioni, già letta come JSON.
+// Il ponte: avvia gli script di /strumenti con il Python incluso nell'app
+// (`--spec` per le opzioni, poi l'esecuzione con le scelte) e passa i risultati all'interfaccia.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use tauri::Manager;
 
 /// Gli strumenti che l'interfaccia può chiedere (nome → script). Un elenco chiuso:
 /// l'interfaccia non può far avviare file a piacere.
@@ -16,47 +17,63 @@ fn script_dello_strumento(nome: &str) -> Option<&'static str> {
     }
 }
 
-/// Cartella degli script. In sviluppo è `/strumenti` nel repository;
-/// dentro il pacchetto dell'app (passo 4) sarà nelle risorse.
-fn cartella_strumenti() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../strumenti")
+/// Dove stanno il Python incluso e gli script.
+/// Nel pacchetto (e con `tauri dev`) sono nelle risorse dell'app: `python/` e `strumenti/`.
+/// Per le prove (`cargo test`) si usano le cartelle del repository.
+struct Motore {
+    python: PathBuf,
+    strumenti: PathBuf,
 }
 
-/// Trova `uv`. Un'app aperta con doppio clic non vede il PATH del Terminale,
-/// quindi si guardano i posti dove di solito sta.
-fn trova_uv() -> Option<PathBuf> {
-    let mut candidati: Vec<PathBuf> = Vec::new();
-    if let Some(casa) = std::env::var_os("HOME") {
-        candidati.push(PathBuf::from(&casa).join(".local/bin/uv"));
-        candidati.push(PathBuf::from(&casa).join(".cargo/bin/uv"));
+impl Motore {
+    fn da_cartella(risorse: &Path) -> Motore {
+        Motore { python: risorse.join("python/bin/python3.13"), strumenti: risorse.join("strumenti") }
     }
-    candidati.push(PathBuf::from("/opt/homebrew/bin/uv"));
-    candidati.push(PathBuf::from("/usr/local/bin/uv"));
-    candidati.into_iter().find(|p| p.is_file())
+    fn del_repository() -> Motore {
+        let radice = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        Motore {
+            python: radice.join("../python/incluso/bin/python3.13"),
+            strumenti: radice.join("../../strumenti"),
+        }
+    }
+    fn dell_app(app: &tauri::AppHandle) -> Motore {
+        match app.path().resource_dir() {
+            Ok(r) if r.join("python").is_dir() => Motore::da_cartella(&r),
+            _ => Motore::del_repository(),
+        }
+    }
+
+    /// Prepara il comando per uno script. Opzioni di Python:
+    /// -B non scrive file .pyc (l'app non deve mai modificare se stessa),
+    /// -E -s ignora le impostazioni Python dell'utente, -X utf8 testo sempre in UTF-8.
+    fn comando(&self, script: &str) -> Result<Command, String> {
+        if !self.python.is_file() {
+            return Err("Manca il Python incluso in Pecia: l'app sembra incompleta. Scaricala di nuovo. \
+                        (Per chi sviluppa: lancia app/python/prepara.sh.)"
+                .into());
+        }
+        let percorso = self.strumenti.join(script);
+        if !percorso.is_file() {
+            return Err("Non trovo il file dello strumento: l'app sembra incompleta. Scaricala di nuovo.".into());
+        }
+        let mut c = Command::new(&self.python);
+        c.args(["-B", "-E", "-s", "-X", "utf8"]).arg(percorso);
+        Ok(c)
+    }
 }
 
 /// Chiede a uno strumento la descrizione delle sue opzioni.
 /// Errori in italiano semplice, mai tracce tecniche.
 #[tauri::command]
-async fn leggi_opzioni(strumento: String) -> Result<serde_json::Value, String> {
-    opzioni_di(&strumento)
+async fn leggi_opzioni(app: tauri::AppHandle, strumento: String) -> Result<serde_json::Value, String> {
+    opzioni_di(&Motore::dell_app(&app), &strumento)
 }
 
-fn opzioni_di(strumento: &str) -> Result<serde_json::Value, String> {
+fn opzioni_di(motore: &Motore, strumento: &str) -> Result<serde_json::Value, String> {
     let script = script_dello_strumento(strumento)
         .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
-    let uv = trova_uv().ok_or_else(|| {
-        "Manca il programma «uv», che serve a far girare gli strumenti. \
-         Per ora va installato a mano (vedi app/LEGGIMI.md); dal passo 4 sarà incluso in Pecia."
-            .to_string()
-    })?;
-    let percorso = cartella_strumenti().join(script);
-    if !percorso.is_file() {
-        return Err("Non trovo il file dello strumento: la cartella «strumenti» è al suo posto?".into());
-    }
-    let uscita = Command::new(uv)
-        .arg("run")
-        .arg(&percorso)
+    let uscita = motore
+        .comando(script)?
         .arg("--spec")
         .output()
         .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
@@ -81,17 +98,17 @@ struct Risultato {
 /// Protocollo degli script: `script FILE --scelte "chiave=valore<TAB>…"`; l'ultima riga stampata è il risultato.
 #[tauri::command]
 async fn esegui_strumento(
+    app: tauri::AppHandle,
     strumento: String,
     file: String,
     scelte: HashMap<String, String>,
 ) -> Result<Risultato, String> {
-    esegui(&strumento, &file, &scelte)
+    esegui(&Motore::dell_app(&app), &strumento, &file, &scelte)
 }
 
-fn esegui(strumento: &str, file: &str, scelte: &HashMap<String, String>) -> Result<Risultato, String> {
+fn esegui(motore: &Motore, strumento: &str, file: &str, scelte: &HashMap<String, String>) -> Result<Risultato, String> {
     let script = script_dello_strumento(strumento)
         .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
-    let uv = trova_uv().ok_or_else(|| "Manca il programma «uv», che serve a far girare gli strumenti.".to_string())?;
     if !Path::new(file).is_file() {
         return Err("Non trovo più il file: è stato spostato o cancellato?".into());
     }
@@ -101,9 +118,8 @@ fn esegui(strumento: &str, file: &str, scelte: &HashMap<String, String>) -> Resu
         .map(|(k, v)| format!("{}={}", k.replace(['\t', '\n', '='], " "), v.replace(['\t', '\n'], " ")))
         .collect::<Vec<_>>()
         .join("\t");
-    let uscita = Command::new(uv)
-        .arg("run")
-        .arg(cartella_strumenti().join(script))
+    let uscita = motore
+        .comando(script)?
         .arg(file)
         .arg("--scelte")
         .arg(&testo_scelte)
@@ -158,13 +174,19 @@ mod prove {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../esempi").join(nome)
     }
     /// copia l'esempio in una cartella nuova, così le uscite non sporcano il repository
+    /// (una cartella diversa per ogni prova: le prove girano in parallelo)
     fn copia_di_lavoro(nome: &str) -> String {
-        let dir = std::env::temp_dir().join(format!("pecia-prova-{}-{}", std::process::id(), nome));
+        static CONTATORE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = CONTATORE.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!("pecia-prova-{}-{n}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let dest = dir.join(nome);
         std::fs::copy(esempio(nome), &dest).unwrap();
         dest.to_string_lossy().into_owned()
+    }
+    fn m() -> Motore {
+        Motore::del_repository()
     }
     fn scelte_base() -> HashMap<String, String> {
         HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
@@ -172,33 +194,40 @@ mod prove {
 
     #[test]
     fn strumento_sconosciuto_dice_non_disponibile() {
-        assert!(opzioni_di("inesistente").unwrap_err().contains("non è ancora disponibile"));
-        assert!(esegui("../../etc/passwd", "x", &HashMap::new()).is_err());
+        assert!(opzioni_di(&m(), "inesistente").unwrap_err().contains("non è ancora disponibile"));
+        assert!(esegui(&m(), "../../etc/passwd", "x", &HashMap::new()).is_err());
     }
 
     #[test]
     fn le_opzioni_di_pulisci_sono_lette_come_json() {
-        let v = opzioni_di("pulisci").unwrap();
+        let v = opzioni_di(&m(), "pulisci").unwrap();
         assert_eq!(v["bottone"], "Pulisci");
         assert!(v["righe"].as_array().unwrap().iter().any(|r| r["chiave"] == "convenzione"));
     }
 
     #[test]
     fn le_opzioni_di_conta_parole_hanno_le_tariffe() {
-        let v = opzioni_di("conta_parole").unwrap();
+        let v = opzioni_di(&m(), "conta_parole").unwrap();
         assert!(v["righe"].as_array().unwrap().iter().any(|r| r["chiave"] == "tariffa_parole"));
     }
 
     #[test]
+    fn senza_python_incluso_dice_cosa_fare() {
+        let rotto = Motore::da_cartella(Path::new("/non/esiste"));
+        let e = opzioni_di(&rotto, "pulisci").unwrap_err();
+        assert!(e.contains("Manca il Python incluso"), "{e}");
+    }
+
+    #[test]
     fn file_mancante_da_un_messaggio_chiaro() {
-        let e = esegui("pulisci", "/non/esiste.docx", &scelte_base()).unwrap_err();
+        let e = esegui(&m(), "pulisci", "/non/esiste.docx", &scelte_base()).unwrap_err();
         assert!(e.contains("Non trovo più il file"), "{e}");
     }
 
     #[test]
     fn pulisci_produce_docx_e_rapporto() {
         let file = copia_di_lavoro("manoscritto_esempio.docx");
-        let r = esegui("pulisci", &file, &scelte_base()).unwrap();
+        let r = esegui(&m(), "pulisci", &file, &scelte_base()).unwrap();
         assert!(r.uscita.ends_with("_pulito.docx"), "{}", r.uscita);
         assert!(Path::new(&r.uscita).is_file());
         assert!(!r.rapporto.trim().is_empty(), "il rapporto è vuoto");
@@ -212,13 +241,13 @@ mod prove {
         let file = copia_di_lavoro("manoscritto_esempio.docx");
         let mut s = scelte_base();
         s.insert("virgolette".into(), "convenzione\tconvenzione=altro\n".into());
-        assert!(esegui("pulisci", &file, &s).is_ok());
+        assert!(esegui(&m(), "pulisci", &file, &s).is_ok());
     }
 
     #[test]
     fn conta_parole_scrive_il_preventivo() {
         let file = copia_di_lavoro("manoscritto_esempio.docx");
-        let r = esegui("conta_parole", &file, &scelte_base()).unwrap();
+        let r = esegui(&m(), "conta_parole", &file, &scelte_base()).unwrap();
         assert!(r.uscita.ends_with("_preventivo.txt"), "{}", r.uscita);
         assert!(!r.rapporto.trim().is_empty());
     }
@@ -229,7 +258,7 @@ mod prove {
         std::fs::create_dir_all(&dir).unwrap();
         let rotto = dir.join("rotto.docx");
         std::fs::write(&rotto, b"non sono un docx").unwrap();
-        let e = esegui("pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
+        let e = esegui(&m(), "pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
         assert!(!e.contains("Traceback") && !e.trim().is_empty(), "{e}");
     }
 }
