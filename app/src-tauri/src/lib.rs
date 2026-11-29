@@ -39,7 +39,11 @@ fn trova_uv() -> Option<PathBuf> {
 /// Errori in italiano semplice, mai tracce tecniche.
 #[tauri::command]
 async fn leggi_opzioni(strumento: String) -> Result<serde_json::Value, String> {
-    let script = script_dello_strumento(&strumento)
+    opzioni_di(&strumento)
+}
+
+fn opzioni_di(strumento: &str) -> Result<serde_json::Value, String> {
+    let script = script_dello_strumento(strumento)
         .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
     let uv = trova_uv().ok_or_else(|| {
         "Manca il programma «uv», che serve a far girare gli strumenti. \
@@ -63,7 +67,7 @@ async fn leggi_opzioni(strumento: String) -> Result<serde_json::Value, String> {
         .map_err(|_| "Le opzioni dello strumento non sono leggibili. Segnala il problema.".to_string())
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Debug)]
 struct Risultato {
     /// l'ultimo file prodotto (l'ultima riga stampata dallo script)
     uscita: String,
@@ -81,10 +85,14 @@ async fn esegui_strumento(
     file: String,
     scelte: HashMap<String, String>,
 ) -> Result<Risultato, String> {
-    let script = script_dello_strumento(&strumento)
+    esegui(&strumento, &file, &scelte)
+}
+
+fn esegui(strumento: &str, file: &str, scelte: &HashMap<String, String>) -> Result<Risultato, String> {
+    let script = script_dello_strumento(strumento)
         .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
     let uv = trova_uv().ok_or_else(|| "Manca il programma «uv», che serve a far girare gli strumenti.".to_string())?;
-    if !Path::new(&file).is_file() {
+    if !Path::new(file).is_file() {
         return Err("Non trovo più il file: è stato spostato o cancellato?".into());
     }
     // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6)
@@ -96,7 +104,7 @@ async fn esegui_strumento(
     let uscita = Command::new(uv)
         .arg("run")
         .arg(cartella_strumenti().join(script))
-        .arg(&file)
+        .arg(file)
         .arg("--scelte")
         .arg(&testo_scelte)
         .output()
@@ -140,4 +148,88 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
+}
+
+#[cfg(test)]
+mod prove {
+    use super::*;
+
+    fn esempio(nome: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../esempi").join(nome)
+    }
+    /// copia l'esempio in una cartella nuova, così le uscite non sporcano il repository
+    fn copia_di_lavoro(nome: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("pecia-prova-{}-{}", std::process::id(), nome));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join(nome);
+        std::fs::copy(esempio(nome), &dest).unwrap();
+        dest.to_string_lossy().into_owned()
+    }
+    fn scelte_base() -> HashMap<String, String> {
+        HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
+    }
+
+    #[test]
+    fn strumento_sconosciuto_dice_non_disponibile() {
+        assert!(opzioni_di("inesistente").unwrap_err().contains("non è ancora disponibile"));
+        assert!(esegui("../../etc/passwd", "x", &HashMap::new()).is_err());
+    }
+
+    #[test]
+    fn le_opzioni_di_pulisci_sono_lette_come_json() {
+        let v = opzioni_di("pulisci").unwrap();
+        assert_eq!(v["bottone"], "Pulisci");
+        assert!(v["righe"].as_array().unwrap().iter().any(|r| r["chiave"] == "convenzione"));
+    }
+
+    #[test]
+    fn le_opzioni_di_conta_parole_hanno_le_tariffe() {
+        let v = opzioni_di("conta_parole").unwrap();
+        assert!(v["righe"].as_array().unwrap().iter().any(|r| r["chiave"] == "tariffa_parole"));
+    }
+
+    #[test]
+    fn file_mancante_da_un_messaggio_chiaro() {
+        let e = esegui("pulisci", "/non/esiste.docx", &scelte_base()).unwrap_err();
+        assert!(e.contains("Non trovo più il file"), "{e}");
+    }
+
+    #[test]
+    fn pulisci_produce_docx_e_rapporto() {
+        let file = copia_di_lavoro("manoscritto_esempio.docx");
+        let r = esegui("pulisci", &file, &scelte_base()).unwrap();
+        assert!(r.uscita.ends_with("_pulito.docx"), "{}", r.uscita);
+        assert!(Path::new(&r.uscita).is_file());
+        assert!(!r.rapporto.trim().is_empty(), "il rapporto è vuoto");
+        // l'originale non va toccato e le uscite stanno in una cartella nuova accanto
+        assert!(Path::new(&file).is_file());
+        assert!(r.cartella.contains("Pulisci"));
+    }
+
+    #[test]
+    fn valori_con_tabulazioni_non_rompono_le_scelte() {
+        let file = copia_di_lavoro("manoscritto_esempio.docx");
+        let mut s = scelte_base();
+        s.insert("virgolette".into(), "convenzione\tconvenzione=altro\n".into());
+        assert!(esegui("pulisci", &file, &s).is_ok());
+    }
+
+    #[test]
+    fn conta_parole_scrive_il_preventivo() {
+        let file = copia_di_lavoro("manoscritto_esempio.docx");
+        let r = esegui("conta_parole", &file, &scelte_base()).unwrap();
+        assert!(r.uscita.ends_with("_preventivo.txt"), "{}", r.uscita);
+        assert!(!r.rapporto.trim().is_empty());
+    }
+
+    #[test]
+    fn un_file_non_leggibile_da_un_errore_senza_traceback() {
+        let dir = std::env::temp_dir().join(format!("pecia-prova-rotto-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rotto = dir.join("rotto.docx");
+        std::fs::write(&rotto, b"non sono un docx").unwrap();
+        let e = esegui("pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
+        assert!(!e.contains("Traceback") && !e.trim().is_empty(), "{e}");
+    }
 }

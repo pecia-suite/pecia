@@ -6,6 +6,7 @@
 
 - **Tappa**: 0.1 · Il guscio (in corso, passo 3 di 7 fatto)
 - **Ultimo passo fatto** (30/11/2026): libreria ed esecuzione. Si trascinano file nella libreria (o «Aggiungi file…»); si sceglie lo strumento, si premono le opzioni e il pulsante: lavora in un'altra parte del programma (rotella), poi il rapporto compare nell'anteprima con «Mostra nel Finder». Le uscite vanno in una cartella nuova accanto al file. Errori in italiano. Provati da terminale con `prove/prova_testo.sh` (Pulisci e Conta parole sull'esempio: ok); l'app si compila e si avvia, **ma non ho potuto trascinare né cliccare nella finestra**
+- **Prove automatiche** (30/11/2026): `prove/prova_tutto.sh` lancia in un colpo solo gli strumenti sugli esempi, 8 prove del ponte in Rust e il controllo dell'interfaccia: tutte passano. Da lanciare a ogni sessione prima del commit. Non coprono trascinamento e aspetto grafico
 - **Limite noto**: nessuna barra di avanzamento vera (gli script non scrivono ancora le righe `{"fase":…}`): per ora c'è una rotella. Da fare quando serve, insieme a `--spec` per Confronta, Correzioni e Indice
 - **Prossimo passo**: passo 4, Python incluso: uv dentro l'app, Python e librerie preparati al primo avvio; prova su un utente del Mac che non ha mai visto gli script. Attenzione: scelta tecnica importante (dove vivono script e uv nel pacchetto), la annoto in DECISIONI
 - **Modello per la prossima sessione**: Opus, effort alto (`/model opus`, `/effort high`): il passo 4 tocca pacchetto, percorsi e download, errori facili
@@ -40,6 +41,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 ## Diario
 
 <!-- Una riga per sessione, la più recente in alto: data · cosa è stato fatto · cosa provare -->
+- 2026-11-30 · Prove automatiche (`prove/prova_tutto.sh`): strumenti, ponte, interfaccia · lanciarlo e leggere «Tutte le prove sono passate»
 - 2026-11-30 · Tappa 0.1 passo 3: libreria con trascinamento, esecuzione, rapporto nell'anteprima · trascinare l'esempio e premere Pulisci
 - 2026-11-30 · Tappa 0.1 passo 2: il ponte (`--spec` → pannello opzioni) · aprire Pecia, cliccare Pulisci
 - 2026-11-30 · Tappa 0.1 passo 1: Rust e Node installati, app Tauri con i tre pannelli, IT/EN · aprire Pecia.app
