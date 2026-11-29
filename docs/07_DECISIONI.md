@@ -4,6 +4,10 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 
 | Data | Decisione | Perché |
 | --- | --- | --- |
+| 2026-11-30 | Interfaccia in Svelte 5 + TypeScript, con SvelteKit in modalità statica (modello ufficiale di Tauri) | Leggera (si compila in poco codice), adatta ai pannelli, scritta bene dall'IA; il modello ufficiale evita configurazioni fatte a mano |
+| 2026-11-30 | Identificativo dell'app: `io.github.pecia-project.pecia` | Non dipende dal dominio, ancora da scegliere; cambiarlo dopo sposterebbe le impostazioni degli utenti |
+| 2026-11-30 | Lingua dell'interfaccia: segue quella del Mac (italiano se è italiano, altrimenti inglese); scelta manuale nelle impostazioni dell'app (tappa 0.1) | Chi ha il Mac in inglese ma lavora in italiano deve poter scegliere |
+| 2026-11-30 | Finestra con la barra del titolo integrata (pulsanti del Mac sopra l'interfaccia, titolo nascosto) | Aspetto da app professionale, come Lightroom |
 | 2026-11-29 | Principio 8, «Professionale e universale»: strumenti neutri e standard, il carattere sta nel logo e nell'interfaccia | Pecia deve servire a qualsiasi editore, genere e stile, non riprodurre il gusto di chi l'ha iniziata |
 | 2026-11-29 | Crea copertina (tappa 0.2): 19 impaginazioni riordinate in 9 famiglie, approvate dal curatore; la famiglia Illustrazione va rifatta neutra; il profilo «Italiano» è sostituito da scelte che seguono lo stampatore (codice a barre, editore sul dorso, prezzo) | Niente doppioni né stili personali; KDP, IngramSpark e gli altri hanno regole diverse sul codice a barre |
 | 2026-11-29 | Fiverr resta solo come nome di un formato d'immagine (gallerie Fiverr e Reedsy); «Set Fiverr» diventa «Set completo», «Esporta per social e Fiverr» diventa «Esporta per social e negozi» | Pecia è per tutti, non per una piattaforma |

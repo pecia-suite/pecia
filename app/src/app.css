@@ -1,0 +1,56 @@
+/* Pecia – stile di base.
+   Palette di marchio (docs/07_DECISIONI.md): antracite #1A1A1A, pergamena #EFE6D2, accento blu #405AFF.
+   Il blu va su segni grandi e riempimenti, non su testi piccoli su fondo scuro. */
+
+:root {
+  --antracite: #1a1a1a;
+  --pergamena: #efe6d2;
+  --accento: #405aff;
+
+  /* superfici dell'interfaccia scura, dalla più profonda alla più chiara */
+  --fondo: #141414;
+  --pannello: #1a1a1a;
+  --rilievo: #232323;
+  --bordo: #2c2c2c;
+
+  /* testi: pergamena piena e due grigi caldi */
+  --testo: #efe6d2;
+  --testo-2: #b3ab9b;
+  --testo-3: #7f796e;
+
+  --raggio: 6px;
+  --barra: 38px; /* altezza della barra in alto (sotto i pulsanti della finestra) */
+
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  font-feature-settings: 'kern', 'liga', 'calt';
+  font-optical-sizing: auto;
+  color: var(--testo);
+  background: var(--fondo);
+  -webkit-font-smoothing: antialiased;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}

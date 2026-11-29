@@ -19,6 +19,16 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | NumPy | BSD-3-Clause | https://numpy.org | Calcoli sulle immagini (colori della copertina) |
 | python-docx | MIT | https://github.com/python-openxml/python-docx | Solo per generare i file d'esempio in `/esempi` |
 
+## App (in `/app`)
+
+| Componente | Licenza | Link | Cosa fa |
+| --- | --- | --- | --- |
+| Tauri 2 (e `tauri-plugin-opener`) | MIT o Apache-2.0 | https://tauri.app | La finestra dell'app e il nucleo in Rust |
+| serde, serde_json | MIT o Apache-2.0 | https://serde.rs | Lettura e scrittura dei dati JSON nel nucleo |
+| Svelte 5 e SvelteKit | MIT | https://svelte.dev | L'interfaccia |
+| Vite | MIT | https://vite.dev | Prepara l'interfaccia per l'app (solo sviluppo) |
+| TypeScript | Apache-2.0 | https://www.typescriptlang.org | Controllo del codice dell'interfaccia (solo sviluppo) |
+
 ## Strumenti
 
 | Componente | Licenza | Link | Cosa fa |
