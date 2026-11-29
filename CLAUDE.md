@@ -19,6 +19,7 @@ Il curatore del progetto, grafico editoriale. Basi di programmazione rudimentali
 - **Niente perfezionismo**: segui la roadmap. Le idee nuove vanno in «Dopo la 1.0» di `docs/02_ROADMAP.md`, non nel codice.
 - **Chiedi solo quando la scelta è davvero sua** (gusto, priorità, nomi). Le scelte tecniche con un'opzione standard le fai tu e le scrivi in `docs/07_DECISIONI.md`.
 - **Non riscrivere gli script Python esistenti** prima della 1.0, salvo bug. L'app li avvia con il loro protocollo (`--spec` → JSON delle opzioni; poi esecuzione con le scelte).
+- **GitHub**: a fine sessione fai il commit e invialo a `pecia-project/pecia` senza chiedere, dopo aver controllato `git status` e che non ci siano dati di clienti o personali. Chiedi prima solo per le operazioni che cambiano il repository su GitHub (impostazioni, release, cancellazioni, riscrittura della cronologia).
 - **Prova prima di dire «fatto»**: ogni strumento ha una prova in `/prove` sui file di `/esempi`. Se non hai potuto provare qualcosa (per esempio la resa con Blender), dillo chiaramente.
 
 ## Modelli e consumi
