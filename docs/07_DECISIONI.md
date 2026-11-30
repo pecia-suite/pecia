@@ -92,3 +92,10 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - fontTools (MIT) entra nel Python incluso senza le parti che non servono (conversioni, unioni, UFO, ecc.): +19 MB con i file precompilati, da ridurre alla tappa 0.3 insieme al resto.
 - Controllo di non regressione del riordino: script prima/dopo con le stesse scelte, anteprime confrontate pixel per pixel e IDML confrontati file per file (script in sessione, non nel repository: era una verifica una tantum).
 
+
+## 2026-11-30 · Motore sempre acceso per l'anteprima dal vivo
+- `strumenti/motore.py` carica una volta sola le librerie (Pillow, ReportLab, numpy, pdfium, l'elenco dei caratteri) e resta in ascolto, una riga JSON per richiesta. Per ogni richiesta si sdoppia (`fork`): la copia esegue lo script come un avvio normale (argomenti, cartella, ambiente, uscita ed errori) e poi muore. Lo stato che lo script cambia (`REGOLE`, `CMYK_SCELTI` in copertina.py) muore con lei: niente da azzerare a mano, gli script non cambiano.
+- Scartate: importare gli script e chiamarne le funzioni (bisognerebbe azzerare a mano ogni stato globale, fragile) e un server per strumento.
+- Lo usa solo l'anteprima dal vivo di Crea copertina. Con la richiesta «rapido» la copia non comprime i file (zlib al livello 0): sono provvisori, un po' più grandi, fatti in metà tempo. Le copertine vere si fanno come sempre.
+- Il nucleo accende il motore all'apertura dell'app, in disparte; se non c'è, si è fermato o non risponde, torna ad avviare lo script come prima (l'anteprima rallenta, non si rompe). Dove non c'è `fork` (Windows) si avvia sempre lo script come prima: da rivedere quando arriva Windows.
+- Misure (foto 6×9, Mac di sviluppo): lavoro per cambio da ~0,5 s a ~0,2 s; attesa prima di rifare l'anteprima da 300 a 200 ms. Con un disegno che Crea copertina scontorna resta ~0,35 s di scontorno e salvataggio del PNG a ogni cambio: si può ricordare lo scontorno tra un cambio e l'altro (lavoro nello script, da fare quando serve).

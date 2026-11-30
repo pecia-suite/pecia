@@ -656,6 +656,117 @@ fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: 
     Ok(DalVivo { img, rapporto: r.rapporto })
 }
 
+// ---- il motore sempre acceso (anteprima dal vivo)
+
+/// Avviare Python e caricare le librerie costa a ogni cambio dell\u{2019}anteprima. `strumenti/motore.py` le carica
+/// una volta sola e resta acceso: per ogni richiesta si sdoppia e la copia esegue lo script come un avvio
+/// normale, poi sparisce (nessuno stato resta tra una copertina e l\u{2019}altra). Se il motore non c\u{2019}è o non
+/// risponde, si torna ad avviare lo script come sempre: l\u{2019}anteprima rallenta, ma non si rompe mai.
+#[cfg(unix)]
+mod acceso {
+    use super::Motore;
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::unix::process::ExitStatusExt;
+    use std::path::PathBuf;
+    use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
+    use std::sync::Mutex;
+
+    struct Acceso {
+        python: PathBuf,
+        figlio: Child,
+        scrivi: ChildStdin,
+        leggi: BufReader<ChildStdout>,
+    }
+
+    impl Drop for Acceso {
+        fn drop(&mut self) {
+            let _ = self.figlio.kill();
+            let _ = self.figlio.wait();
+        }
+    }
+
+    static MOTORE: Mutex<Option<Acceso>> = Mutex::new(None);
+
+    fn avvia(motore: &Motore) -> Option<Acceso> {
+        let script = motore.strumenti.join("motore.py");
+        if !script.is_file() || !motore.python.is_file() {
+            return None;
+        }
+        let mut figlio = Command::new(&motore.python)
+            .args(["-B", "-E", "-s", "-X", "utf8"])
+            .arg(script)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        let scrivi = figlio.stdin.take()?;
+        let leggi = BufReader::new(figlio.stdout.take()?);
+        Some(Acceso { python: motore.python.clone(), figlio, scrivi, leggi })
+    }
+
+    /// Accende il motore in anticipo (all\u{2019}apertura dell\u{2019}app), così il primo cambio è già veloce.
+    pub fn prepara(motore: &Motore) {
+        let mut g = MOTORE.lock().unwrap_or_else(|e| e.into_inner());
+        if g.is_none() {
+            *g = avvia(motore);
+        }
+    }
+
+    /// Esegue con il motore acceso il comando preparato da `Motore::comando`.
+    /// None: il motore non c\u{2019}è o non risponde, e il comando va avviato come sempre.
+    pub fn esegui(motore: &Motore, comando: &Command) -> Option<Output> {
+        let mut argomenti = comando.get_args().map(|a| a.to_string_lossy().into_owned());
+        // prima le opzioni di Python messe da `Motore::comando`, poi lo script e i suoi argomenti
+        let opzioni: Vec<String> = argomenti.by_ref().take(5).collect();
+        if opzioni != ["-B", "-E", "-s", "-X", "utf8"] {
+            return None;
+        }
+        let script = argomenti.next()?;
+        let ambiente: serde_json::Map<String, serde_json::Value> = comando
+            .get_envs()
+            .filter_map(|(k, v)| Some((k.to_string_lossy().into_owned(), v?.to_string_lossy().into_owned().into())))
+            .collect();
+        let richiesta = serde_json::json!({
+            "script": script,
+            "argomenti": argomenti.collect::<Vec<_>>(),
+            "cartella": comando.get_current_dir().map(|c| c.to_string_lossy().into_owned()).unwrap_or_default(),
+            "ambiente": ambiente,
+            "rapido": true,
+        });
+        let mut g = MOTORE.lock().unwrap_or_else(|e| e.into_inner());
+        // acceso con un altro Python, o spento nel frattempo: si riaccende
+        let vivo = g.as_mut().is_some_and(|a| a.python == motore.python && matches!(a.figlio.try_wait(), Ok(None)));
+        if !vivo {
+            *g = avvia(motore);
+        }
+        let a = g.as_mut()?;
+        let mut riga = String::new();
+        let ok = writeln!(a.scrivi, "{richiesta}").is_ok()
+            && a.scrivi.flush().is_ok()
+            && a.leggi.read_line(&mut riga).is_ok_and(|n| n > 0);
+        let Some(r) = ok.then(|| serde_json::from_str::<serde_json::Value>(&riga).ok()).flatten() else {
+            *g = None; // la prossima volta si riaccende
+            return None;
+        };
+        let codice = r["codice"].as_i64().unwrap_or(1) as i32;
+        Some(Output {
+            status: std::process::ExitStatus::from_raw((codice & 0xff) << 8),
+            stdout: r["uscita"].as_str().unwrap_or("").as_bytes().to_vec(),
+            stderr: r["errori"].as_str().unwrap_or("").as_bytes().to_vec(),
+        })
+    }
+}
+
+#[cfg(not(unix))]
+mod acceso {
+    use super::Motore;
+    pub fn prepara(_: &Motore) {}
+    pub fn esegui(_: &Motore, _: &std::process::Command) -> Option<std::process::Output> {
+        None
+    }
+}
+
 /// Copia un file nella cartella delle uscite (senza mai toccare l'originale).
 fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<PathBuf, String> {
     let da = Path::new(originale);
@@ -855,7 +966,12 @@ fn esegui_in(
         }
         comando.arg(&primo).args(&altri);
     }
-    let uscita = comando.output();
+    // l\u{2019}anteprima dal vivo passa dal motore sempre acceso; tutto il resto si avvia come sempre
+    let veloce = if prova.is_some() { acceso::esegui(motore, &comando) } else { None };
+    let uscita = match veloce {
+        Some(u) => Ok(u),
+        None => comando.output(),
+    };
     if let Some(c) = &provvisoria {
         let _ = std::fs::remove_dir_all(c);
     }
@@ -1038,6 +1154,12 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // il motore dell\u{2019}anteprima dal vivo si accende subito, in disparte
+            let motore = Motore::dell_app(app.handle());
+            std::thread::spawn(move || acceso::prepara(&motore));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
@@ -1541,6 +1663,34 @@ if len(sys.argv) > 2:
         let sc2 = scelte(&[("extra1", "/non/esiste.jpg")]);
         let e = dal_vivo(&m(), &img, &sc2, &tmp).unwrap_err();
         assert!(e.contains("spostata"), "{e}");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn il_motore_acceso_risponde_e_non_tiene_lo_stato() {
+        // risponde davvero (non è la strada di riserva) e passa gli errori degli script
+        let mut c = m().comando("copertina.py").unwrap();
+        c.arg("--verifica");
+        let u = acceso::esegui(&m(), &c).expect("il motore acceso non risponde");
+        assert!(u.status.success() && String::from_utf8_lossy(&u.stdout).contains("Crea copertina"));
+        let mut c = m().comando("copertina.py").unwrap();
+        c.args(["--scelte", "stampa=kdp"]);
+        let u = acceso::esegui(&m(), &c).unwrap();
+        assert!(!u.status.success() && String::from_utf8_lossy(&u.stderr).contains("formato"));
+        // una copertina per la tipografia cambia le regole; quella dopo deve partire pulita
+        let d = cartella_nuova("acceso");
+        let img = immagine_di_prova(&d, "fronte.jpg");
+        let tmp = cartella_nuova("acceso-tmp");
+        let kdp = scelte(&[("stampa", "kdp"), ("formato", "6x9"), ("pagine", "120"), ("img1", "copertina")]);
+        let mut tip = kdp.clone();
+        tip.insert("stampa".into(), "tipografia".into());
+        let prima = dal_vivo(&m(), &img, &kdp, &tmp).unwrap().rapporto;
+        let t = std::time::Instant::now();
+        dal_vivo(&m(), &img, &tip, &tmp).unwrap();
+        let dopo = dal_vivo(&m(), &img, &kdp, &tmp).unwrap().rapporto;
+        assert_eq!(prima, dopo);
+        assert!(dopo.contains("copertura massima 240%"), "{dopo}");
+        println!("due anteprime dal vivo con il motore acceso: {:?}", t.elapsed());
     }
 
     #[test]

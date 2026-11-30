@@ -28,6 +28,7 @@ controlla '"${P[@]}" "$R/strumenti/miniatura.py" "$T/lavoro/libro_esempio_copert
 controlla '"${P[@]}" "$R/strumenti/esporta_social.py" "$T/lavoro/libro_esempio_copertina_anteprima.pdf" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio – Social/libro_esempio_storia_1080x1920.jpg" ]' "Esporta per social dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/colore_lut.py" usomano | grep -q FOGRA47' "Tabelle del selettore colore dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/anteprima.py" "$T/lavoro/libro_esempio.pdf" 200 | grep -q "data:image/jpeg"' "Anteprima dal pacchetto"
+controlla 'echo "{\"script\": \"$R/strumenti/copertina.py\", \"argomenti\": [\"--verifica\"]}" | "${P[@]}" "$R/strumenti/motore.py" | grep -q "\"codice\": 0, \"uscita\": \"Crea copertina"' "Motore sempre acceso dal pacchetto"
 controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "l'app non si è modificata usandola"
 # l'unica cosa ammessa è la cache dell'elenco dei caratteri, nel posto standard del Mac per le cache
 controlla '[ -z "$(cd "$T/casa" && find . -type f ! -path "./Library/Caches/Pecia/*" ! -path "./.cache/pecia_caratteri.json" ! -path "./.cache/pecia/*")" ]' "nessun file nella cartella personale (solo la cache dei caratteri)"

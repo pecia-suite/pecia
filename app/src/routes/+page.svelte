@@ -321,7 +321,7 @@
     void JSON.stringify(scelte);
     void scelto;
     clearTimeout(vivoAttesa);
-    vivoAttesa = setTimeout(aggiornaVivo, 300);
+    vivoAttesa = setTimeout(aggiornaVivo, 200);
     return () => clearTimeout(vivoAttesa);
   });
 
