@@ -293,7 +293,7 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
       {:else if spec}
-        <Opzioni {spec} bind:scelte pulsanteAttivo={!!scelto && !inLavoro} onavvia={avvia} />
+        <Opzioni {spec} {libreria} escludi={scelto ?? ''} bind:scelte pulsanteAttivo={!!scelto && !inLavoro} onavvia={avvia} />
         {#if !scelto}<p class="aiuto">{t.scegli_un_file}</p>{/if}
       {/if}
     {:else}

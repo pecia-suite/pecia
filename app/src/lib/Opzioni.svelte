@@ -16,11 +16,15 @@
   };
   export type Spec = { titolo: string; bottone: string; testo?: string; righe: Riga[] };
 
-  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia }: {
+  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '' }: {
     spec: Spec;
     scelte: Record<string, string>;
     pulsanteAttivo?: boolean;
     onavvia?: () => void;
+    /** i file della libreria, da offrire nelle righe «file» */
+    libreria?: { percorso: string; nome: string }[];
+    /** il file già in uso (non si offre come secondo) */
+    escludi?: string;
   } = $props();
 
   // Valori iniziali: il predefinito della riga, altrimenti la prima voce del popup.
@@ -39,6 +43,20 @@
       filters: r.estensioni?.length ? [{ name: r.etichetta ?? 'File', extensions: r.estensioni }] : undefined,
     });
     if (typeof f === 'string' && r.chiave) scelte[r.chiave] = f;
+  }
+  function delTipo(r: Riga) {
+    const est = r.estensioni ?? [];
+    return libreria.filter(
+      (v) => v.percorso !== escludi && (!est.length || est.includes(v.nome.split('.').pop()?.toLowerCase() ?? '')),
+    );
+  }
+  async function cambiaFile(r: Riga, menu: HTMLSelectElement) {
+    const chiave = r.chiave;
+    if (!chiave) return;
+    if (menu.value === '__altro') {
+      await scegliAltroFile(r);
+      menu.value = scelte[chiave] ?? ''; // se si annulla, il menu torna com'era
+    } else scelte[chiave] = menu.value;
   }
   const nomeFile = (p: string) => p.split('/').pop() ?? p;
   // Il pulsante resta spento finché manca un file obbligatorio.
@@ -83,10 +101,14 @@
             {/each}
           {:else if r.tipo === 'file'}
             <span class="etichetta">{r.etichetta}</span>
-            <div class="scelta-file">
-              <button type="button" class="altro" onclick={() => scegliAltroFile(r)}>{scelte[r.chiave] ? nomeFile(scelte[r.chiave]) : 'Scegli…'}</button>
-              {#if scelte[r.chiave]}<button type="button" class="togli" aria-label="Togli" onclick={() => (scelte[r.chiave!] = '')}>×</button>{/if}
-            </div>
+            <select id={'o-' + r.chiave} value={scelte[r.chiave] ?? ''} onchange={(e) => cambiaFile(r, e.currentTarget)}>
+              <option value="">{r.obbligatorio ? 'Scegli…' : 'Nessuno'}</option>
+              {#each delTipo(r) as v (v.percorso)}<option value={v.percorso}>{v.nome}</option>{/each}
+              {#if scelte[r.chiave] && !delTipo(r).some((v) => v.percorso === scelte[r.chiave ?? ''])}
+                <option value={scelte[r.chiave]}>{nomeFile(scelte[r.chiave] ?? '')}</option>
+              {/if}
+              <option value="__altro">Un altro file dal Mac…</option>
+            </select>
           {:else}
             <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
             {#if r.tipo === 'popup'}
@@ -153,33 +175,6 @@
   input[type='text']:focus {
     outline: 1px solid var(--accento);
     border-color: var(--accento);
-  }
-  .scelta-file {
-    display: flex;
-    gap: 6px;
-  }
-  .altro {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    font: inherit;
-    font-size: 13px;
-    color: var(--testo);
-    background: var(--rilievo);
-    border: 1px solid var(--bordo);
-    border-radius: var(--raggio);
-    padding: 6px 8px;
-    cursor: pointer;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .togli {
-    font: inherit;
-    color: var(--testo-3);
-    background: none;
-    border: 0;
-    cursor: pointer;
   }
   .spunta {
     display: flex;

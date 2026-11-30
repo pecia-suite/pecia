@@ -1,0 +1,124 @@
+CONFRONTO TRA DUE VERSIONI
+  [1] manoscritto_esempio.docx
+  [2] manoscritto_esempio_pulito.docx
+
+Paragrafi: 42 contro 39. Con differenze nel testo: 12 (29 punti che cambiano). Solo in [1]: 0. Solo in [2]: 3. Differenze di solo stile: 31.
+Commenti: [1] 0, [2] 12. Il confronto è sul testo con tutte le revisioni accettate.
+Legenda: le parole tra [[ ]] sono quelle che cambiano; «riga» è il numero del paragrafo nel documento [2] (cerca il pezzo di frase con Trova).
+
+== SOSTITUZIONI PIÙ FREQUENTI ([1] → [2])
+     8×  '                            → ’
+     6×  "                            → »
+     5×  "                            → «
+     3×  -                            → –
+     2×  pò                           → po’
+     1×  ...                          → …
+     1×  perchè                       → perché
+     1×  terrra                       → terra
+     1×  "E'                          → «È
+     1×  (niente)                     → [IMG 02]
+
+== DIFFERENZE, IN ORDINE DI DOCUMENTO
+
+#1  testo riga 8  [P_Corponoindent_05f3]
+  [1] Questi racconti sono nati in una estate senza vento, quando il mare stava fermo come un foglio e a Porto Fiorito non c[[']] era niente da fare se non ascoltare i vecchi. Li ho trascritti come li ho sentiti, cambiando solo i nomi di chi me li ha chiesto.
+  [2] Questi racconti sono nati in una estate senza vento, quando il mare stava fermo come un foglio e a Porto Fiorito non c[[’]] era niente da fare se non ascoltare i vecchi. Li ho trascritti come li ho sentiti, cambiando solo i nomi di chi me li ha chiesto.
+
+#2  testo riga 9  [P_Corpo_0203]
+  [1] Il faro di cui si parla non compare su nessuna carta nautica ufficiale. Eppure, chi è nato qui, giura di averlo visto acceso almeno una volta[[...]]
+  [2] Il faro di cui si parla non compare su nessuna carta nautica ufficiale. Eppure, chi è nato qui, giura di averlo visto acceso almeno una volta[[…]]
+
+#3  testo riga 12  [P_Corpo_0203]
+  [1] Giobatta saliva i centoventi gradini del faro ogni sera alle sei, d[[']] inverno e d[[']] estate. Diceva che la scala aveva un gradino in più di notte, e che bisognava contarli bene [[perchè]] il mare se ne accorgeva.
+  [2] Giobatta saliva i centoventi gradini del faro ogni sera alle sei, d[[’]] inverno e d[[’]] estate. Diceva che la scala aveva un gradino in più di notte, e che bisognava contarli bene [[perché]] il mare se ne accorgeva.
+
+#4  testo riga 13  [P_Corpo_0203]
+  [1] La nipote, Nina, lo aspettava in fondo con la lanterna a petrolio. [[-]] Nonno, oggi la contiamo insieme? [[-]] chiedeva ogni volta, e lui rispondeva sempre nello stesso modo: [["]] Oggi no, oggi la conta il vento.[["]]
+  [2] La nipote, Nina, lo aspettava in fondo con la lanterna a petrolio. [[–]] Nonno, oggi la contiamo insieme? [[–]] chiedeva ogni volta, e lui rispondeva sempre nello stesso modo: [[«]] Oggi no, oggi la conta il vento.[[»]]
+
+#5  testo riga 14  [P_Corpo_0203]
+  [1] … la baia: le barche tirate in secco, le reti stese ad asciugare sulla [[terrra]] battuta, la chiesa con il campanile un [[pò]] storto. Gio Batta guardava lontano, verso il punto in cui il cielo e l[[']] acqua diventano dello stesso colore, e restava zitto per un tempo che a Nina …
+  [2] … la baia: le barche tirate in secco, le reti stese ad asciugare sulla [[terra]] battuta, la chiesa con il campanile un [[po’]] storto. Gio Batta guardava lontano, verso il punto in cui il cielo e l[[’]] acqua diventano dello stesso colore, e restava zitto per un tempo che a Nina …
+
+#6  testo riga 16  [P_Corponoindent_05f3]
+  solo in [2]: «Non è il meccanismo», disse il maestro Anselmo, che sapeva di tutto un po’ e di meccanica più di tutti. «È il faro che ha deciso di riposarsi.» I bamini del paese risero, ma i pescatori no: tirarono 
+
+#7  testo riga 16  [P_Corponoindent_05f3]
+  [1] [["]] Non è il meccanismo[["]] , disse il maestro Anselmo, che sapeva di tutto un [[pò]] e di meccanica più di tutti. [["E']] il faro che ha deciso di riposarsi.[["]] I bamini del paese risero, ma i pescatori no: tirarono le barche ancora più in alto sulla spiaggia, e quella nott…
+  [2] [[«]] Non è il meccanismo[[»]] , disse il maestro Anselmo, che sapeva di tutto un [[po’]] e di meccanica più di tutti. [[«È]] il faro che ha deciso di riposarsi.[[»]] I bamini del paese risero, ma i pescatori no: tirarono le barche ancora più in alto sulla spiaggia, e quella nott…
+
+#8  testo riga 17  [P_Corponoindent_05f3]
+  solo in [2]: [IMG 01]
+
+#9  testo riga 17  [P_Corponoindent_05f3]
+  solo in [2]: [IMG 01]
+
+#10  testo riga 22  [P_Corpo_0203]
+  [1] Nel cassetto della scrivania del guardiano c[[']] era un quaderno con la copertina di tela blu. Ogni pagina portava una data, l[[']] ora dell[[']] alta marea e una frase sola, scritta con una calligrafia minuta e ordinata.
+  [2] Nel cassetto della scrivania del guardiano c[[’]] era un quaderno con la copertina di tela blu. Ogni pagina portava una data, l[[’]] ora dell[[’]] alta marea e una frase sola, scritta con una calligrafia minuta e ordinata.
+
+#11  testo riga 25  [P_Corponoindent_05f3]
+  [1] Altre non le capì mai, come quella del 3 marzo, che diceva soltanto: [["]] Oggi la luna ha sbagliato strada [[-]] ma è tornata indietro da sola[["]] .
+  [2] Altre non le capì mai, come quella del 3 marzo, che diceva soltanto: [[«]] Oggi la luna ha sbagliato strada [[–]] ma è tornata indietro da sola[[»]] .
+
+#12  testo riga 26  [P_Corpo_0203]
+  [1] Il maestro Anselmo, che aveva studiato a Torino e citava gli inglesi quando voleva sembrare serio, disse che era poesia. Poi aggiunse, in inglese: [["]] Time and tide wait for no man[["]] . E siccome nessuno capì, lo ripetè in italiano, ma più piano.
+  [2] Il maestro Anselmo, che aveva studiato a Torino e citava gli inglesi quando voleva sembrare serio, disse che era poesia. Poi aggiunse, in inglese: [[«]] Time and tide wait for no man[[»]] . E siccome nessuno capì, lo ripetè in italiano, ma più piano.
+
+#13  testo riga 27  [P_Corponoindent_05f3]
+  [1] [[]]
+  [2] [[[IMG 02]]]
+
+#14  testo riga 32  [P_Corpo_0203]
+  [1] Nina crebbe, partì per la città, tornò. Ogni volta che tornava saliva con il nonno e contava i gradini: a volte erano centoventi, a volte centoventuno, e una volta, la notte in cui lui non c[[']] era più, furono centoventidue.
+  [2] Nina crebbe, partì per la città, tornò. Ogni volta che tornava saliva con il nonno e contava i gradini: a volte erano centoventi, a volte centoventuno, e una volta, la notte in cui lui non c[[’]] era più, furono centoventidue.
+
+#15  nota riga 5  [P_Note_0196]
+  [1] Si veda A. Merlo, [["]] Fanali e fari della costa immaginaria[["]] , Porto Fiorito, Tipografia del Molo, 1931, p. 42.
+  [2] Si veda A. Merlo, [[«]] Fanali e fari della costa immaginaria[[»]] , Porto Fiorito, Tipografia del Molo, 1931, p. 42.
+
+== DIFFERENZE DI STILE (stesso testo)
+   testo riga 1: - → P_NomeAutoreFrontespizio_094b    Livia Arcangeli
+   testo riga 2: - → P_TitoloOperaFrontespizio_09be    Il custode delle maree
+   testo riga 3: - → P_SottotitoloFrontespizio_09e0    Racconti di un faro che non c’è
+   testo riga 4: - → P_SottotitoloFrontespizio_09e0    A chi conta i gradini anche quando nessuno guarda
+   testo riga 5: - → P_DedicheoRingraziamenti_0919    Il mare non ha paese nemmeno lui.
+   testo riga 6: - → P_Corponoindent_05f3    (proverbio inventato)
+   testo riga 7: - → P_Titoli_0275    Prefazione
+   testo riga 10: - → P_Titoli_0275    Capitolo 1
+   testo riga 11: - → P_Corponoindent_05f3    La lanterna spenta
+   testo riga 15: - → P_Corpo_0203    Quella sera, però, la lanterna non si accese.
+   testo riga 18: - → P_Corponoindent_05f3    Il faro di Punta Sbarra al tramonto, in un disegno conservato nella sc
+   testo riga 19: - → P_Corpo_0203    Il giorno dopo Giobatta salì lo stesso, alle sei in punto. Contò i gra
+   testo riga 20: - → P_Titoli_0275    Capitolo 2
+   testo riga 21: - → P_Corponoindent_05f3    Il quaderno delle maree
+   testo riga 23: - → P_Corpo_0203    Alcune frasi Nina le imparò a memoria:
+   testo riga 24: - → P_Citazione_03a6    «Il mare non ha fretta, ma arriva sempre. Chi lo aspetta in piedi si s
+   testo riga 28: - → P_Didascalie_03e3    La pagina del 3 marzo, in una fotografia sgranata.
+   testo riga 29: - → P_Titoli_0275    Capitolo 3
+   testo riga 30: - → P_Corponoindent_05f3    Centoventuno
+   testo riga 31: - → P_Corpo_0203    Da quel giorno il faro rimase spento, ma Giobatta continuò a salire. D
+   testo riga 33: - → P_Corpo_0203    Quella notte, dicono a Porto Fiorito, la lanterna si accese da sola pe
+   testo riga 34: - → P_Firmaincalceruolodatafonte_0bee    Apparso su «Il Corriere del Molo» del 3 marzo 1998
+   testo riga 35: - → P_Titoli_0275    Ringraziamenti
+   testo riga 36: - → P_DedicheoRingraziamenti_0919    Grazie a chi mi ha raccontato queste storie senza chiedermi di crederc
+   testo riga 37: - → P_Titoli_0275    Bibliografia
+   testo riga 38: - → P_Bibliografia_04bb    Merlo, A., Fanali e fari della costa immaginaria, Porto Fiorito, Tipog
+   testo riga 39: - → P_Bibliografia_04bb    Rebora, G. B., Il quaderno delle maree, manoscritto, s.d.
+   nota riga 1: - → P_Note_0196    
+   nota riga 2: - → P_Note_0196    
+   nota riga 3: - → P_Note_0196    Il faro di Punta Sbarra non è mai esistito: lo si vede solo nelle mapp
+   nota riga 4: - → P_Note_0196    Così lo chiamavano tutti, anche se all’anagrafe era Giovanni Battista 
+
+== COMMENTI DIVERSI
+   solo in [2] (3×): Paragrafo non riconosciuto (tutto in corsivo, centrato o spostato a destra, corpo del carattere diverso (14 pt invece di 12)): l’ho messo in «Corpo (no indent)»
+   solo in [2]: Paragrafo non riconosciuto (centrato o spostato a destra, corpo del carattere diverso (10 pt invece di 12)): l’ho messo in «Corpo (no indent)», controlla se ser
+   solo in [2]: Il paragrafo finisce senza punto («…La lanterna spenta»): manca una parte della frase?
+   solo in [2]: Nell'originale prima di questo paragrafo c'è una riga vuota: è uno stacco voluto? Ora è impostato come primo paragrafo senza rientro.
+   solo in [2]: «bamini» non è nel dizionario: refuso? Forse «camini», «lamini», «ramini».
+   solo in [2]: «inun»: manca uno spazio o un a capo? («in un»)
+   solo in [2]: Paragrafo non riconosciuto (centrato o spostato a destra): l’ho messo in «Corpo (no indent)», controlla se serve un altro stile.
+   solo in [2]: Il paragrafo finisce senza punto («…Il quaderno delle maree»): manca una parte della frase?
+   solo in [2]: «ripetè» non è nel dizionario: refuso? Forse «ripeta», «ripete», «ripeti».
+   solo in [2]: Il paragrafo finisce senza punto («…Centoventuno»): manca una parte della frase?
+
