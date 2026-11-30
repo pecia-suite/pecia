@@ -2,7 +2,9 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
-  import { open as scegliFile } from '@tauri-apps/plugin-dialog';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { listen } from '@tauri-apps/api/event';
+  import { open as scegliFile, save as scegliDove } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { linguaDiSistema, testi, type Lingua } from '$lib/testi';
   import Opzioni, { type Spec, type LegameColore } from '$lib/Opzioni.svelte';
@@ -181,18 +183,39 @@
       scelto = p;
     }
   }
-  // la libreria si ricorda i file tra un avvio e l'altro (quelli spariti si tolgono, con un avviso)
+  // ---- progetto («….pecia»): la libreria del libro. Senza progetto la finestra è «Senza titolo».
+  // Modificato = la libreria non è più quella dell'ultimo salvataggio (per «Senza titolo»: non è vuota).
+  let progetto = $state<string | null>(null);
+  const VUOTA = '[]';
+  let salvato = $state(VUOTA);
+  const firma = $derived(JSON.stringify(libreria.map((v) => v.percorso)));
+  const modificato = $derived(firma !== salvato);
+  const nomeProgetto = $derived(progetto ? (progetto.split('/').pop() ?? '').replace(/\.pecia$/i, '') : t.senza_titolo);
+  const voci = (percorsi: string[]) => percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p }));
+
+  // la sessione (libreria e progetto aperto) si ricorda tra un avvio e l'altro, anche se l'app si chiude male:
+  // il lavoro non salvato si ritrova, con il segno «Modificato»
   let libreriaLetta = false;
   $effect(() => {
     const percorsi = libreria.map((v) => v.percorso);
-    if (libreriaLetta) invoke('salva_libreria', { percorsi }).catch(() => {});
+    const pr = progetto;
+    if (libreriaLetta) invoke('salva_libreria', { percorsi, progetto: pr }).catch(() => {});
   });
   async function leggiLibreria() {
     try {
-      const l = await invoke<{ percorsi: string[]; mancanti: number }>('leggi_libreria');
+      const l = await invoke<{ percorsi: string[]; mancanti: number; progetto: string }>('leggi_libreria');
+      if (l.progetto) {
+        try {
+          const pr = await invoke<{ percorso: string; percorsi: string[] }>('apri_progetto', { percorso: l.progetto });
+          progetto = pr.percorso;
+          salvato = JSON.stringify(pr.percorsi);
+        } catch {
+          // il progetto non si apre più: si riparte senza titolo, con la libreria com'era
+        }
+      }
       libreriaLetta = true;
       if (l.percorsi.length) {
-        libreria = l.percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p }));
+        libreria = voci(l.percorsi);
         scelto = scelto ?? libreria[0].percorso;
       }
       if (l.mancanti) avviso = t.libreria_mancanti.replace('{n}', String(l.mancanti));
@@ -200,6 +223,125 @@
       libreriaLetta = true;
     }
   }
+
+  // la domanda «Salvare le modifiche?»: risponde true se si può andare avanti
+  let domanda = $state<((r: 'salva' | 'non' | 'annulla') => void) | null>(null);
+  async function chiediSeSalvare(): Promise<boolean> {
+    if (!modificato) return true;
+    const r = await new Promise<'salva' | 'non' | 'annulla'>((ok) => (domanda = ok));
+    domanda = null;
+    if (r === 'salva') return salva(false);
+    return r === 'non';
+  }
+  function rispondi(r: 'salva' | 'non' | 'annulla') {
+    domanda?.(r);
+  }
+
+  function cartellaDi(p: string) {
+    return p.slice(0, p.lastIndexOf('/'));
+  }
+  async function salva(conNome: boolean): Promise<boolean> {
+    let dove = progetto;
+    if (!dove || conNome) {
+      // si propone la cartella del progetto, o quella del primo file della libreria
+      const base = progetto ? cartellaDi(progetto) : libreria[0] ? cartellaDi(libreria[0].percorso) : '';
+      const r = await scegliDove({
+        defaultPath: (base ? base + '/' : '') + nomeProgetto + '.pecia',
+        filters: [{ name: t.progetto_filtro, extensions: ['pecia'] }],
+      });
+      if (!r) return false;
+      dove = r;
+    }
+    try {
+      const percorsi = libreria.map((v) => v.percorso);
+      progetto = await invoke<string>('salva_progetto', { percorso: dove, percorsi, scelto });
+      salvato = JSON.stringify(percorsi);
+      aggiornaMenu();
+      return true;
+    } catch (e) {
+      avviso = String(e);
+      return false;
+    }
+  }
+  function svuota() {
+    chiudi();
+    esiti = {};
+    libreria = [];
+    scelto = null;
+    avviso = '';
+  }
+  async function nuovo() {
+    if (!(await chiediSeSalvare())) return;
+    svuota();
+    progetto = null;
+    salvato = VUOTA;
+  }
+  async function apriProgetto(percorso?: string) {
+    if (!percorso) {
+      const r = await scegliFile({ multiple: false, filters: [{ name: t.progetto_filtro, extensions: ['pecia'] }] });
+      if (typeof r !== 'string') return;
+      percorso = r;
+    }
+    if (percorso === progetto && !modificato) return;
+    if (!(await chiediSeSalvare())) return;
+    try {
+      const pr = await invoke<{ percorso: string; percorsi: string[]; scelto: string; mancanti: string[] }>('apri_progetto', { percorso });
+      svuota();
+      progetto = pr.percorso;
+      libreria = voci(pr.percorsi);
+      scelto = pr.scelto || null;
+      salvato = JSON.stringify(pr.percorsi);
+      if (pr.mancanti.length) avviso = t.progetto_mancanti.replace('{n}', String(pr.mancanti.length));
+    } catch (e) {
+      avviso = String(e);
+    }
+    aggiornaMenu();
+  }
+
+  // il menu del Mac, nella lingua dell'interfaccia e con i progetti recenti
+  async function aggiornaMenu() {
+    try {
+      const recenti = await invoke<string[]>('leggi_recenti');
+      await invoke('aggiorna_menu', { voci: t.menu, recenti });
+    } catch {
+      // senza il menu nuovo resta quello di prima
+    }
+  }
+  $effect(() => {
+    void t;
+    aggiornaMenu();
+  });
+  async function daMenu(voce: string) {
+    if (domanda) return;
+    if (voce.startsWith('recente:')) return apriProgetto(voce.slice('recente:'.length));
+    switch (voce) {
+      case 'nuovo':
+      case 'chiudi_progetto':
+        return nuovo();
+      case 'apri':
+        return apriProgetto();
+      case 'salva':
+        return salva(false);
+      case 'salva_con_nome':
+        return salva(true);
+      case 'aggiungi_file':
+        return scegliDalMac();
+      case 'impostazioni':
+        impostazioniAperte = true;
+        return;
+      case 'cancella_recenti':
+        await invoke('cancella_recenti').catch(() => {});
+        return aggiornaMenu();
+      case 'esci':
+        return getCurrentWindow().close();
+    }
+  }
+  // il nome del progetto anche nel titolo della finestra (menu Finestra, Mission Control)
+  $effect(() => {
+    getCurrentWindow()
+      .setTitle(`${nomeProgetto}${modificato ? ' — ' + t.modificato : ''} · Pecia`)
+      .catch(() => {});
+  });
   function togli(p: string) {
     libreria = libreria.filter((v) => v.percorso !== p);
     delete esiti[p];
@@ -213,6 +355,20 @@
     caricaImpostazioni();
     leggiLibreria();
     let annulla: (() => void) | undefined;
+    const via: (() => void)[] = [];
+    listen<string>('menu', (e) => daMenu(e.payload)).then((f) => via.push(f));
+    // chiudere la finestra o uscire: prima si chiede se salvare
+    getCurrentWindow()
+      .onCloseRequested(async (e) => {
+        if (domanda) return e.preventDefault();
+        if (!modificato) return;
+        const prima = salvato;
+        if (!(await chiediSeSalvare())) return e.preventDefault();
+        // «Non salvare»: la prossima volta si riparte dall'ultimo salvataggio
+        if (salvato === prima) await invoke('salva_libreria', { percorsi: JSON.parse(prima), progetto }).catch(() => {});
+        libreriaLetta = false;
+      })
+      .then((f) => via.push(f));
     getCurrentWebview()
       .onDragDropEvent((e) => {
         const ev = e.payload;
@@ -224,7 +380,10 @@
         }
       })
       .then((f) => (annulla = f));
-    return () => annulla?.();
+    return () => {
+      annulla?.();
+      via.forEach((f) => f());
+    };
   });
 
   // ---- esecuzione
@@ -443,6 +602,10 @@
       <img src="/pecia-logo.png" alt="" width="18" height="18" />
       <span>Pecia</span>
     </div>
+    <div class="titolo-progetto" data-tauri-drag-region>
+      <span data-tauri-drag-region>{nomeProgetto}</span>
+      {#if modificato}<span class="modificato" data-tauri-drag-region>— {t.modificato}</span>{/if}
+    </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
     <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={t.impostazioni} aria-label={t.impostazioni}>⚙</button>
   </header>
@@ -465,6 +628,23 @@
         <div class="lingue">
           <button class:sel={(imp.lingua || linguaDiSistema()) === 'it'} onclick={() => salvaImp({ lingua: 'it' })}>Italiano</button>
           <button class:sel={(imp.lingua || linguaDiSistema()) === 'en'} onclick={() => salvaImp({ lingua: 'en' })}>English</button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
+  {#if domanda}
+    <div class="velo">
+      <div class="scheda" role="alertdialog" aria-label={t.salvare_titolo.replace('{nome}', nomeProgetto)}>
+        <img src="/pecia-logo.png" alt="" width="40" height="40" />
+        <h2 class="domanda">{t.salvare_titolo.replace('{nome}', nomeProgetto)}</h2>
+        <p class="aiuto">{t.salvare_aiuto}</p>
+        <div class="azioni divise">
+          <button class="secondario" onclick={() => rispondi('non')}>{t.non_salvare}</button>
+          <span class="spazio"></span>
+          <button class="secondario" onclick={() => rispondi('annulla')}>{t.annulla}</button>
+          <!-- svelte-ignore a11y_autofocus -->
+          <button class="primario" autofocus onclick={() => rispondi('salva')}>{t.salva}</button>
         </div>
       </div>
     </div>
@@ -660,7 +840,12 @@
   </aside>
 </div>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && prendiColore && (prendiColore = null)} />
+<svelte:window
+  onkeydown={(e) => {
+    if (domanda && e.key === 'Escape') rispondi('annulla');
+    else if (e.key === 'Escape' && prendiColore) prendiColore = null;
+  }}
+/>
 
 <style>
   .finestra {
@@ -676,6 +861,7 @@
   /* ---- barra in alto */
   .barra {
     grid-area: barra;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -716,6 +902,34 @@
   }
   .versione {
     margin-left: auto;
+  }
+  /* il nome del progetto al centro della barra, come nei programmi del Mac */
+  .titolo-progetto {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 40%;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--testo-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .modificato {
+    color: var(--testo-3);
+    font-weight: 400;
+    margin-left: 4px;
+  }
+  .scheda h2.domanda {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .azioni.divise {
+    margin-top: 12px;
+  }
+  .spazio {
+    flex: 1;
   }
   .filtro {
     margin: 4px 0 0;

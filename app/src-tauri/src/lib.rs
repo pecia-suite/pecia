@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 /// Come si avvia uno strumento e dove mette i risultati.
 struct Strumento {
@@ -588,19 +588,35 @@ fn riapri(percorso: &Path) -> Result<Riapertura, String> {
     Ok(Riapertura { file, scelte })
 }
 
-// ---- la libreria si ricorda i file tra un avvio e l\u{2019}altro
+// ---- la sessione: la libreria e il progetto aperto si ritrovano al prossimo avvio, anche se l'app si chiude male
+
+#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
+struct Sessione {
+    /// il progetto aperto («….pecia»), vuoto se senza titolo
+    #[serde(default)]
+    progetto: String,
+    #[serde(default)]
+    percorsi: Vec<String>,
+}
 
 #[derive(serde::Serialize, Debug)]
 struct Libreria {
     percorsi: Vec<String>,
     /// quanti file non si trovano più (spostati o cancellati) e sono stati tolti
     mancanti: usize,
+    /// il progetto che era aperto, se c'è ancora
+    progetto: String,
 }
 
 fn leggi_file_libreria(file: &Path) -> Libreria {
-    let tutti: Vec<String> = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-    let (percorsi, via): (Vec<String>, Vec<String>) = tutti.into_iter().partition(|p| Path::new(p).exists());
-    Libreria { percorsi, mancanti: via.len() }
+    let b = std::fs::read(file).unwrap_or_default();
+    // prima della 0.3 il file era solo l'elenco dei percorsi
+    let s: Sessione = serde_json::from_slice::<Sessione>(&b)
+        .or_else(|_| serde_json::from_slice::<Vec<String>>(&b).map(|percorsi| Sessione { progetto: String::new(), percorsi }))
+        .unwrap_or_default();
+    let (percorsi, via): (Vec<String>, Vec<String>) = s.percorsi.into_iter().partition(|p| Path::new(p).exists());
+    let progetto = if Path::new(&s.progetto).is_file() { s.progetto } else { String::new() };
+    Libreria { percorsi, mancanti: via.len(), progetto }
 }
 
 #[tauri::command]
@@ -609,13 +625,215 @@ fn leggi_libreria(app: tauri::AppHandle) -> Libreria {
 }
 
 #[tauri::command]
-fn salva_libreria(app: tauri::AppHandle, percorsi: Vec<String>) -> Result<(), String> {
-    let file = cartella_base(&app).join("libreria.json");
-    let errore = || "Non riesco a ricordare la libreria per il prossimo avvio.".to_string();
+fn salva_libreria(app: tauri::AppHandle, percorsi: Vec<String>, progetto: Option<String>) -> Result<(), String> {
+    let s = Sessione { progetto: progetto.unwrap_or_default(), percorsi };
+    scrivi_json(&cartella_base(&app).join("libreria.json"), &serde_json::to_value(&s).unwrap_or_default())
+        .map_err(|_| "Non riesco a ricordare la libreria per il prossimo avvio.".to_string())
+}
+
+/// Scrive prima in un file accanto e poi lo mette al posto giusto: un file a metà non resta mai.
+fn scrivi_json(file: &Path, dati: &serde_json::Value) -> std::io::Result<()> {
     if let Some(d) = file.parent() {
-        std::fs::create_dir_all(d).map_err(|_| errore())?;
+        std::fs::create_dir_all(d)?;
     }
-    std::fs::write(&file, serde_json::to_string_pretty(&percorsi).map_err(|_| errore())?).map_err(|_| errore())
+    let testo = serde_json::to_string_pretty(dati).map_err(std::io::Error::other)?;
+    let nome = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let provvisorio = file.with_file_name(format!(".{nome}.salvo"));
+    std::fs::write(&provvisorio, testo)?;
+    std::fs::rename(&provvisorio, file)
+}
+
+// ---- il file di progetto «….pecia» (tipo «progetto»): la libreria del libro e il file scelto.
+// I file dentro la cartella del progetto (anche in sottocartelle) sono scritti relativi, così la cartella
+// si può spostare o passare a qualcuno; gli altri con il percorso completo.
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Progetto {
+    /// il file del progetto, percorso completo
+    percorso: String,
+    percorsi: Vec<String>,
+    scelto: String,
+    /// i file del progetto che non si trovano più
+    mancanti: Vec<String>,
+}
+
+fn nel_progetto(cartella: &Path, p: &str) -> String {
+    match Path::new(p).strip_prefix(cartella) {
+        Ok(r) if !r.as_os_str().is_empty() => r.to_string_lossy().into_owned(),
+        _ => p.to_string(),
+    }
+}
+
+fn dal_progetto(cartella: &Path, p: &str) -> String {
+    if p.is_empty() || Path::new(p).is_absolute() { p.to_string() } else { cartella.join(p).to_string_lossy().into_owned() }
+}
+
+fn con_estensione_pecia(percorso: &str) -> PathBuf {
+    let p = PathBuf::from(percorso);
+    if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pecia")) { p } else { PathBuf::from(format!("{percorso}.pecia")) }
+}
+
+fn scrivi_progetto(file: &Path, percorsi: &[String], scelto: &str) -> Result<(), String> {
+    let cartella = file.parent().unwrap_or(Path::new(""));
+    let libreria: Vec<serde_json::Value> = percorsi.iter().map(|p| serde_json::json!({"percorso": nel_progetto(cartella, p)})).collect();
+    let dati = serde_json::json!({
+        "pecia": 1,
+        "tipo": "progetto",
+        "versione_app": env!("CARGO_PKG_VERSION"),
+        "libreria": libreria,
+        "scelto": nel_progetto(cartella, scelto),
+    });
+    scrivi_json(file, &dati).map_err(|_| {
+        "Non riesco a salvare il progetto qui. Controlla che il disco non sia pieno o protetto, oppure scegli «Salva con nome…» e un\u{2019}altra cartella.".to_string()
+    })
+}
+
+fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
+    let dati: serde_json::Value = std::fs::read(file)
+        .map_err(|_| "Non trovo il progetto: è stato spostato o cancellato?".to_string())
+        .and_then(|b| serde_json::from_slice(&b).map_err(|_| "Questo file non è un progetto di Pecia, oppure è rovinato.".to_string()))?;
+    match dati["tipo"].as_str() {
+        Some("progetto") => {}
+        Some("copertina") => {
+            return Err("Questo file contiene le scelte di una copertina, non un progetto: mettilo nella libreria e usa Copertina › Modifica copertina.".into());
+        }
+        _ => return Err("Questo file non è un progetto di Pecia, oppure è rovinato.".into()),
+    }
+    if dati["pecia"].as_u64().unwrap_or(0) > 1 {
+        return Err("Questo progetto è stato salvato con una versione più nuova di Pecia: aggiorna l\u{2019}app per aprirlo.".into());
+    }
+    let cartella = file.parent().unwrap_or(Path::new(""));
+    let mut percorsi = Vec::new();
+    let mut mancanti = Vec::new();
+    for v in dati["libreria"].as_array().into_iter().flatten() {
+        let p = dal_progetto(cartella, v["percorso"].as_str().unwrap_or_default());
+        if p.is_empty() || percorsi.contains(&p) {
+            continue;
+        }
+        if Path::new(&p).exists() { percorsi.push(p) } else { mancanti.push(p) }
+    }
+    let scelto = dal_progetto(cartella, dati["scelto"].as_str().unwrap_or_default());
+    let scelto = if percorsi.contains(&scelto) { scelto } else { percorsi.first().cloned().unwrap_or_default() };
+    Ok(Progetto { percorso: file.to_string_lossy().into_owned(), percorsi, scelto, mancanti })
+}
+
+#[tauri::command]
+fn apri_progetto(app: tauri::AppHandle, percorso: String) -> Result<Progetto, String> {
+    let p = leggi_progetto_da(Path::new(&percorso))?;
+    ricorda_recente(&app, &p.percorso);
+    Ok(p)
+}
+
+/// Salva il progetto e restituisce dove l\u{2019}ha salvato (con l\u{2019}estensione «.pecia» aggiunta se mancava).
+#[tauri::command]
+fn salva_progetto(app: tauri::AppHandle, percorso: String, percorsi: Vec<String>, scelto: Option<String>) -> Result<String, String> {
+    let file = con_estensione_pecia(&percorso);
+    scrivi_progetto(&file, &percorsi, scelto.as_deref().unwrap_or(""))?;
+    let f = file.to_string_lossy().into_owned();
+    ricorda_recente(&app, &f);
+    Ok(f)
+}
+
+// ---- Apri recenti: gli ultimi dieci progetti, il più recente in alto
+
+const QUANTI_RECENTI: usize = 10;
+
+fn leggi_recenti_da(file: &Path) -> Vec<String> {
+    let v: Vec<String> = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    v.into_iter().filter(|p| Path::new(p).is_file()).take(QUANTI_RECENTI).collect()
+}
+
+fn aggiungi_recente(file: &Path, percorso: &str) {
+    let mut v = leggi_recenti_da(file);
+    v.retain(|p| p != percorso);
+    v.insert(0, percorso.to_string());
+    v.truncate(QUANTI_RECENTI);
+    let _ = scrivi_json(file, &serde_json::json!(v));
+}
+
+fn ricorda_recente(app: &tauri::AppHandle, percorso: &str) {
+    aggiungi_recente(&cartella_base(app).join("recenti.json"), percorso);
+}
+
+#[tauri::command]
+fn leggi_recenti(app: tauri::AppHandle) -> Vec<String> {
+    leggi_recenti_da(&cartella_base(&app).join("recenti.json"))
+}
+
+#[tauri::command]
+fn cancella_recenti(app: tauri::AppHandle) {
+    let _ = scrivi_json(&cartella_base(&app).join("recenti.json"), &serde_json::json!([]));
+}
+
+// ---- il menu del Mac. I nomi delle voci arrivano dall\u{2019}interfaccia (italiano o inglese); quando si sceglie
+// una voce, l\u{2019}interfaccia riceve l\u{2019}evento «menu» con il suo nome e fa il resto (anche chiedere se salvare).
+
+#[tauri::command]
+fn aggiorna_menu(app: tauri::AppHandle, voci: HashMap<String, String>, recenti: Vec<String>) -> Result<(), String> {
+    costruisci_menu(&app, &voci, &recenti).map_err(|_| "Non riesco a preparare il menu.".to_string())
+}
+
+fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recenti: &[String]) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+    let v = |k: &str| voci.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let voce = |id: &str, scorciatoia: Option<&str>| MenuItem::with_id(app, id, v(id), true, scorciatoia);
+
+    let pecia = Submenu::with_items(app, "Pecia", true, &[
+        &PredefinedMenuItem::about(app, Some(&v("info")), None)?,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("impostazioni", Some("CmdOrCtrl+,"))?,
+        &PredefinedMenuItem::separator(app)?,
+        &PredefinedMenuItem::services(app, Some(&v("servizi")))?,
+        &PredefinedMenuItem::separator(app)?,
+        &PredefinedMenuItem::hide(app, Some(&v("nascondi")))?,
+        &PredefinedMenuItem::hide_others(app, Some(&v("nascondi_altre")))?,
+        &PredefinedMenuItem::show_all(app, Some(&v("mostra_tutte")))?,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("esci", Some("CmdOrCtrl+Q"))?,
+    ])?;
+
+    let recenti_menu = Submenu::with_id(app, "recenti", v("apri_recenti"), true)?;
+    for p in recenti {
+        let nome = Path::new(p).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.clone());
+        recenti_menu.append(&MenuItem::with_id(app, format!("recente:{p}"), nome, true, None::<&str>)?)?;
+    }
+    if !recenti.is_empty() {
+        recenti_menu.append(&PredefinedMenuItem::separator(app)?)?;
+    }
+    recenti_menu.append(&MenuItem::with_id(app, "cancella_recenti", v("cancella_recenti"), !recenti.is_empty(), None::<&str>)?)?;
+
+    let file = Submenu::with_items(app, v("menu_file"), true, &[
+        &voce("nuovo", Some("CmdOrCtrl+N"))?,
+        &voce("apri", Some("CmdOrCtrl+O"))?,
+        &recenti_menu,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("chiudi_progetto", Some("CmdOrCtrl+W"))?,
+        &voce("salva", Some("CmdOrCtrl+S"))?,
+        &voce("salva_con_nome", Some("CmdOrCtrl+Shift+S"))?,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("aggiungi_file", Some("CmdOrCtrl+Shift+O"))?,
+    ])?;
+
+    // senza il menu Modifica, Copia e Incolla smettono di funzionare nei campi di testo
+    let modifica = Submenu::with_items(app, v("menu_modifica"), true, &[
+        &PredefinedMenuItem::undo(app, Some(&v("annulla")))?,
+        &PredefinedMenuItem::redo(app, Some(&v("ripeti")))?,
+        &PredefinedMenuItem::separator(app)?,
+        &PredefinedMenuItem::cut(app, Some(&v("taglia")))?,
+        &PredefinedMenuItem::copy(app, Some(&v("copia")))?,
+        &PredefinedMenuItem::paste(app, Some(&v("incolla")))?,
+        &PredefinedMenuItem::select_all(app, Some(&v("seleziona_tutto")))?,
+    ])?;
+
+    let finestra = Submenu::with_items(app, v("menu_finestra"), true, &[
+        &PredefinedMenuItem::minimize(app, Some(&v("contrai")))?,
+        &PredefinedMenuItem::maximize(app, Some(&v("ingrandisci")))?,
+        &PredefinedMenuItem::separator(app)?,
+        &PredefinedMenuItem::fullscreen(app, Some(&v("schermo_intero")))?,
+    ])?;
+
+    app.set_menu(Menu::with_items(app, &[&pecia, &file, &modifica, &finestra])?)?;
+    Ok(())
 }
 
 #[derive(serde::Serialize, Debug)]
@@ -1154,13 +1372,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .on_menu_event(|app, ev| {
+            let _ = app.emit("menu", ev.id().0.clone());
+        })
         .setup(|app| {
             // il motore dell\u{2019}anteprima dal vivo si accende subito, in disparte
             let motore = Motore::dell_app(app.handle());
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -1736,9 +1957,85 @@ if len(sys.argv) > 2:
         let f = d.join("libreria.json");
         std::fs::write(&f, serde_json::to_string(&vec![c.clone(), "/non/esiste.pdf".to_string()]).unwrap()).unwrap();
         let l = leggi_file_libreria(&f);
-        assert_eq!(l.percorsi, vec![c]);
+        assert_eq!(l.percorsi, vec![c.clone()]);
         assert_eq!(l.mancanti, 1);
         std::fs::write(&f, b"rovinato").unwrap();
         assert!(leggi_file_libreria(&f).percorsi.is_empty());
+        // la sessione nuova ricorda anche il progetto aperto
+        let pr = d.join("Libro.pecia");
+        scrivi_progetto(&pr, &[c.clone()], &c).unwrap();
+        let s = Sessione { progetto: pr.to_string_lossy().into_owned(), percorsi: vec![c.clone()] };
+        scrivi_json(&f, &serde_json::to_value(&s).unwrap()).unwrap();
+        let l = leggi_file_libreria(&f);
+        assert_eq!((l.percorsi, l.progetto), (vec![c], pr.to_string_lossy().into_owned()));
+    }
+
+    #[test]
+    fn il_progetto_si_salva_si_riapre_e_si_sposta() {
+        let d = cartella_nuova("progetto");
+        std::fs::create_dir_all(d.join("testi")).unwrap();
+        let dentro = d.join("testi/manoscritto.docx");
+        std::fs::copy(esempio("manoscritto_esempio.docx"), &dentro).unwrap();
+        let fuori = copia_di_lavoro("libro_esempio.pdf");
+        let dentro = dentro.to_string_lossy().into_owned();
+        let file = con_estensione_pecia(&d.join("Il mio libro").to_string_lossy());
+        assert!(file.to_string_lossy().ends_with("Il mio libro.pecia"));
+        scrivi_progetto(&file, &[dentro.clone(), fuori.clone()], &fuori).unwrap();
+        // dentro il file: relativo per quello nella cartella, completo per l'altro
+        let testo = std::fs::read_to_string(&file).unwrap();
+        assert!(testo.contains("\"testi/manoscritto.docx\"") && testo.contains("\"tipo\": \"progetto\""));
+        let p = leggi_progetto_da(&file).unwrap();
+        assert_eq!((p.percorsi.clone(), p.scelto.clone()), (vec![dentro, fuori.clone()], fuori.clone()));
+        // la cartella spostata: il file dentro si ritrova
+        let nuova = d.with_file_name(format!("{}-spostata", d.file_name().unwrap().to_string_lossy()));
+        let _ = std::fs::remove_dir_all(&nuova);
+        std::fs::rename(&d, &nuova).unwrap();
+        let p = leggi_progetto_da(&nuova.join("Il mio libro.pecia")).unwrap();
+        assert_eq!(p.percorsi[0], nuova.join("testi/manoscritto.docx").to_string_lossy());
+        assert!(p.mancanti.is_empty());
+        // un file sparito si segnala, e il file scelto torna al primo
+        std::fs::remove_file(&fuori).unwrap();
+        let p = leggi_progetto_da(&nuova.join("Il mio libro.pecia")).unwrap();
+        assert_eq!((p.percorsi.len(), p.mancanti, p.scelto.clone()), (1, vec![fuori], p.percorsi[0].clone()));
+        // nessun file provvisorio lasciato in giro
+        assert!(!nuova.join(".Il mio libro.pecia.salvo").exists());
+    }
+
+    #[test]
+    fn un_file_che_non_e_un_progetto_si_dice_con_parole_chiare() {
+        let d = cartella_nuova("non-progetto");
+        let cop = d.join("x_copertina.pecia");
+        std::fs::write(&cop, r#"{"pecia":1,"tipo":"copertina","file":"","scelte":{}}"#).unwrap();
+        assert!(leggi_progetto_da(&cop).unwrap_err().contains("Modifica copertina"));
+        let rotto = d.join("rotto.pecia");
+        std::fs::write(&rotto, b"{non json").unwrap();
+        assert!(leggi_progetto_da(&rotto).unwrap_err().contains("non è un progetto"));
+        let futuro = d.join("futuro.pecia");
+        std::fs::write(&futuro, r#"{"pecia":2,"tipo":"progetto"}"#).unwrap();
+        assert!(leggi_progetto_da(&futuro).unwrap_err().contains("più nuova"));
+        assert!(leggi_progetto_da(&d.join("manca.pecia")).unwrap_err().contains("spostato"));
+    }
+
+    #[test]
+    fn i_recenti_tengono_dieci_progetti_senza_doppi_ne_spariti() {
+        let d = cartella_nuova("recenti");
+        let f = d.join("recenti.json");
+        let progetti: Vec<String> = (0..12)
+            .map(|i| {
+                let p = d.join(format!("p{i}.pecia"));
+                std::fs::write(&p, b"{}").unwrap();
+                p.to_string_lossy().into_owned()
+            })
+            .collect();
+        for p in &progetti {
+            aggiungi_recente(&f, p);
+        }
+        aggiungi_recente(&f, &progetti[5]);
+        let r = leggi_recenti_da(&f);
+        assert_eq!(r.len(), 10);
+        assert_eq!(r[0], progetti[5]);
+        assert_eq!(r.iter().filter(|p| **p == progetti[5]).count(), 1);
+        std::fs::remove_file(&progetti[11]).unwrap();
+        assert!(!leggi_recenti_da(&f).contains(&progetti[11]));
     }
 }
