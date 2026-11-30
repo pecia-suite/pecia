@@ -76,6 +76,10 @@
       ],
     },
     {
+      titolo: t.modulo_copertina,
+      strumenti: [{ id: 'copertina', nome: t.s_copertina, aiuto: t.s_copertina_aiuto, per: tutti }],
+    },
+    {
       titolo: t.modulo_immagini,
       strumenti: [{ id: 'prepara_immagini', nome: t.s_immagini, aiuto: t.s_immagini_aiuto, per: tutti }],
     },
@@ -91,6 +95,8 @@
   let errore = $state('');
   let carico = $state(false);
   let scelte = $state<Record<string, string>>({});
+  // per gli strumenti che propongono le opzioni dal file (titolo, formato, immagini): di quale file sono
+  let specDi: string | null = null;
 
   async function apri(s: { id?: string; nome: string }) {
     if (!s.id) return;
@@ -100,7 +106,8 @@
     scelte = {};
     carico = true;
     try {
-      spec = await invoke<Spec>('leggi_opzioni', { strumento: s.id });
+      spec = await invoke<Spec>('leggi_opzioni', { strumento: s.id, file: scelto });
+      specDi = scelto;
     } catch (e) {
       errore = String(e);
     } finally {
@@ -109,9 +116,12 @@
   }
 
   // ---- libreria
-  const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff'];
+  const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt'];
   type Voce = { percorso: string; nome: string };
-  type Esito = { stato: 'lavoro' } | { stato: 'ok'; uscita: string; cartella: string; rapporto: string } | { stato: 'errore'; messaggio: string };
+  type Esito =
+    | { stato: 'lavoro' }
+    | { stato: 'ok'; uscita: string; cartella: string; rapporto: string; anteprima: string }
+    | { stato: 'errore'; messaggio: string };
   let libreria = $state<Voce[]>([]);
   let scelto = $state<string | null>(null);
   let esiti = $state<Record<string, Esito>>({});
@@ -168,7 +178,7 @@
     if (!scelto) senzaFileDi = aperto.nome;
     esiti[file] = { stato: 'lavoro' };
     try {
-      const r = await invoke<{ uscita: string; cartella: string; rapporto: string }>('esegui_strumento', {
+      const r = await invoke<{ uscita: string; cartella: string; rapporto: string; anteprima: string }>('esegui_strumento', {
         strumento: aperto.id,
         file: scelto ?? null,
         scelte: $state.snapshot(scelte),
@@ -179,6 +189,78 @@
     }
   }
   const esito = $derived(esiti[scelto ?? SENZA]);
+
+  // se cambia il file scelto, le opzioni proposte dal file (titolo, formato, immagini) si rileggono;
+  // quello che hai già scritto o scelto resta, cambiano solo i valori proposti che non avevi toccato
+  async function riapri() {
+    if (!aperto || !spec) return;
+    const vecchie = spec.schede ? spec.schede.flatMap((x) => x.righe) : (spec.righe ?? []);
+    const proposti = new Map(vecchie.filter((r) => r.chiave).map((r) => [r.chiave!, String(r.predefinito ?? '')]));
+    const tieni: Record<string, string> = {};
+    for (const [k, v] of Object.entries($state.snapshot(scelte))) {
+      // i ruoli delle immagini dipendono dal file: si ripropongono sempre
+      const ruolo = /^img\d+$/.test(k) && !vecchie.some((r) => r.chiave === k && r.slot);
+      if (!ruolo && (!proposti.has(k) || proposti.get(k) !== v)) tieni[k] = v;
+    }
+    const f = scelto;
+    specDi = f;
+    try {
+      const nuova = await invoke<Spec>('leggi_opzioni', { strumento: aperto.id, file: f });
+      if (f !== scelto) return;
+      scelte = tieni;
+      spec = nuova;
+    } catch (e) {
+      errore = String(e);
+    }
+  }
+  $effect(() => {
+    const f = scelto;
+    if (aperto && spec?.dipende_dal_file && f !== specDi && !carico) riapri();
+  });
+
+  // ---- anteprima dal vivo (Crea copertina): a ogni cambio, dopo una breve pausa, la copertina si rifà
+  // in una cartella provvisoria e al centro si vede com'è venuta. «Crea copertina» la salva davvero.
+  const dalVivo = $derived(!!aperto && !!spec?.dal_vivo);
+  let vivo = $state<{ img: string; rapporto: string } | null>(null);
+  let vivoErrore = $state('');
+  let vivoInCorso = $state(false);
+  let vivoAncora = false;
+  let vivoAttesa: ReturnType<typeof setTimeout> | undefined;
+  async function aggiornaVivo() {
+    if (!aperto || !spec?.dal_vivo) return;
+    if (vivoInCorso) {
+      vivoAncora = true;
+      return;
+    }
+    vivoInCorso = true;
+    try {
+      vivo = await invoke<{ img: string; rapporto: string }>('anteprima_copertina', {
+        file: scelto ?? null,
+        scelte: $state.snapshot(scelte),
+      });
+      vivoErrore = '';
+    } catch (e) {
+      vivoErrore = String(e);
+    } finally {
+      vivoInCorso = false;
+      if (vivoAncora) {
+        vivoAncora = false;
+        aggiornaVivo();
+      }
+    }
+  }
+  $effect(() => {
+    if (!dalVivo) {
+      vivo = null;
+      vivoErrore = '';
+      return;
+    }
+    void JSON.stringify(scelte);
+    void scelto;
+    clearTimeout(vivoAttesa);
+    vivoAttesa = setTimeout(aggiornaVivo, 600);
+    return () => clearTimeout(vivoAttesa);
+  });
 
   // ---- anteprima al centro: il file scelto, o quello che lo strumento ha prodotto
   // (un'immagine, la prima pagina di un PDF, le immagini di una cartella). Per il resto non si vede nulla.
@@ -203,7 +285,7 @@
   }
   $effect(() => {
     const e = esito;
-    if (e?.stato === 'ok') carica([e.uscita, e.cartella], 360);
+    if (e?.stato === 'ok') carica(e.anteprima ? [e.anteprima] : [e.uscita, e.cartella], e.anteprima ? 1200 : 360);
     else if (e?.stato === 'lavoro' || e?.stato === 'errore') viste = [];
     else if (scelto) carica([scelto], 900);
     else viste = [];
@@ -216,7 +298,7 @@
     errore = '';
   }
 
-  const moduliFuturi = $derived([t.modulo_copertina, t.modulo_mockup]);
+  const moduliFuturi = $derived([t.modulo_mockup]);
 </script>
 
 <div class="finestra">
@@ -309,7 +391,37 @@
   </aside>
 
   <main class="anteprima">
-    {#if !voceScelta && !esito}
+    {#if dalVivo && aperto}
+      <div class="risultato vivo">
+        <div class="testa-vivo">
+          <h2 class="nome-file">{aperto.nome}</h2>
+          <span class="aiuto">{vivoInCorso ? t.vivo_aggiorno : t.vivo_aiuto}</span>
+        </div>
+        <p class="aiuto percorso">{voceScelta ? voceScelta.percorso : t.senza_file_dove}</p>
+        {#if esito?.stato === 'lavoro'}
+          <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p></div></div>
+        {:else if esito?.stato === 'errore'}
+          <p class="errore">{esito.messaggio}</p>
+        {:else if esito?.stato === 'ok'}
+          <div class="barra-esito">
+            <span class="fatto">✓ {t.vivo_salvata}</span>
+            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}>{t.mostra_nel_finder}</button>
+          </div>
+        {/if}
+        {#if vivo}
+          <img class="copertina-vivo" class:sbiadita={vivoInCorso} src={vivo.img} alt={t.vivo_alt} />
+        {:else if !vivoErrore}
+          <div class="lavoro"><span class="rotella"></span><p class="aiuto">{t.vivo_prima}</p></div>
+        {/if}
+        {#if vivoErrore}<p class="errore">{vivoErrore}</p>{/if}
+        {#if vivo?.rapporto}
+          <details class="misure">
+            <summary>{t.vivo_misure}</summary>
+            <pre class="rapporto">{vivo.rapporto}</pre>
+          </details>
+        {/if}
+      </div>
+    {:else if !voceScelta && !esito}
       <div class="vuoto-anteprima">
         <img class="segno" src="/pecia-logo.png" alt="" width="96" height="96" />
         <p class="vuoto-titolo">{t.anteprima_vuota_titolo}</p>
@@ -853,6 +965,32 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .risultato.vivo {
+    max-width: none;
+  }
+  .testa-vivo {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .copertina-vivo {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 230px);
+    margin: 0 auto 18px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 28px rgba(0, 0, 0, 0.35);
+    transition: opacity 0.2s;
+  }
+  .copertina-vivo.sbiadita {
+    opacity: 0.75;
+  }
+  .misure summary {
+    font-size: 12px;
+    color: var(--testo-2);
+    cursor: pointer;
+    margin-bottom: 8px;
   }
   .rapporto {
     font-family: ui-monospace, 'SF Mono', Menlo, monospace;

@@ -22,7 +22,9 @@ controlla '"${P[@]}" "$R/strumenti/controlla_pdf.py" "$T/lavoro/libro_esempio.pd
 controlla '( cd "$T/lavoro" && "${P[@]}" "$R/strumenti/gabarit.py" --scelte "stampa=kdp	formato=6x9	pagine=240" >/dev/null 2>&1 ) && [ -f "$T/lavoro/copertina_gabarit.pdf" ]' "Gabarit dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/ebook.py" "$T/lavoro/libro_esempio.pdf" --copertina none --scelte "lingua=it" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio.epub" ]' "Crea ebook dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/prepara_immagini.py" "$T/lavoro/manoscritto_esempio.docx" --scelte "colore=grigio" >/dev/null 2>&1 && [ -f "$T/lavoro/manoscritto_esempio – immagini stampa/immagini_rapporto.txt" ]' "Prepara immagini dal pacchetto"
+controlla '( cd "$T/lavoro" && "${P[@]}" "$R/strumenti/copertina.py" "$T/lavoro/libro_esempio.pdf" --scelte "stampa=kdp	formato=dal-pdf	pagine=160" >/dev/null 2>&1 ) && [ -f "$T/lavoro/libro_esempio_copertina_anteprima.pdf" ]' "Crea copertina dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/anteprima.py" "$T/lavoro/libro_esempio.pdf" 200 | grep -q "data:image/jpeg"' "Anteprima dal pacchetto"
 controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "l'app non si è modificata usandola"
-controlla '[ -z "$(ls -A "$T/casa")" ]' "nessun file nella cartella personale"
+# l'unica cosa ammessa è la cache dell'elenco dei caratteri, nel posto standard del Mac per le cache
+controlla '[ -z "$(cd "$T/casa" && find . -type f ! -path "./Library/Caches/Pecia/*" ! -path "./.cache/pecia_caratteri.json")" ]' "nessun file nella cartella personale (solo la cache dei caratteri)"
 [ $ok = 1 ] && echo "Il pacchetto funziona da solo." || { echo "Il pacchetto ha un problema."; exit 1; }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { open as scegliFile } from '@tauri-apps/plugin-dialog';
   // Disegna le opzioni di uno strumento a partire dal JSON di `--spec`.
-  // Righe note: sezione, popup, campo, spunte, info. Ogni riga può avere `aiuto` e `mostra_se`.
+  // Righe note: sezione, popup, campo, testo_lungo, spunte, info, file, colore, font, peso, immagine.
+  // Ogni riga può avere `aiuto` e `mostra_se`. Le opzioni lunghe arrivano divise in `schede`.
   export type Riga = {
     tipo?: string;
     etichetta?: string;
@@ -13,58 +14,132 @@
     estensioni?: string[];
     obbligatorio?: boolean;
     mostra_se?: { chiave: string; valori?: string[]; non?: string[] };
+    /** testo_lungo: quante righe */
+    altezza?: number;
+    /** colore: i colori delle voci, in HEX */
+    colori?: Record<string, string>;
+    /** campo HEX: la riga colore a cui appartiene */
+    chiave_colore_di?: string;
+    /** font: i caratteri consigliati, a gruppi */
+    consigliati?: [string, string[]][];
+    /** peso: la chiave del carattere di cui mostrare gli stili; `auto` = etichetta della scelta automatica */
+    di?: string;
+    auto?: string;
+    /** immagine: il file già scelto (percorso) oppure un posto da riempire (slot, con la chiave del file) */
+    percorso?: string;
+    slot?: boolean;
+    slot_n?: number;
+    chiave_file?: string;
   };
-  export type Spec = { titolo: string; bottone: string; testo?: string; righe: Riga[]; senza_file?: boolean };
+  export type Scheda = { titolo: string; righe: Riga[] };
+  export type Spec = {
+    titolo: string;
+    bottone: string;
+    testo?: string;
+    righe?: Riga[];
+    schede?: Scheda[];
+    senza_file?: boolean;
+    dipende_dal_file?: boolean;
+    dal_vivo?: boolean;
+    /** famiglia → stili installati, dal più leggero al più nero */
+    caratteri?: Record<string, string[]>;
+  };
 
   let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '' }: {
     spec: Spec;
     scelte: Record<string, string>;
     pulsanteAttivo?: boolean;
     onavvia?: () => void;
-    /** i file della libreria, da offrire nelle righe «file» */
+    /** i file della libreria, da offrire nelle righe «file» e «immagine» */
     libreria?: { percorso: string; nome: string }[];
     /** il file già in uso (non si offre come secondo) */
     escludi?: string;
   } = $props();
 
-  // Valori iniziali: il predefinito della riga, altrimenti la prima voce del popup.
+  const IMMAGINI = ['jpg', 'jpeg', 'png', 'tif', 'tiff'];
+  const tutte = $derived<Riga[]>(spec.schede ? spec.schede.flatMap((s) => s.righe) : (spec.righe ?? []));
+  let scheda = $state(0);
   $effect(() => {
-    for (const r of spec.righe) {
+    void spec;
+    scheda = 0;
+  });
+  const righe = $derived<Riga[]>(spec.schede ? (spec.schede[scheda]?.righe ?? []) : (spec.righe ?? []));
+  const caratteri = $derived(spec.caratteri ?? {});
+
+  // Valori iniziali: il predefinito della riga, altrimenti la prima voce del menu.
+  $effect(() => {
+    for (const r of tutte) {
       if (!r.chiave || r.chiave in scelte) continue;
-      if (r.tipo === 'popup') scelte[r.chiave] = String(r.predefinito ?? r.voci?.[0]?.[0] ?? '');
-      else if (r.tipo === 'campo' || r.tipo === 'spunte') scelte[r.chiave] = String(r.predefinito ?? '');
+      if (r.tipo === 'popup' || r.tipo === 'colore' || r.tipo === 'immagine')
+        scelte[r.chiave] = String(r.predefinito ?? r.voci?.[0]?.[0] ?? '');
+      else if (r.tipo === 'peso') scelte[r.chiave] = String(r.predefinito ?? (r.auto ? 'auto' : 'Regular'));
+      else if (r.tipo === 'campo' || r.tipo === 'spunte' || r.tipo === 'testo_lungo' || r.tipo === 'font')
+        scelte[r.chiave] = String(r.predefinito ?? '');
     }
   });
 
-  // Una riga «file»: l'utente sceglie un altro file dal Mac (il secondo documento, l'elenco delle voci…).
-  async function scegliAltroFile(r: Riga) {
+  // Stili: quando cambia il carattere, uno stile che la famiglia non ha diventa il più vicino al normale.
+  function stiliDi(r: Riga): string[] {
+    return caratteri[scelte[r.di ?? ''] ?? ''] ?? [];
+  }
+  $effect(() => {
+    for (const r of tutte) {
+      if (r.tipo !== 'peso' || !r.chiave) continue;
+      const stili = stiliDi(r);
+      const ora = scelte[r.chiave];
+      if (!stili.length || ora === 'auto' || stili.includes(ora)) continue;
+      scelte[r.chiave] = r.auto ? 'auto' : (stili.find((s) => /^(regular|book|roman|normal)$/i.test(s)) ?? stili[0]);
+    }
+  });
+
+  // Il campione del carattere: lo stile scritto a parole diventa peso e corsivo.
+  function cssStile(stile: string): string {
+    const s = stile.toLowerCase().replace(/\s|-/g, '');
+    const pesi: [string, number][] = [
+      ['extralight', 200], ['ultralight', 200], ['thin', 100], ['hairline', 100], ['light', 300],
+      ['semibold', 600], ['demibold', 600], ['demi', 600], ['extrabold', 800], ['ultrabold', 800],
+      ['bold', 700], ['medium', 500], ['heavy', 850], ['black', 900],
+    ];
+    const peso = pesi.find(([k]) => s.includes(k))?.[1] ?? 400;
+    return `font-weight:${peso};font-style:${/italic|oblique/.test(s) ? 'italic' : 'normal'}`;
+  }
+  function campione(r: Riga): string {
+    const fam = scelte[r.chiave ?? ''] ?? '';
+    const peso = tutte.find((x) => x.tipo === 'peso' && x.di === r.chiave);
+    const stile = peso?.chiave ? (scelte[peso.chiave] ?? '') : '';
+    return `font-family:"${fam.replace(/"/g, '')}";${stile && stile !== 'auto' ? cssStile(stile) : ''}`;
+  }
+  const installato = (fam: string) => fam in caratteri;
+
+  // Una riga «file» (o il file di un posto immagine): dalla libreria o dal Mac.
+  async function scegliAltroFile(chiave: string, estensioni: string[] | undefined, nome: string) {
     const f = await scegliFile({
       multiple: false,
-      filters: r.estensioni?.length ? [{ name: r.etichetta ?? 'File', extensions: r.estensioni }] : undefined,
+      filters: estensioni?.length ? [{ name: nome, extensions: estensioni }] : undefined,
     });
-    if (typeof f === 'string' && r.chiave) scelte[r.chiave] = f;
+    if (typeof f === 'string') scelte[chiave] = f;
   }
-  function delTipo(r: Riga) {
-    const est = r.estensioni ?? [];
+  function delTipo(estensioni: string[] | undefined) {
+    const est = estensioni ?? [];
     return libreria.filter(
       (v) => v.percorso !== escludi && (!est.length || est.includes(v.nome.split('.').pop()?.toLowerCase() ?? '')),
     );
   }
-  async function cambiaFile(r: Riga, menu: HTMLSelectElement) {
-    const chiave = r.chiave;
-    if (!chiave) return;
+  async function cambiaFile(chiave: string, estensioni: string[] | undefined, nome: string, menu: HTMLSelectElement) {
     if (menu.value === '__altro') {
-      await scegliAltroFile(r);
+      await scegliAltroFile(chiave, estensioni, nome);
       menu.value = scelte[chiave] ?? ''; // se si annulla, il menu torna com'era
     } else scelte[chiave] = menu.value;
   }
   const nomeFile = (p: string) => p.split('/').pop() ?? p;
   // Il pulsante resta spento finché manca un file obbligatorio.
   const completo = $derived(
-    spec.righe.every((r) => !(r.tipo === 'file' && r.obbligatorio && r.chiave && visibile(r)) || !!scelte[r.chiave]),
+    tutte.every((r) => !(r.tipo === 'file' && r.obbligatorio && r.chiave && visibile(r)) || !!scelte[r.chiave]),
   );
 
   function visibile(r: Riga): boolean {
+    // i posti per le immagini compaiono uno alla volta: il secondo quando il primo è pieno
+    if (r.slot && (r.slot_n ?? 1) > 1 && !scelte[`extra${(r.slot_n ?? 1) - 1}`]) return false;
     const m = r.mostra_se;
     if (!m) return true;
     const v = String(scelte[m.chiave] ?? '');
@@ -72,6 +147,7 @@
     if (m.non) return !m.non.includes(v);
     return true;
   }
+  const schedaPiena = (s: Scheda) => s.righe.some((r) => r.chiave && visibile(r));
 
   function spuntata(chiave: string, voce: string): boolean {
     return String(scelte[chiave] ?? '').split(',').filter(Boolean).includes(voce);
@@ -80,12 +156,35 @@
     const ora = String(scelte[chiave] ?? '').split(',').filter(Boolean);
     scelte[chiave] = (ora.includes(voce) ? ora.filter((x) => x !== voce) : [...ora, voce]).join(',');
   }
+  const hexValido = (h: string | undefined) => /^#?[0-9a-f]{6}$/i.test((h ?? '').trim());
+  const conCancelletto = (h: string) => (h.trim().startsWith('#') ? h.trim() : '#' + h.trim());
 </script>
+
+{#snippet sceltaFile(chiave: string, estensioni: string[] | undefined, obbligatorio: boolean, nome: string)}
+  <select id={'o-' + chiave} value={scelte[chiave] ?? ''} onchange={(e) => cambiaFile(chiave, estensioni, nome, e.currentTarget)}>
+    <option value="">{obbligatorio ? 'Scegli…' : 'Nessuno'}</option>
+    {#each delTipo(estensioni) as v (v.percorso)}<option value={v.percorso}>{v.nome}</option>{/each}
+    {#if scelte[chiave] && !delTipo(estensioni).some((v) => v.percorso === scelte[chiave])}
+      <option value={scelte[chiave]}>{nomeFile(scelte[chiave] ?? '')}</option>
+    {/if}
+    <option value="__altro">Un altro file dal Mac…</option>
+  </select>
+{/snippet}
 
 <div class="opzioni">
   {#if spec.testo}<p class="aiuto">{spec.testo}</p>{/if}
 
-  {#each spec.righe as r, i (i)}
+  {#if spec.schede}
+    <div class="schede" role="tablist">
+      {#each spec.schede as s, i (s.titolo)}
+        {#if schedaPiena(s)}
+          <button role="tab" aria-selected={i === scheda} class:attiva={i === scheda} onclick={() => (scheda = i)}>{s.titolo}</button>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+
+  {#each righe as r, i (i)}
     {#if visibile(r)}
       {#if r.tipo === 'sezione'}
         <h4 class="sezione">{r.etichetta}</h4>
@@ -103,14 +202,80 @@
             {/each}
           {:else if r.tipo === 'file'}
             <span class="etichetta">{r.etichetta}</span>
-            <select id={'o-' + r.chiave} value={scelte[r.chiave] ?? ''} onchange={(e) => cambiaFile(r, e.currentTarget)}>
-              <option value="">{r.obbligatorio ? 'Scegli…' : 'Nessuno'}</option>
-              {#each delTipo(r) as v (v.percorso)}<option value={v.percorso}>{v.nome}</option>{/each}
-              {#if scelte[r.chiave] && !delTipo(r).some((v) => v.percorso === scelte[r.chiave ?? ''])}
-                <option value={scelte[r.chiave]}>{nomeFile(scelte[r.chiave] ?? '')}</option>
+            {@render sceltaFile(r.chiave, r.estensioni, !!r.obbligatorio, r.etichetta ?? 'File')}
+          {:else if r.tipo === 'immagine'}
+            {#if r.slot && r.chiave_file}
+              <span class="etichetta">{r.etichetta}</span>
+              {@render sceltaFile(r.chiave_file, IMMAGINI, false, 'Immagini')}
+              {#if scelte[r.chiave_file]}
+                <select aria-label={`Uso di ${r.etichetta}`} bind:value={scelte[r.chiave]}>
+                  {#each r.voci ?? [] as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
+                </select>
               {/if}
-              <option value="__altro">Un altro file dal Mac…</option>
+            {:else}
+              <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta ?? nomeFile(r.percorso ?? '')}</label>
+              <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
+                {#each r.voci ?? [] as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
+              </select>
+            {/if}
+          {:else if r.tipo === 'colore'}
+            <span class="etichetta">{r.etichetta}</span>
+            <div class="tinte" role="radiogroup" aria-label={r.etichetta}>
+              {#each (r.voci ?? []).filter(([v]) => r.colori?.[v]) as [valore, nome] (valore)}
+                <button
+                  class="tinta"
+                  role="radio"
+                  aria-checked={scelte[r.chiave] === valore}
+                  class:scelta={scelte[r.chiave] === valore}
+                  style:background={r.colori?.[valore]}
+                  title={nome}
+                  aria-label={nome}
+                  onclick={() => (scelte[r.chiave!] = valore)}
+                ></button>
+              {/each}
+            </div>
+            <div class="gettoni">
+              {#each (r.voci ?? []).filter(([v]) => !r.colori?.[v]) as [valore, nome] (valore)}
+                <button class="gettone" class:scelta={scelte[r.chiave] === valore} onclick={() => (scelte[r.chiave!] = valore)}>
+                  {nome.replace(/\s*\(.*\)$/, '')}
+                </button>
+              {/each}
+            </div>
+            {#if r.colori?.[scelte[r.chiave]]}
+              <span class="aiuto">{(r.voci ?? []).find(([v]) => v === scelte[r.chiave!])?.[1]} · {r.colori[scelte[r.chiave]]}</span>
+            {/if}
+          {:else if r.tipo === 'font'}
+            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
+              {#if scelte[r.chiave] && !installato(scelte[r.chiave])}
+                <option value={scelte[r.chiave]}>{scelte[r.chiave]} (non installato)</option>
+              {/if}
+              {#each r.consigliati ?? [] as [gruppo, famiglie] (gruppo)}
+                {@const presenti = famiglie.filter(installato)}
+                {#if presenti.length}
+                  <optgroup label={gruppo}>
+                    {#each presenti as f (f)}<option value={f}>{f}</option>{/each}
+                  </optgroup>
+                {/if}
+              {/each}
+              <optgroup label="Tutti i caratteri installati">
+                {#each Object.keys(caratteri) as f (f)}<option value={f}>{f}</option>{/each}
+              </optgroup>
             </select>
+            <p class="campione" style={campione(r)}>{scelte.titolo?.trim() || 'Il titolo del libro'}</p>
+            {#if scelte[r.chiave] && !installato(scelte[r.chiave])}
+              <span class="aiuto">Questo carattere non è sul Mac: la copertina userà un sostituto finché non lo installi.</span>
+            {/if}
+          {:else if r.tipo === 'peso'}
+            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
+              {#if r.auto}<option value="auto">{r.auto}</option>{/if}
+              {#each stiliDi(r) as s (s)}<option value={s}>{s}</option>{/each}
+              {#if !stiliDi(r).length && scelte[r.chiave] !== 'auto'}<option value={scelte[r.chiave]}>{scelte[r.chiave]}</option>{/if}
+            </select>
+          {:else if r.tipo === 'testo_lungo'}
+            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            <textarea id={'o-' + r.chiave} rows={Math.max(2, r.altezza ?? 3)} placeholder={r.suggerimento ?? ''} bind:value={scelte[r.chiave]}></textarea>
           {:else}
             <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
             {#if r.tipo === 'popup'}
@@ -120,10 +285,15 @@
                 {/each}
               </select>
             {:else}
-              <input id={'o-' + r.chiave} type="text" placeholder={r.suggerimento ?? ''} bind:value={scelte[r.chiave]} />
+              <div class="con-tinta">
+                <input id={'o-' + r.chiave} type="text" placeholder={r.suggerimento ?? ''} bind:value={scelte[r.chiave]} />
+                {#if r.chiave_colore_di && hexValido(scelte[r.chiave])}
+                  <span class="tinta piccola" style:background={conCancelletto(scelte[r.chiave])}></span>
+                {/if}
+              </div>
             {/if}
           {/if}
-          {#if r.aiuto}<span class="aiuto">{r.aiuto}</span>{/if}
+          {#if r.aiuto && !r.chiave_colore_di}<span class="aiuto">{r.aiuto}</span>{/if}
         </div>
       {/if}
     {/if}
@@ -137,6 +307,30 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+  .schede {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 2px;
+  }
+  .schede button {
+    font: inherit;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--bordo);
+    background: transparent;
+    color: var(--testo-2);
+    cursor: pointer;
+  }
+  .schede button:hover {
+    color: var(--testo);
+  }
+  .schede button.attiva {
+    background: var(--rilievo);
+    border-color: var(--testo-3);
+    color: var(--testo);
   }
   .sezione {
     margin: 8px 0 0;
@@ -163,6 +357,7 @@
     line-height: 1.4;
   }
   select,
+  textarea,
   input[type='text'] {
     width: 100%;
     font: inherit;
@@ -173,7 +368,18 @@
     border-radius: var(--raggio);
     padding: 6px 8px;
   }
+  textarea,
+  input[type='text'] {
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: text;
+  }
+  textarea {
+    resize: vertical;
+    line-height: 1.45;
+  }
   select:focus,
+  textarea:focus,
   input[type='text']:focus {
     outline: 1px solid var(--accento);
     border-color: var(--accento);
@@ -183,6 +389,65 @@
     gap: 6px;
     align-items: center;
     font-size: 13px;
+  }
+  .tinte {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22px, 1fr));
+    gap: 6px;
+  }
+  .tinta {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+  }
+  .tinta.scelta {
+    outline: 2px solid var(--testo);
+    outline-offset: 2px;
+  }
+  .tinta.piccola {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    cursor: default;
+  }
+  .gettoni {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .gettone {
+    font: inherit;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: var(--raggio);
+    border: 1px solid var(--bordo);
+    background: transparent;
+    color: var(--testo-2);
+    cursor: pointer;
+  }
+  .gettone.scelta {
+    border-color: var(--testo-2);
+    color: var(--testo);
+    background: var(--rilievo);
+  }
+  .con-tinta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .campione {
+    font-size: 22px;
+    line-height: 1.2;
+    color: var(--testo);
+    padding: 4px 2px 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-kerning: normal;
+    font-feature-settings: 'kern', 'liga';
   }
   .avvia {
     margin-top: 8px;

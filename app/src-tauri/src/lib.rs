@@ -23,6 +23,10 @@ struct Strumento {
     rapporto: &'static [&'static str],
     /// cosa dire se il file scelto è del tipo sbagliato
     tipo_sbagliato: &'static str,
+    /// come finisce il nome del file da mostrare come anteprima del risultato (per esempio il PDF della copertina)
+    anteprima: &'static str,
+    /// le opzioni dipendono dal file scelto (titolo, formato, immagini già proposti): si rileggono se cambia
+    spec_col_file: bool,
 }
 
 /// Gli strumenti che l'interfaccia può chiedere. Un elenco chiuso:
@@ -36,6 +40,8 @@ fn strumento(nome: &str) -> Option<Strumento> {
         senza_file: false,
         rapporto: &[],
         tipo_sbagliato: "",
+        anteprima: "",
+        spec_col_file: false,
     };
     Some(match nome {
         "pulisci" => Strumento { script: "pulisci.py", rapporto: &["_rapporto.txt"], ..base },
@@ -89,6 +95,7 @@ fn strumento(nome: &str) -> Option<Strumento> {
             estensioni: &["pdf"],
             rapporto: &["_ebook.txt"],
             tipo_sbagliato: "Crea ebook parte dal PDF finale del libro: scegli un PDF nella libreria.",
+            spec_col_file: true,
             ..base
         },
         "prepara_immagini" => Strumento {
@@ -98,9 +105,22 @@ fn strumento(nome: &str) -> Option<Strumento> {
             tipo_sbagliato: "Prepara immagini lavora su un manoscritto, un PDF o un\u{2019}immagine: scegli uno di questi nella libreria.",
             ..base
         },
+        "copertina" => Strumento {
+            script: "copertina.py",
+            cartella: Some("Copertina"),
+            // l\u{2019}immagine del fronte, il PDF interno (formato, pagine, titolo) o il .txt con i testi; anche niente
+            estensioni: &["jpg", "jpeg", "png", "tif", "tiff", "pdf", "txt"],
+            senza_file: true,
+            rapporto: &["_copertina_misure.txt"],
+            anteprima: "_copertina_anteprima.pdf",
+            spec_col_file: true,
+            ..base
+        },
         _ => return None,
     })
 }
+
+const IMMAGINI: &[&str] = &["jpg", "jpeg", "png", "tif", "tiff"];
 
 fn non_disponibile(nome: &str) -> String {
     format!("Lo strumento «{nome}» non è ancora disponibile.")
@@ -162,8 +182,8 @@ impl Motore {
 /// Chiede a uno strumento la descrizione delle sue opzioni.
 /// Errori in italiano semplice, mai tracce tecniche.
 #[tauri::command]
-async fn leggi_opzioni(app: tauri::AppHandle, strumento: String) -> Result<serde_json::Value, String> {
-    opzioni_di(&Motore::dell_app(&app), &strumento)
+async fn leggi_opzioni(app: tauri::AppHandle, strumento: String, file: Option<String>) -> Result<serde_json::Value, String> {
+    opzioni_col_file(&Motore::dell_app(&app), &strumento, file.as_deref().unwrap_or(""))
 }
 
 /// Le opzioni degli strumenti che si avviano con i file come argomenti (senza `--spec` né `--scelte`).
@@ -216,12 +236,30 @@ fn con_argomenti(strumento: &str) -> Option<serde_json::Value> {
     })
 }
 
+#[cfg(test)]
 fn opzioni_di(motore: &Motore, nome: &str) -> Result<serde_json::Value, String> {
+    opzioni_col_file(motore, nome, "")
+}
+
+fn opzioni_col_file(motore: &Motore, nome: &str, file: &str) -> Result<serde_json::Value, String> {
     let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
+    // il file scelto conta solo se è del tipo giusto e c\u{2019}è ancora
+    let file = file.trim();
+    let file = (s.spec_col_file
+        && !file.is_empty()
+        && Path::new(file).is_file()
+        && (s.estensioni.is_empty() || s.estensioni.contains(&estensione(file).as_str())))
+    .then_some(file);
     let mut spec = if s.con_scelte {
-        let uscita = motore
-            .comando(s.script)?
-            .arg("--spec")
+        let mut c = motore.comando(s.script)?;
+        c.arg("--spec");
+        if nome == "copertina" {
+            c.arg("tutto");
+        }
+        if let Some(f) = file {
+            c.arg(f);
+        }
+        let uscita = c
             .output()
             .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
         if !uscita.status.success() {
@@ -234,6 +272,12 @@ fn opzioni_di(motore: &Motore, nome: &str) -> Result<serde_json::Value, String> 
     };
     if nome == "ebook" {
         adatta_copertina_ebook(&mut spec);
+    }
+    if nome == "copertina" {
+        adatta_copertina(&mut spec, caratteri_installati(motore));
+    }
+    if s.spec_col_file {
+        spec["dipende_dal_file"] = serde_json::Value::Bool(true);
     }
     // l'interfaccia deve sapere se il pulsante funziona anche senza un file scelto
     if s.senza_file {
@@ -259,6 +303,86 @@ fn adatta_copertina_ebook(spec: &mut serde_json::Value) {
     );
 }
 
+/// I caratteri installati, con i loro stili: per le tendine «Carattere» e «Stile».
+fn caratteri_installati(motore: &Motore) -> serde_json::Value {
+    motore
+        .comando("caratteri.py")
+        .ok()
+        .and_then(|mut c| c.output().ok())
+        .filter(|u| u.status.success())
+        .and_then(|u| serde_json::from_slice(&u.stdout).ok())
+        .unwrap_or_else(|| serde_json::json!({}))
+}
+
+/// Crea copertina nell\u{2019}app: le immagini si scelgono dalla libreria (non dal Finder), i testi non citano un
+/// programma solo, i caratteri arrivano già con i loro stili e il centro mostra l\u{2019}anteprima dal vivo.
+fn adatta_copertina(spec: &mut serde_json::Value, caratteri: serde_json::Value) {
+    use serde_json::{Value, json};
+    let neutro = |t: &str| {
+        t.replace("in Affinity", "nel programma di impaginazione")
+            .replace("Affinity", "il programma di impaginazione")
+            .replace(" nel Finder", "")
+    };
+    if let Some(schede) = spec["schede"].as_array_mut() {
+        for scheda in schede {
+            let Some(righe) = scheda["righe"].as_array_mut() else { continue };
+            righe.retain(|r| r["tipo"] != "pulsante");
+            for r in righe.iter_mut() {
+                for campo in ["etichetta", "aiuto"] {
+                    if let Some(t) = r[campo].as_str() {
+                        let n = neutro(t);
+                        r[campo] = Value::String(n);
+                    }
+                }
+                if r["tipo"] == "info" && r["etichetta"].as_str().is_some_and(|t| t.starts_with("Nessuna immagine")) {
+                    r["etichetta"] = json!("Nessuna immagine: la copertina avrà cornici vuote da riempire. Puoi sceglierne qui sotto, dalla libreria o dal Mac.");
+                }
+                if r["slot"] == true {
+                    let n = r["slot_n"].as_u64().unwrap_or(1);
+                    r["chiave_file"] = json!(format!("extra{n}"));
+                    r["etichetta"] = json!(format!("Immagine {n}"));
+                }
+            }
+        }
+    }
+    spec["caratteri"] = caratteri;
+    spec["dal_vivo"] = Value::Bool(true);
+}
+
+/// Le immagini scelte nel pannello di Crea copertina (chiavi `extra1`…`extra4`, ruoli in `img…`): si tolgono i
+/// posti vuoti, così lo script le trova in fila; con `copia` vanno nella cartella dei risultati come il file scelto.
+fn prepara_immagini_copertina(
+    scelte: &mut HashMap<String, String>,
+    primo_e_immagine: bool,
+    primo: Option<&Path>,
+    copia: Option<&Path>,
+) -> Result<(), String> {
+    let n0 = usize::from(primo_e_immagine);
+    let mut scelte_img = vec![];
+    for k in 1..=4 {
+        let p = scelte.remove(&format!("extra{k}")).unwrap_or_default();
+        let ruolo = scelte.remove(&format!("img{}", n0 + k)).unwrap_or_else(|| "quarta".into());
+        let p = p.trim().to_string();
+        if p.is_empty() || primo.is_some_and(|f| f == Path::new(&p)) || !IMMAGINI.contains(&estensione(&p).as_str()) {
+            continue;
+        }
+        if !Path::new(&p).is_file() {
+            return Err("Non trovo più un\u{2019}immagine scelta per la copertina: è stata spostata o cancellata?".into());
+        }
+        scelte_img.push((p, ruolo));
+    }
+    let evita = primo.and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+    for (j, (p, ruolo)) in scelte_img.into_iter().enumerate() {
+        let p = match copia {
+            Some(c) => copia_in(c, &p, evita.as_deref())?.to_string_lossy().into_owned(),
+            None => p,
+        };
+        scelte.insert(format!("extra{}", j + 1), p);
+        scelte.insert(format!("img{}", n0 + j + 1), ruolo);
+    }
+    Ok(())
+}
+
 #[derive(serde::Serialize, Debug)]
 struct Risultato {
     /// l'ultimo file prodotto (l'ultima riga stampata dallo script)
@@ -267,6 +391,8 @@ struct Risultato {
     cartella: String,
     /// il testo del rapporto, se c'è
     rapporto: String,
+    /// il file da mostrare come anteprima, se lo strumento ne fa uno (vuoto altrimenti)
+    anteprima: String,
 }
 
 /// Fa girare uno strumento su un file (o senza, se lo strumento lo permette), con le scelte fatte nel pannello.
@@ -304,6 +430,35 @@ fn anteprime_di(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
         return vec![];
     }
     serde_json::from_slice(&uscita.stdout).unwrap_or_default()
+}
+
+#[derive(serde::Serialize, Debug)]
+struct DalVivo {
+    /// la copertina com\u{2019}è venuta, come immagine pronta per l\u{2019}interfaccia
+    img: String,
+    /// le misure e i controlli (dorso, colori, immagini piccole…)
+    rapporto: String,
+}
+
+/// L\u{2019}anteprima dal vivo di Crea copertina: rifà la copertina con le scelte del momento in una cartella
+/// provvisoria (mai accanto ai file dell\u{2019}utente) e restituisce la prima pagina dell\u{2019}anteprima.
+#[tauri::command]
+async fn anteprima_copertina(
+    app: tauri::AppHandle,
+    file: Option<String>,
+    scelte: HashMap<String, String>,
+) -> Result<DalVivo, String> {
+    let dir = std::env::temp_dir().join("pecia-dal-vivo");
+    dal_vivo(&Motore::dell_app(&app), file.as_deref().unwrap_or(""), &scelte, &dir)
+}
+
+fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: &Path) -> Result<DalVivo, String> {
+    let r = esegui_in(motore, "copertina", file, scelte, dir, Some(dir))?;
+    let img = anteprime_di(motore, &r.anteprima, 1400).into_iter().next().map(|a| a.img).unwrap_or_default();
+    if img.is_empty() {
+        return Err("La copertina è pronta ma non riesco a mostrarne l\u{2019}anteprima.".into());
+    }
+    Ok(DalVivo { img, rapporto: r.rapporto })
 }
 
 /// Copia un file nella cartella delle uscite (senza mai toccare l'originale).
@@ -344,7 +499,21 @@ fn esegui(
     scelte: &HashMap<String, String>,
     senza_file_in: &Path,
 ) -> Result<Risultato, String> {
+    esegui_in(motore, nome, file, scelte, senza_file_in, None)
+}
+
+/// `prova`: una cartella provvisoria dove fare una prova (l\u{2019}anteprima dal vivo della copertina): niente copie,
+/// niente cartelle accanto al file, tutto finisce lì dentro.
+fn esegui_in(
+    motore: &Motore,
+    nome: &str,
+    file: &str,
+    scelte: &HashMap<String, String>,
+    senza_file_in: &Path,
+    prova: Option<&Path>,
+) -> Result<Risultato, String> {
     let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
+    let mut scelte = scelte.clone();
     // il file scelto vale solo se è del tipo giusto; gli strumenti che ne fanno a meno lo ignorano
     let mut file = file.trim();
     if !file.is_empty() && !s.estensioni.is_empty() && !s.estensioni.contains(&estensione(file).as_str()) {
@@ -364,7 +533,13 @@ fn esegui(
     // dove lavora: una cartella nuova accanto al file, con le copie; senza file, in Documenti/Pecia
     let mut lavoro: Option<PathBuf> = None;
     let mut primo: Option<PathBuf> = if file.is_empty() { None } else { Some(PathBuf::from(file)) };
-    if let Some(etichetta) = s.cartella {
+    if let Some(c) = prova {
+        let _ = std::fs::remove_dir_all(c);
+        std::fs::create_dir_all(c).map_err(|_| errore_cartella())?;
+        let stem = primo.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().into_owned());
+        scelte.insert("_uscita".into(), c.join(stem.unwrap_or_else(|| "copertina".into())).to_string_lossy().into_owned());
+        lavoro = Some(c.to_path_buf());
+    } else if let Some(etichetta) = s.cartella {
         if let Some(originale) = primo.clone() {
             let radice = originale.parent().unwrap_or(Path::new(".")).to_path_buf();
             let stem = originale.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -391,15 +566,25 @@ fn esegui(
         primo = Some(copia_in(&c, file, None)?);
         provvisoria = Some(c);
     }
+    if nome == "copertina" {
+        let primo_e_immagine = IMMAGINI.contains(&estensione(file).as_str());
+        let copia = if prova.is_some() { None } else { lavoro.clone() };
+        prepara_immagini_copertina(&mut scelte, primo_e_immagine, primo.as_deref(), copia.as_deref())?;
+    }
     let mut comando = motore.comando(s.script)?;
     if let Some(c) = &lavoro {
         comando.current_dir(c);
     }
     if s.con_scelte {
-        // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6)
+        // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6);
+        // Crea copertina vuole gli a capo dei testi lunghi scritti come «\n»
+        let a_capo = if nome == "copertina" { "\\n" } else { " " };
         let testo_scelte = scelte
             .iter()
-            .map(|(k, v)| format!("{}={}", k.replace(['\t', '\n', '='], " "), v.replace(['\t', '\n'], " ")))
+            .map(|(k, v)| {
+                let v = v.replace("\r\n", "\n").replace('\r', "\n").replace('\t', " ").replace('\n', a_capo);
+                format!("{}={}", k.replace(['\t', '\n', '='], " "), v)
+            })
             .collect::<Vec<_>>()
             .join("\t");
         if let Some(p) = &primo {
@@ -484,10 +669,26 @@ fn esegui(
         return Err("Lo strumento ha finito ma non ha indicato dove ha messo il risultato.".into());
     }
     let cartella = if p.is_dir() { p.clone() } else { p.parent().map(Path::to_path_buf).unwrap_or_default() };
+    let anteprima = if s.anteprima.is_empty() {
+        String::new()
+    } else {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.rsplit_once('.'))
+            .map(|(stem, _)| {
+                // «x_copertina.idml» → «x_copertina_anteprima.pdf»
+                let base = stem.strip_suffix("_copertina").unwrap_or(stem);
+                cartella.join(format!("{base}{}", s.anteprima))
+            })
+            .filter(|f| f.is_file())
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    };
     Ok(Risultato {
         uscita: p.to_string_lossy().into_owned(),
         rapporto: leggi_rapporto(&s, &p, &cartella),
         cartella: cartella.to_string_lossy().into_owned(),
+        anteprima,
     })
 }
 
@@ -617,7 +818,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, anteprima_copertina, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -963,5 +1164,73 @@ if len(sys.argv) > 2:
         let ms = copia_di_lavoro("manoscritto_esempio.docx");
         assert!(anteprime_di(&m(), &ms, 300).is_empty());
         assert!(anteprime_di(&m(), "/non/esiste.png", 300).is_empty());
+    }
+
+    /// un'immagine inventata per le prove della copertina
+    fn immagine_di_prova(cartella: &Path, nome: &str) -> String {
+        let f = cartella.join(nome);
+        let codice = format!(
+            "from PIL import Image, ImageDraw\nim = Image.new('RGB', (1800, 2700), (40, 60, 110))\nd = ImageDraw.Draw(im)\nfor i in range(0, 1800, 90): d.ellipse((i, i, i + 500, i + 500), outline=(230, 200, 120), width=14)\nim.save(r'{}', quality=90)",
+            f.display()
+        );
+        assert!(Command::new(&m().python).args(["-c", &codice]).status().unwrap().success());
+        f.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn le_opzioni_della_copertina_hanno_schede_caratteri_e_immagini_dalla_libreria() {
+        let libro = copia_di_lavoro("libro_esempio.pdf");
+        let v = opzioni_col_file(&m(), "copertina", &libro).unwrap();
+        let schede = v["schede"].as_array().unwrap();
+        assert!(schede.len() >= 6);
+        assert!(v["dal_vivo"] == true && v["senza_file"] == true && v["dipende_dal_file"] == true);
+        assert!(v["caratteri"].as_object().is_some_and(|c| !c.is_empty()), "nessun carattere installato?");
+        let tutte: Vec<&serde_json::Value> = schede.iter().flat_map(|s| s["righe"].as_array().unwrap()).collect();
+        assert!(!tutte.iter().any(|r| r["tipo"] == "pulsante"));
+        assert!(tutte.iter().any(|r| r["chiave_file"] == "extra1"));
+        let testo = serde_json::to_string(&v).unwrap();
+        assert!(!testo.contains("Affinity") && !testo.contains("Finder"), "testi non neutri");
+        // il formato proposto viene dal PDF interno
+        assert!(testo.contains("dal-pdf"));
+    }
+
+    #[test]
+    fn crea_copertina_senza_file_e_con_il_pdf_e_un_immagine() {
+        let doc = cartella_nuova("cop-doc").canonicalize().unwrap();
+        let sc = scelte(&[("stampa", "kdp"), ("formato", "6x9"), ("pagine", "200"), ("titolo", "Il porto")]);
+        let r = esegui(&m(), "copertina", "", &sc, &doc).unwrap();
+        assert!(r.uscita.ends_with("_copertina.idml") && r.cartella.contains("Copertina"), "{}", r.uscita);
+        assert!(r.anteprima.ends_with("_copertina_anteprima.pdf"), "{}", r.anteprima);
+        assert!(r.rapporto.contains("MISURE"), "{}", r.rapporto);
+        // con il PDF interno scelto e un'immagine presa dalla libreria come copertina, testi lunghi a capo
+        let d = cartella_nuova("cop-img");
+        let img = immagine_di_prova(&d, "fronte.jpg");
+        let libro = copia_di_lavoro("libro_esempio.pdf");
+        let sc = scelte(&[
+            ("stampa", "kdp"), ("formato", "dal-pdf"), ("pagine", "160"), ("titolo", "Il porto"),
+            ("extra1", &img), ("img1", "copertina"), ("quarta", "Primo capoverso.\n\nSecondo capoverso."),
+        ]);
+        let r = esegui(&m(), "copertina", &libro, &sc, &doc).unwrap();
+        assert!(r.cartella.ends_with("libro_esempio – Copertina"), "{}", r.cartella);
+        assert!(Path::new(&r.cartella).join("fronte.jpg").is_file(), "l'immagine va copiata accanto alla copertina");
+        let testi = std::fs::read_to_string(Path::new(&r.cartella).join("fronte_testi_copertina.txt")).unwrap_or_default();
+        assert!(testi.contains("Primo capoverso.\n\nSecondo capoverso."), "{testi}");
+        assert!(Path::new(&img).is_file());
+    }
+
+    #[test]
+    fn l_anteprima_dal_vivo_non_scrive_accanto_ai_file() {
+        let d = cartella_nuova("vivo");
+        let img = immagine_di_prova(&d, "fronte.jpg");
+        let tmp = cartella_nuova("vivo-tmp");
+        let sc = scelte(&[("stampa", "kdp"), ("formato", "6x9"), ("pagine", "120"), ("img1", "copertina")]);
+        let v = dal_vivo(&m(), &img, &sc, &tmp).unwrap();
+        assert!(v.img.starts_with("data:image/jpeg;base64,") && v.rapporto.contains("MISURE"));
+        let accanto: Vec<_> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name()).collect();
+        assert_eq!(accanto.len(), 1, "accanto al file è comparso qualcosa: {accanto:?}");
+        // un'immagine scelta che non c'è più: messaggio chiaro
+        let sc2 = scelte(&[("extra1", "/non/esiste.jpg")]);
+        let e = dal_vivo(&m(), &img, &sc2, &tmp).unwrap_err();
+        assert!(e.contains("spostata"), "{e}");
     }
 }

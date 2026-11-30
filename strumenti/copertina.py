@@ -625,9 +625,9 @@ def font_index():
             sig.append('%s:%d' % (d, int(os.stat(d).st_mtime)))
         except OSError:
             pass
-    cache = os.path.expanduser('~/Library/Caches/Pulisci/caratteri.json')
+    cache = os.path.expanduser('~/Library/Caches/Pecia/caratteri.json')
     if not os.path.isdir(os.path.expanduser('~/Library')):
-        cache = os.path.expanduser('~/.cache/pulisci_caratteri.json')
+        cache = os.path.expanduser('~/.cache/pecia_caratteri.json')
     try:
         c = json.load(open(cache, encoding='utf-8'))
         if c.get('sig') == sig and c.get('v') == 2:

@@ -35,6 +35,11 @@ controlla "$U/libro_esempio_ebook.txt" "rapporto dell'ebook"
 echo "Prepara immagini"
 "${P[@]}" strumenti/prepara_immagini.py "$U/manoscritto_esempio.docx" --scelte "colore=grigio" >/dev/null 2>&1
 controlla "$U/manoscritto_esempio – immagini stampa/immagini_rapporto.txt" "rapporto delle immagini"
+echo "Crea copertina (dal PDF interno, senza immagini)"
+R="$PWD"; ( cd "$U" && "$R/$PY" -B -E -s -X utf8 "$R/strumenti/copertina.py" "$R/$U/libro_esempio.pdf" --scelte "stampa=kdp	formato=dal-pdf	pagine=160	titolo=Prova" >/dev/null 2>&1 )
+controlla "$U/libro_esempio_copertina.idml" "copertina IDML"
+controlla "$U/libro_esempio_copertina_anteprima.pdf" "anteprima della copertina"
+[ -n "$("${P[@]}" strumenti/caratteri.py | grep -o '"Regular"' | head -1)" ] && echo "  ok  elenco dei caratteri" || { echo "  MANCA  elenco dei caratteri"; ok=0; }
 echo "Anteprima"
 [ -n "$("${P[@]}" strumenti/anteprima.py "$U/libro_esempio.pdf" 200 | grep -o 'data:image/jpeg')" ] && echo "  ok  anteprima del PDF" || { echo "  MANCA  anteprima del PDF"; ok=0; }
 echo "(Elenco correzioni e Indice dei nomi: provati con PDF di prova dalle prove in Rust, prove/prova_tutto.sh)"

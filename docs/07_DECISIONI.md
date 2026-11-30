@@ -55,3 +55,11 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - Le anteprime (immagine, prima pagina di PDF, immagini di una cartella) le prepara un piccolo script nuovo, `strumenti/anteprima.py`, con le librerie già incluse (Pillow, pypdfium2): nessuna dipendenza nuova. Per i .docx non c'è anteprima: si vede il rapporto.
 - Crea ebook: nell'app la copertina si sceglie dalla libreria o è assente; l'automatismo «con copertina nel nome» ha senso solo nel Finder. Il cambio sta nel nucleo, lo script non è toccato.
 - Prepara immagini con un'immagine singola: lavora su una copia in una cartella provvisoria (poi tolta), così il risultato si chiama «<nome> – stampa» invece di prendere il nome della cartella dell'originale.
+
+## 2026-11-30 · Crea copertina nell'app e anteprima dal vivo
+- Anteprima dal vivo (richiesta del curatore): a ogni cambio, dopo 0,6 secondi di pausa, il nucleo rifà la copertina con lo script di sempre in una cartella provvisoria (`_uscita`, nessuna copia, nulla accanto ai file dell'utente) e mostra la prima pagina del PDF d'anteprima. Una sola esecuzione alla volta: i cambi arrivati nel frattempo fanno un solo giro in più. Lo script ci mette 0,2–2 secondi, quindi non serve un motore di disegno a parte.
+- Le immagini si scelgono nel pannello (dalla libreria o dal Mac) e arrivano allo script come `extra1`…`extra4`, il protocollo che c'era già per «Aggiungi immagine…»; il nucleo toglie i posti vuoti e copia le immagini nella cartella della copertina, così l'IDML trova i suoi file accanto.
+- Elenco dei caratteri: `strumenti/caratteri.py` riusa l'indice di Crea copertina, così la tendina offre proprio i nomi che lo script trova. La sua cache passa da `~/Library/Caches/Pulisci` a `~/Library/Caches/Pecia` (unica riga cambiata nello script).
+- I testi lunghi viaggiano con gli a capo scritti come `\n` (il formato che lo script si aspetta); per gli altri strumenti gli a capo restano spazi.
+- I testi del pannello che citano Finder o Affinity li rende neutri il nucleo, senza toccare lo script.
+
