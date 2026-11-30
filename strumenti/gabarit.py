@@ -43,9 +43,9 @@ STAMPE = {'kdp': 'Amazon KDP', 'ingram': 'IngramSpark', 'lulu': 'Lulu', 'tipogra
 LEGATURE = {'brossura': 'Brossura (paperback)', 'alette': 'Brossura con alette',
             'rigida': 'Copertina rigida (cartonato)', 'sovraccoperta': 'Sovraccoperta (dust jacket)'}
 FONTI = {
-    'kdp': 'KDP Help: «Paperback cover» e «Create a hardcover cover» (kdp.amazon.com/help)',
-    'ingram': 'IngramSpark File Creation Guide 2026, pp. 18–27 e 42',
-    'lulu': 'Lulu Book Creation Guide (spine width, hardcover spine table) e «Upload your cover file»',
+    'kdp': 'KDP Help: «Paperback cover» e «Create a hardcover cover» (kdp.amazon.com/help); ricontrollate il 30/11/2026',
+    'ingram': 'IngramSpark File Creation Guide 2026, pp. 18–27 e 42; help center «Cover File Creation»',
+    'lulu': 'Lulu Book Creation Guide (formula del dorso, tabella della copertina rigida, margini) e «Upload your cover file»',
     'tipografia': 'valori tipici: chiedi sempre il template o le misure alla tipografia',
 }
 # Lulu, copertina rigida: dorso a scaglioni di pagine (Lulu Book Creation Guide)

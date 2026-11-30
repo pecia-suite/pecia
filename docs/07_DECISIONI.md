@@ -69,3 +69,9 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - La libreria si salva in `~/Library/Application Support/Pecia/libreria.json` (solo i percorsi). All'avvio si tolgono i file che non esistono più e lo si dice.
 - `*.pecia` è escluso da git ovunque tranne in `/esempi`: conterrà dati dei lavori.
 
+## 2026-11-30 · Crea copertina riordinata
+- Le 9 famiglie stanno nello script (`FAMIGLIE`): la scelta salvata resta la variante (`layout`), così le copertine salvate prima si riaprono uguali e le righe che dipendono dall'impaginazione non cambiano. Il pannello mostra «Famiglia» e «Variante» con un tipo di riga nuovo (popup con `famiglie`).
+- Profilo dell'editore sostituito da tre scelte (`codice_barre`, `editore_dorso`, `prezzo_dove`) con valori di partenza per stampatore (`PREDEFINITI_STAMPA`). Le righe con `dipende_da` e `predefiniti` tornano al valore giusto quando cambia lo stampatore, ma non al primo caricamento (le scelte riaperte restano). Una copertina salvata con il vecchio profilo «Italiano» si rifà com'era.
+- «Lo aggiunge lo stampatore»: sulla copertina non si stampa nulla in quell'area, c'è solo una guida non stampabile della misura dello stampatore.
+- Lo script di Crea copertina è stato modificato (riordino previsto dalla roadmap, non una riscrittura); una copia di prima non serve: è nella cronologia di git.
+

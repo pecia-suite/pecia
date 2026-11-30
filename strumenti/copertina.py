@@ -78,6 +78,61 @@ PROFILI = {
     'italiano': {'nome': 'Italiano', 'dorso_editore': 'testo', 'prezzo': 'linguetta', 'codice': 'esterno',
                   'barcode': 'spazio', 'logo_retro': False},
 }
+# (i due profili sopra restano solo per le copertine salvate prima del riordino: ora si sceglie con le tre
+# scelte che seguono lo stampatore, qui sotto)
+
+# 9 famiglie di impaginazioni (docs/04_STRUMENTI.md, riordino del 29/11/2026): le impaginazioni di prima
+# diventano varianti di una famiglia; il codice che le disegna è lo stesso
+FAMIGLIE = [
+    ('foto', 'Foto al vivo', [('vivo', 'Al vivo'), ('stirata', 'Immagine stirata verso il titolo')]),
+    ('riquadro', 'Riquadro', [('riquadro', 'Riquadro su fondo pieno'), ('cornice', 'Con filetto sottile'),
+                              ('classica_foto', 'Foto nel filetto, testi sopra e sotto'),
+                              ('galleria', 'Dipinto con passe-partout e didascalia')]),
+    ('fascia', 'Fascia', [('fascia', 'Immagine sopra, testi sotto')]),
+    ('illustrazione', 'Illustrazione', [('vignetta', 'Libera su fondo pieno'), ('oggetto', 'Un soggetto al centro'),
+                                        ('tondo', 'Nel cerchio'),
+                                        ('classica_illustrata', 'Classica, testi sopra e sotto')]),
+    ('tipografica', 'Tipografica', [('tipografica', 'Classica'), ('gigante', 'Titolo gigante'),
+                                    ('verticale', 'Titolo verticale')]),
+    ('collana', 'Collana', [('collana', 'Fascia di colore'), ('griglia', 'Schema fisso con numero d’uscita')]),
+    ('letteraria', 'Letteraria', [('biblioteca', 'Doppio filetto e toni pastello')]),
+    ('modernista', 'Modernista', [('bianca', 'Carta bianca, testi a sinistra, quadrato di colore')]),
+    ('archivio', 'Archivio', [('bicromia', 'Foto in bicromia con grana')]),
+]
+assert sorted(v for _, _, vs in FAMIGLIE for v, _ in vs) == sorted(LAYOUTS), 'ogni impaginazione in una famiglia'
+
+# Scelte che seguono lo stampatore (al posto dei profili dell'editore). Valori di partenza dalle guide ufficiali
+# (ricontrollate il 30/11/2026): KDP aggiunge il codice se lo spazio è libero; IngramSpark lo dà gratis nel suo
+# template; Lulu, per i PDF fatti fuori dal suo editor, lo vuole già sulla copertina; la tipografia non lo fa.
+# Il prezzo stampato non si usa con la stampa su richiesta (cambia da negozio a negozio).
+CODICE_BARRE = [['stampatore', 'Lo aggiunge lo stampatore (spazio libero)'],
+                ['riquadro', 'Riquadro bianco con l’ISBN, il codice lo metti tu'], ['no', 'Nessun codice']]
+EDITORE_DORSO = [['logo', 'Il logo (se non c’è, il nome)'], ['nome', 'Il nome scritto'], ['no', 'Niente']]
+PREZZO_DOVE = [['no', 'Nessuno'], ['riquadro', 'Accanto al codice'], ['linguetta', 'Su una linguetta accanto al codice']]
+PREDEFINITI_STAMPA = {
+    'kdp': {'codice_barre': 'stampatore', 'prezzo_dove': 'no', 'editore_dorso': 'logo'},
+    'ingram': {'codice_barre': 'stampatore', 'prezzo_dove': 'no', 'editore_dorso': 'logo'},
+    'lulu': {'codice_barre': 'riquadro', 'prezzo_dove': 'no', 'editore_dorso': 'logo'},
+    'tipografia': {'codice_barre': 'riquadro', 'prezzo_dove': 'riquadro', 'editore_dorso': 'logo'},
+}
+# area del codice che lo stampatore riempie (mm): KDP 2 × 1,2", IngramSpark 1,75 × 1", Lulu come KDP
+AREA_CODICE = {'kdp': (50.8, 30.5), 'lulu': (50.8, 30.5), 'ingram': (44.45, 25.4), 'tipografia': (50.8, 30.5)}
+
+
+def profilo_da_scelte(scelte, stampa):
+    """Le tre scelte (codice a barre, editore sul dorso, prezzo) con i valori di partenza dello stampatore.
+    Una copertina salvata prima del riordino con il vecchio profilo «Italiano» si rifà com'era."""
+    p = dict(PREDEFINITI_STAMPA.get(stampa, PREDEFINITI_STAMPA['kdp']))
+    if scelte.get('profilo') == 'italiano' and not any(k in scelte for k in p):
+        p = {'codice_barre': 'riquadro', 'prezzo_dove': 'linguetta', 'editore_dorso': 'nome'}
+    validi = {'codice_barre': CODICE_BARRE, 'prezzo_dove': PREZZO_DOVE, 'editore_dorso': EDITORE_DORSO}
+    for k, voci in validi.items():
+        if scelte.get(k) in [v for v, _ in voci]:
+            p[k] = scelte[k]
+    nome = '; '.join('%s: %s' % (t, dict(validi[k])[p[k]].lower()) for k, t in (
+        ('codice_barre', 'codice'), ('editore_dorso', 'editore sul dorso'), ('prezzo_dove', 'prezzo')))
+    return {'nome': nome, 'dorso_editore': {'logo': 'logo', 'nome': 'testo', 'no': 'no'}[p['editore_dorso']],
+            'prezzo': p['prezzo_dove'], 'codice': None, 'barcode': p['codice_barre'], 'logo_retro': True}
 
 # ---------------------------------------------------------------- regole comuni (valgono per tutte le impaginazioni)
 # Distanze in mm, corpi in pt. Le misure dello stampatore (abbondanza, sicurezza) vengono dal gabarit: qui si
@@ -867,7 +922,7 @@ class Cover:
             self.extra['autore'] = author_img
         if back_img is not None:
             self.extra['quarta'] = back_img
-        self.prof = PROFILI.get(opt.get('profilo', 'generico'), PROFILI['generico'])
+        self.prof = opt.get('prof') or PROFILI.get(opt.get('profilo', 'generico'), PROFILI['generico'])
         # righe d'allineamento comuni a fronte, dorso e quarta
         e_, ph_, s_ = g['edge'], g['panel_h'], g['safe']
         tg = REGOLE['taglio']
@@ -1672,7 +1727,8 @@ class Cover:
         trk = R['a_tr'] if (R['a_caps'] and R['a_tr'] >= 60) else 150
         la = 0 if only_title else self.m.width(autore, asz, 'Regular' if a_caps else 'Italic', a_caps,
                                                trk if a_caps else 0) + 1.5
-        le = 0 if (only_title or use_logo) else self.m.width(editore, asz, 'Regular', True, trk) + 1.5
+        le = 0 if (only_title or use_logo or self.prof['dorso_editore'] == 'no') else \
+            self.m.width(editore, asz, 'Regular', True, trk) + 1.5
         gap = 6.0
         avail = (bot - top) - (la + gap if la else 0) - (le + gap if le else 0)
         caps_t = R['t_caps']
@@ -1759,7 +1815,7 @@ class Cover:
         # biografia, con la foto dell'autore accanto
         bio = t.get('bio', '')
         has_photo = 'autore' in self.extra
-        want_frame = has_photo or o['layout'] in CLASSICHE or self.prof is PROFILI['italiano']
+        want_frame = has_photo or o['layout'] in CLASSICHE or self.prof is PROFILI['italiano'] or bool(t.get('bio'))
         if bio or has_photo or want_frame:
             bio = bio or SEGNAPOSTO['bio']
             pw = min(24.0, cw * 0.22)
@@ -1782,31 +1838,45 @@ class Cover:
             y += bh
         text_bottom = y
         # ---- in basso, sulla riga di base: codice a barre e prezzo
-        outer = (self.prof['codice'] or o.get('codice', 'esterno')) == 'esterno'
-        gen = False            # il codice vero si genera su tec-it e si incolla: qui solo lo spazio bianco
-        bc_w, bc_h = REGOLE['codice']
-        tab = REGOLE['linguetta'] if self.prof['prezzo'] == 'linguetta' else 0.0
+        mode = self.prof['barcode']             # 'stampatore', 'riquadro' (o 'spazio'/'genera' dei vecchi profili), 'no'
+        if mode in ('spazio', 'genera'):
+            mode = 'riquadro'
+        stampa = self.g.get('stampa', 'kdp')
+        # lo stampatore mette il codice in basso a destra del retro, verso il dorso: lì la posizione non si sceglie
+        outer = mode == 'riquadro' and (self.prof['codice'] or o.get('codice', 'esterno')) == 'esterno'
+        bc_w, bc_h = AREA_CODICE.get(stampa, REGOLE['codice']) if mode == 'stampatore' else REGOLE['codice']
+        prezzo_dove = self.prof['prezzo']
+        tab = REGOLE['linguetta'] if (prezzo_dove == 'linguetta' and mode != 'no') else 0.0
         bc_y = self.LB - bc_h
         bc_x = x0 if outer else x1 - bc_w - tab
-        if text_bottom > bc_y - self.sp('medio'):
+        if mode == 'no':
+            bc_w = 0.0
+            bc_x = x0 if prezzo_dove == 'no' else x1
+        if mode != 'no' and text_bottom > bc_y - self.sp('medio'):
             self.report.append('Il testo di quarta è lungo: arriva fino al codice a barre. Accorcialo o riduci il corpo '
                                'dello stile «Quarta – Sinossi».')
         if self.img is not None and o['estensione'] == 'tutta':
             self.add('Velature', 'rect', x=x0 - 5, y=y_text0 - 6, w=cw + 10, h=text_bottom - y_text0 + 12,
                      fill='Velatura', opacity=45, name='Velatura (testi di quarta)')
-        self.add('Logo e codice', 'rect', x=bc_x, y=bc_y, w=bc_w, h=bc_h, fill='Paper', name='Fondo bianco codice a barre')
-        if gen:
-            self.add('Logo e codice', 'barcode', x=bc_x, y=bc_y, w=bc_w, h=bc_h, code=o['isbn13'],
-                     label='ISBN ' + o['isbn_label'], name='Codice a barre ISBN')
-        else:
+        if mode == 'stampatore':
+            # spazio libero: niente da stampare, solo la guida dell'area che riempie lo stampatore
+            self.add('Guide (non stampare)', 'rect', x=bc_x, y=bc_y, w=bc_w, h=bc_h, stroke='Guida', stroke_w=0.25,
+                     name='Area del codice a barre (la riempie lo stampatore: lasciala libera)')
+        elif mode == 'riquadro':
+            self.add('Logo e codice', 'rect', x=bc_x, y=bc_y, w=bc_w, h=bc_h, fill='Paper',
+                     name='Fondo bianco codice a barre')
             label = ('ISBN ' + o['isbn_label']) if o.get('isbn_label') else 'ISBN 978-88-XXXX-XXX-X'
             self.add('Logo e codice', 'text', x=bc_x, y=bc_y + 1.5, w=bc_w, h=4.5, paras=[('Codice – ISBN', label)],
                      name='ISBN (testo)')
-            # dove incollare il codice di tec-it: solo una guida, in stampa resta bianco
+            # dove incollare il codice: solo una guida, in stampa resta bianco
             self.add('Guide (non stampare)', 'rect', x=bc_x + 3, y=bc_y + 6.5, w=bc_w - 6, h=bc_h - 8.5,
-                     stroke='Guida', stroke_w=0.2, name='Posto per il codice a barre (tec-it)')
+                     stroke='Guida', stroke_w=0.2, name='Posto per il codice a barre')
         prezzo = o.get('prezzo') or '€ 00,00'
-        if tab:
+        if prezzo_dove == 'no':
+            if o.get('prezzo'):
+                self.report.append('Hai scritto il prezzo, ma «Prezzo sulla copertina» è «Nessuno»: non lo stampo.')
+            right_edge = bc_x + bc_w
+        elif tab:
             rot = -90 if o['lettura'] == 'alto' else 90
             self.add('Logo e codice', 'rect', x=bc_x + bc_w, y=bc_y, w=tab, h=bc_h, fill='Black', name='Linguetta del prezzo')
             caph = cap_height(CODICE_FONT, 'Medium', 11)  # altezza delle cifre del prezzo
@@ -1816,11 +1886,17 @@ class Cover:
             right_edge = bc_x + bc_w + tab
         else:
             pw_, phh = 24.0, 8.0
-            px_ = bc_x + bc_w + 4 if outer else bc_x - pw_ - 4
+            if mode == 'no':
+                px_ = x1 - pw_
+            else:
+                px_ = bc_x + bc_w + 4 if outer else bc_x - pw_ - 4
             self.add('Logo e codice', 'rect', x=px_, y=bc_y + bc_h - phh, w=pw_, h=phh, fill='Paper', name='Fondo prezzo')
             self.add('Logo e codice', 'text', x=px_, y=bc_y + bc_h - phh, w=pw_, h=phh,
                      paras=[('Codice – Prezzo', prezzo)], name='Prezzo', valign='CenterAlign')
             right_edge = (px_ + pw_) if outer else bc_x + bc_w
+        if mode == 'no':
+            outer = False
+            right_edge = x0
         # credito della foto, a destra sulla riga di base
         cred = t.get('credito', '')
         has_back_art = 'quarta' in self.extra
@@ -1835,6 +1911,8 @@ class Cover:
                      name='Credito della copertina', valign='BottomAlign')
         # illustrazione di quarta accanto al codice (a destra del codice e del prezzo, verso il dorso)
         free_l, free_r = (right_edge + self.sp('medio'), x1) if outer else (x0, bc_x - self.sp('medio'))
+        if mode == 'no':
+            free_l, free_r = x0, (x1 if prezzo_dove == 'no' else x1 - 24.0 - self.sp('medio'))
         if has_back_art and free_r - free_l > 18:
             qb = self.LB
             qt = max(text_bottom + self.sp('ampio'), self.LB - self.ph * 0.40)
@@ -2618,13 +2696,11 @@ def window_spec(which, files):
     con_frac = ['riquadro', 'cornice', 'collana', 'vignetta', 'biblioteca', 'bianca', 'tipografica', 'oggetto',
                 'galleria', 'tondo', 'gigante', 'verticale', 'classica_illustrata', 'classica_foto']
     impag = [
-        sez('Editore'),
-        {'etichetta': 'Profilo', 'tipo': 'popup', 'chiave': 'profilo',
-         'voci': [['generico', 'Generico'], ['italiano', 'Italiano']],
-         'aiuto': 'Italiano: editore scritto sul dorso, codice verso il bordo esterno'},
         sez('Fronte'),
         {'etichetta': 'Impaginazione', 'tipo': 'popup', 'chiave': 'layout', 'voci': [[k, v] for k, v in LAYOUTS.items()],
-         'predefinito': 'classica_illustrata'},
+         'famiglie': [[k, nome, [list(v) for v in var]] for k, nome, var in FAMIGLIE],
+         'etichetta_famiglia': 'Famiglia', 'etichetta_variante': 'Variante',
+         'predefinito': 'vivo' if cover else 'tipografica'},
         {'etichetta': 'Immagine', 'tipo': 'popup', 'chiave': 'estensione',
          'voci': [['fronte', 'Solo sul fronte'], ['tutta', 'Su tutta la copertina (avvolgente)']],
          'mostra_se': lay_is('vivo', 'riquadro', 'cornice', 'collana', 'fascia', 'tipografica', 'biblioteca', 'bianca')},
@@ -2704,18 +2780,30 @@ def window_spec(which, files):
     ]
 
     # ---- 7. Quarta e codice
+    dallo_stampatore = lambda k: {'dipende_da': 'stampa', 'predefiniti': {s: v[k] for s, v in PREDEFINITI_STAMPA.items()},
+                                  'predefinito': PREDEFINITI_STAMPA['kdp'][k]}
     retro = [
-        sez('Editore e prezzo'),
-        {'etichetta': 'Editore', 'tipo': 'campo', 'chiave': 'editore', 'predefinito': t.get('editore', ''),
-         'aiuto': 'Scritto sul dorso e dove manca il logo'},
-        {'etichetta': 'Prezzo', 'tipo': 'campo', 'chiave': 'prezzo', 'predefinito': t.get('prezzo', ''),
-         'suggerimento': '16', 'aiuto': 'Scrivi «16»: diventa «€ 16,00» nella linguetta nera'},
         sez('Codice a barre'),
+        dict({'etichetta': 'Codice a barre', 'tipo': 'popup', 'chiave': 'codice_barre', 'voci': CODICE_BARRE,
+              'aiuto': 'Segue lo stampatore: KDP lo aggiunge nello spazio libero, IngramSpark lo dà nel suo template; '
+                       'Lulu (con un PDF fatto qui) e la tipografia lo vogliono sulla copertina'},
+             **dallo_stampatore('codice_barre')),
         {'etichetta': 'ISBN', 'tipo': 'campo', 'chiave': 'isbn', 'predefinito': t.get('isbn', ''),
-         'suggerimento': '978-88-…', 'aiuto': 'Va in alto nel riquadro; il codice lo incolli tu da tec-it'},
+         'suggerimento': '978-88-…', 'aiuto': 'Scritto sopra il codice a barre',
+         'mostra_se': {'chiave': 'codice_barre', 'valori': ['riquadro']}},
         {'etichetta': 'Posizione', 'tipo': 'popup', 'chiave': 'codice',
          'voci': [['esterno', 'In basso, verso il bordo esterno'], ['dorso', 'In basso, verso il dorso']],
-         'mostra_se': {'chiave': 'profilo', 'valori': ['generico']}},
+         'mostra_se': {'chiave': 'codice_barre', 'valori': ['riquadro']}},
+        sez('Editore e prezzo'),
+        {'etichetta': 'Editore', 'tipo': 'campo', 'chiave': 'editore', 'predefinito': t.get('editore', '')},
+        dict({'etichetta': 'Sul dorso', 'tipo': 'popup', 'chiave': 'editore_dorso', 'voci': EDITORE_DORSO},
+             **dallo_stampatore('editore_dorso')),
+        dict({'etichetta': 'Prezzo sulla copertina', 'tipo': 'popup', 'chiave': 'prezzo_dove', 'voci': PREZZO_DOVE,
+              'aiuto': 'Con la stampa su richiesta di solito no: il prezzo cambia da negozio a negozio'},
+             **dallo_stampatore('prezzo_dove')),
+        {'etichetta': 'Prezzo', 'tipo': 'campo', 'chiave': 'prezzo', 'predefinito': t.get('prezzo', ''),
+         'suggerimento': '16', 'aiuto': 'Scrivi «16»: diventa «€ 16,00»',
+         'mostra_se': {'chiave': 'prezzo_dove', 'valori': ['riquadro', 'linguetta']}},
         sez('Crediti'),
         {'etichetta': 'Credito della copertina', 'tipo': 'campo', 'chiave': 'credito', 'predefinito': t.get('credito', ''),
          'suggerimento': 'foto di …, illustrazione di …'},
@@ -2909,9 +2997,9 @@ def main(args):
     REGOLE['copertura_max'] = REGOLE['copertura_tipografia'] if stampa == 'tipografia' else 240
 
     # ---- grafica
-    layout = scelte.get('layout', 'classica_illustrata')
+    layout = scelte.get('layout') or ('vivo' if cover_p else 'tipografica')
     if layout not in LAYOUTS:
-        layout = 'classica_illustrata'
+        layout = 'vivo' if cover_p else 'tipografica'
     scontorna = scelte.get('scontorna', 'auto')
     note_art = []
 
@@ -3118,6 +3206,7 @@ def main(args):
          'misura': scelte.get('misura', 'grande'), 'posizione': scelte.get('posizione', 'alto'),
          'peso': peso, 'peso_testo': scelte.get('peso_testo') or 'Regular',
          'profilo': scelte.get('profilo', 'generico') if scelte.get('profilo') in PROFILI else 'generico',
+         'prof': profilo_da_scelte(scelte, stampa),
          'cut': cut, 'font': font, 'font_titolo': font_t,
          'lettura': 'basso' if scelte.get('lettura_dorso') == 'basso' else 'alto',
          'isbn13': isbn_full, 'isbn_label': isbn_hyphen(isbn_full, texts.get('isbn')) if isbn_full else '',
@@ -3129,7 +3218,9 @@ def main(args):
     c.build()
     layout = o['layout']
 
-    base_src = cover_p or interior_p or logo_p or txt_p or os.path.abspath('copertina')
+    # senza file di partenza il nome viene dal titolo («Il porto_copertina.idml»), o «libro» se manca
+    nome_libero = re.sub(r'\s+', ' ', re.sub(r'[\\/:*?"<>|]+', ' ', texts.get('titolo') or '')).strip()[:60] or 'libro'
+    base_src = cover_p or interior_p or logo_p or txt_p or os.path.abspath(nome_libero)
     base = os.path.splitext(os.path.abspath(base_src))[0]
     if scelte.get('_uscita'):
         base = scelte['_uscita']
@@ -3258,10 +3349,10 @@ def write_report(path, L):
     g, o, c, texts = L['g'], L['o'], L['c'], L['texts']
     stampa, legatura, layout = L['stampa'], L['legatura'], o['layout']
     art, art2, cover_img, logo_img = L['art'], L['art2'], L['cover_img'], L['logo_img']
-    prof = PROFILI[o['profilo']]
+    prof = o.get('prof') or PROFILI[o['profilo']]
     sep = '─' * 72
     R = ['CREA COPERTINA %s' % VERSIONE, sep,
-         'Impaginazione: %s' % LAYOUTS[layout], 'Stampa: %s, %s.   Profilo: %s.' % (
+         'Impaginazione: %s' % LAYOUTS[layout], 'Stampa: %s, %s.   Quarta e dorso: %s.' % (
              gabarit.STAMPE[stampa], gabarit.LEGATURE[legatura], prof['nome']), '',
          'MISURE', sep,
          '  Pagina rifilata   %.1f × %.1f mm   (%d pagine%s)' % (L['trim_w'], L['trim_h'], L['pages'],

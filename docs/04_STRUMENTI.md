@@ -72,6 +72,17 @@ Oggi ci sono 19 impaginazioni del fronte, nate libro per libro: alcune si somigl
 
 Le misure (abbondanza, margini di sicurezza, spazio del codice, dorso) vengono già da Gabarit, che segue le guide ufficiali. Alla 0.2 si ricontrollano sulle guide aggiornate e la prova automatica verifica ogni famiglia con ogni stampatore.
 
+**Fatto il 30/11/2026 (passo 4 della 0.2).** Nel pannello: «Famiglia» e poi «Variante». Valori di partenza delle tre scelte, ricavati dalle guide ufficiali ricontrollate quel giorno:
+
+| Stampatore | Codice a barre | Prezzo | Editore sul dorso | Perché |
+| --- | --- | --- | --- | --- |
+| KDP | lo aggiunge lo stampatore (spazio libero 50,8 × 30,5 mm in basso a destra del retro) | nessuno | logo | KDP aggiunge il codice se l'area è libera; il prezzo cambia da negozio a negozio |
+| IngramSpark | lo aggiunge lo stampatore (area 1,75 × 1") | nessuno | logo | Il codice è gratis nel template di IngramSpark |
+| Lulu | riquadro con l'ISBN, il codice lo metti tu | nessuno | logo | Per i PDF fatti fuori dal suo editor Lulu vuole il codice già sulla copertina |
+| Tipografia | riquadro con l'ISBN | accanto al codice | logo | La tipografia non aggiunge nulla; in libreria il prezzo è stampato |
+
+Misure confermate: KDP abbondanza 3,2 mm, margine 3,2 mm, 1,6 mm dai bordi del dorso, testo sul dorso da 79 pagine; IngramSpark margine 6,35 mm, testo sul dorso da 48 pagine, dorso solo dal template; Lulu dorso = pagine / 444 + 0,06", tabella della copertina rigida, margine 12,7 mm, 3,175 mm dai bordi del dorso, testo sul dorso oltre le 80 pagine. KDP non pubblica tutte le misure della copertina rigida (rimbocco e cartoni): Gabarit lo dice e chiede il template. Prova: `prove/prova_copertine.sh` (76 copertine e un provino PDF).
+
 ## Prepara immagini, potenziato
 
 Ingressi: manoscritto (DOCX, PDF), la cartella immagini di Pulisci, oppure una cartella qualsiasi (l'autore con foto sparse).

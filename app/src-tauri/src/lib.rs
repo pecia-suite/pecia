@@ -1353,6 +1353,13 @@ if len(sys.argv) > 2:
         assert!(!testo.contains("Affinity") && !testo.contains("Finder"), "testi non neutri");
         // il formato proposto viene dal PDF interno
         assert!(testo.contains("dal-pdf"));
+        // le 9 famiglie e le scelte che seguono lo stampatore (niente più profilo «Italiano»)
+        let layout = tutte.iter().find(|r| r["chiave"] == "layout").unwrap();
+        assert_eq!(layout["famiglie"].as_array().unwrap().len(), 9);
+        let codice = tutte.iter().find(|r| r["chiave"] == "codice_barre").unwrap();
+        assert_eq!(codice["dipende_da"], "stampa");
+        assert_eq!(codice["predefiniti"]["kdp"], "stampatore");
+        assert!(!tutte.iter().any(|r| r["chiave"] == "profilo"));
     }
 
     #[test]

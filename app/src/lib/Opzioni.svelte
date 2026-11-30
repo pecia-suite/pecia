@@ -30,6 +30,13 @@
     slot?: boolean;
     slot_n?: number;
     chiave_file?: string;
+    /** popup a due livelli: famiglie [chiave, nome, varianti [valore, nome]] */
+    famiglie?: [string, string, [string, string][]][];
+    etichetta_famiglia?: string;
+    etichetta_variante?: string;
+    /** il valore di partenza dipende da un'altra scelta (per esempio lo stampatore) */
+    dipende_da?: string;
+    predefiniti?: Record<string, string>;
   };
   export type Scheda = { titolo: string; righe: Riga[] };
   export type Spec = {
@@ -70,13 +77,41 @@
   $effect(() => {
     for (const r of tutte) {
       if (!r.chiave || r.chiave in scelte) continue;
-      if (r.tipo === 'popup' || r.tipo === 'colore' || r.tipo === 'immagine')
+      if (r.tipo === 'popup' && r.dipende_da && r.predefiniti?.[scelte[r.dipende_da] ?? ''])
+        scelte[r.chiave] = r.predefiniti[scelte[r.dipende_da]];
+      else if (r.tipo === 'popup' || r.tipo === 'colore' || r.tipo === 'immagine')
         scelte[r.chiave] = String(r.predefinito ?? r.voci?.[0]?.[0] ?? '');
       else if (r.tipo === 'peso') scelte[r.chiave] = String(r.predefinito ?? (r.auto ? 'auto' : 'Regular'));
       else if (r.tipo === 'campo' || r.tipo === 'spunte' || r.tipo === 'testo_lungo' || r.tipo === 'font')
         scelte[r.chiave] = String(r.predefinito ?? '');
     }
   });
+
+  // Scelte che seguono un'altra (codice a barre e prezzo seguono lo stampatore): quando quella cambia,
+  // tornano al valore di partenza adatto. Al primo giro si ricorda solo il valore, così le scelte riaperte restano.
+  const prima: Record<string, string> = {};
+  $effect(() => {
+    for (const r of tutte) {
+      if (!r.chiave || !r.dipende_da || !r.predefiniti) continue;
+      const ora = scelte[r.dipende_da] ?? '';
+      if (r.chiave in prima && prima[r.chiave] !== ora && r.predefiniti[ora]) scelte[r.chiave] = r.predefiniti[ora];
+      prima[r.chiave] = ora;
+    }
+  });
+
+  // Famiglia e variante: la scelta vera è la variante; la famiglia si ricava da lei.
+  function famigliaDi(r: Riga): string {
+    const v = scelte[r.chiave ?? ''];
+    return r.famiglie?.find(([, , vs]) => vs.some(([x]) => x === v))?.[0] ?? r.famiglie?.[0]?.[0] ?? '';
+  }
+  function variantiDi(r: Riga): [string, string][] {
+    const f = famigliaDi(r);
+    return r.famiglie?.find(([k]) => k === f)?.[2] ?? [];
+  }
+  function cambiaFamiglia(r: Riga, f: string) {
+    const vs = r.famiglie?.find(([k]) => k === f)?.[2] ?? [];
+    if (r.chiave && vs.length) scelte[r.chiave] = vs[0][0];
+  }
 
   // Stili: quando cambia il carattere, uno stile che la famiglia non ha diventa il più vicino al normale.
   function stiliDi(r: Riga): string[] {
@@ -278,7 +313,19 @@
             <textarea id={'o-' + r.chiave} rows={Math.max(2, r.altezza ?? 3)} placeholder={r.suggerimento ?? ''} bind:value={scelte[r.chiave]}></textarea>
           {:else}
             <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
-            {#if r.tipo === 'popup'}
+            {#if r.tipo === 'popup' && r.famiglie}
+              <select id={'o-' + r.chiave} aria-label={r.etichetta_famiglia ?? 'Famiglia'} value={famigliaDi(r)}
+                onchange={(e) => cambiaFamiglia(r, e.currentTarget.value)}>
+                {#each r.famiglie as [k, nome] (k)}<option value={k}>{nome}</option>{/each}
+              </select>
+              {#if variantiDi(r).length > 1}
+                <select aria-label={r.etichetta_variante ?? 'Variante'} bind:value={scelte[r.chiave]}>
+                  {#each variantiDi(r) as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
+                </select>
+              {:else if variantiDi(r)[0]}
+                <span class="aiuto">{variantiDi(r)[0][1]}</span>
+              {/if}
+            {:else if r.tipo === 'popup'}
               <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
                 {#each r.voci ?? [] as [valore, nome] (valore)}
                   <option value={valore}>{nome}</option>
