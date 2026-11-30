@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["python-docx", "reportlab", "pillow", "lxml"]
+# dependencies = ["python-docx", "reportlab", "pillow", "lxml", "pypdf"]
 # ///
 """
 Genera i file d'esempio di Pecia, tutti INVENTATI (testi, nomi, luoghi, editore, ISBN):
@@ -12,8 +12,13 @@ Genera i file d'esempio di Pecia, tutti INVENTATI (testi, nomi, luoghi, editore,
                              un'immagine buona e una troppo piccola, righe vuote, tabulazioni…)
   copertina_esempio.pdf      copertina intera di una brossura 14×21 cm, 160 pagine, dorso 8 mm,
                              abbondanza 3 mm: 294 × 216 mm
+  libro_esempio.pdf          l'interno impaginato dello stesso libro, 14×21 cm, 16 pagine, con frontespizio,
+                             colophon (ISBN), numeri di pagina e note: il «PDF finale» per Controlla PDF,
+                             Indice dei nomi, Crea ebook e Mockup. Testo corretto, con qualche difetto voluto
+                             (una riga isolata in cima a una pagina, un'immagine RGB a bassa risoluzione)
 
-Uso:  uv run esempi/genera_esempi.py        (riscrive i due file nella cartella esempi)
+Uso:  uv run esempi/genera_esempi.py            (riscrive tutti i file nella cartella esempi)
+      uv run esempi/genera_esempi.py libro      (solo libro_esempio.pdf)
 """
 import os, io, zipfile, math, random
 
@@ -418,10 +423,139 @@ def copertina(percorso):
     c.save()
 
 
+# ============================================================ libro impaginato
+
+def _pulito(t):
+    """il testo come esce da Pulisci e dalla correzione di bozze: virgolette, lineette, spazi, refusi"""
+    import re
+    t = re.sub(r'\[N\d\]', '', t).replace('\t', '')
+    for a, b in (('perchè', 'perché'), ('un pò', 'un po’'), ('terrra', 'terra'), ('bamini', 'bambini'),
+                 ('inun', 'in un'), ('E\' ', 'È '), ('ripetè', 'ripeté'), ('Gio Batta', 'Giobatta'),
+                 ('una estate', 'un’estate'), ('...', '…')):
+        t = t.replace(a, b)
+    t = re.sub(r' {2,}', ' ', t)
+    t = re.sub(r'(^| )- ', r'\1– ', t).replace(' -', ' –')
+    t = re.sub(r'"([^"]*)"', r'«\1»', t)
+    return t.replace("'", '’')
+
+
+def libro(percorso):
+    from reportlab.platypus import BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, PageBreak, Image as RLImage
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_RIGHT
+    W, H = 140 * mm, 210 * mm
+    corpo = ParagraphStyle('corpo', fontName='Times-Roman', fontSize=11, leading=14.5, alignment=TA_JUSTIFY,
+                           firstLineIndent=4 * mm)
+    primo = ParagraphStyle('primo', parent=corpo, firstLineIndent=0)
+    cit = ParagraphStyle('cit', parent=primo, fontSize=10, leading=13, leftIndent=8 * mm, rightIndent=8 * mm,
+                         spaceBefore=5, spaceAfter=5)
+    tit = ParagraphStyle('tit', fontName='Times-Roman', fontSize=16, leading=20, alignment=TA_CENTER,
+                         spaceBefore=40 * mm, spaceAfter=3 * mm)
+    sott = ParagraphStyle('sott', fontName='Times-Italic', fontSize=12, leading=15, alignment=TA_CENTER,
+                          spaceAfter=12 * mm)
+    centro = ParagraphStyle('centro', fontName='Times-Roman', fontSize=11, leading=14, alignment=TA_CENTER)
+    destra = ParagraphStyle('destra', fontName='Times-Italic', fontSize=10, leading=13, alignment=TA_RIGHT)
+    did = ParagraphStyle('did', fontName='Times-Italic', fontSize=9, leading=11, alignment=TA_CENTER, spaceAfter=8)
+    nota = ParagraphStyle('nota', fontName='Times-Roman', fontSize=8.5, leading=10.5)
+    piccolo = ParagraphStyle('piccolo', fontName='Times-Roman', fontSize=8.5, leading=11)
+
+    def numero(c, d):
+        n = d.page
+        if n > 4:          # niente numero su frontespizio, colophon, dedica e pagina bianca
+            c.setFont('Times-Roman', 9)
+            c.drawCentredString(W / 2, 12 * mm, str(n))
+    margini = dict(leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
+    doc = BaseDocTemplate(percorso, pagesize=(W, H), title=TITOLO, author=AUTRICE,
+                          subject='Libro d’esempio di Pecia: tutto inventato', creator='Pecia · esempi/genera_esempi.py')
+    doc.addPageTemplates([PageTemplate('pag', [Frame(18 * mm, 22 * mm, W - 36 * mm, H - 40 * mm, **margini)],
+                                       onPage=numero)])
+    S = []
+    # 1 frontespizio · 2 colophon · 3 dedica · 4 bianca
+    S += [Spacer(1, 30 * mm), Paragraph(AUTRICE.upper(), centro), Spacer(1, 10 * mm),
+          Paragraph('<font size=22>%s</font>' % TITOLO, ParagraphStyle('t', parent=centro, leading=26)),
+          Spacer(1, 4 * mm), Paragraph('<i>%s</i>' % SOTTOTITOLO, centro), Spacer(1, 70 * mm),
+          Paragraph(EDITORE, centro), PageBreak()]
+    S += [Spacer(1, 120 * mm)] + [Paragraph(t, piccolo) for t in (
+          '© 2026 %s · %s' % (AUTRICE, EDITORE), 'Prima edizione: novembre 2026', 'ISBN ' + isbn13(ISBN),
+          'Tutti i nomi, i luoghi e i fatti di questo libro sono inventati.',
+          'Questo libro esiste solo per mettere alla prova gli strumenti di Pecia.')] + [PageBreak()]
+    S += [Spacer(1, 50 * mm), Paragraph('<i>A chi conta i gradini anche quando nessuno guarda</i>', destra),
+          Spacer(1, 6 * mm), Paragraph('<i>Il mare non ha paese nemmeno lui.</i>', destra),
+          Paragraph('(proverbio inventato)', ParagraphStyle('p', parent=destra, fontName='Times-Roman', fontSize=8.5)),
+          PageBreak(), Spacer(1, 1), PageBreak()]
+    S += [Paragraph('Prefazione', tit), Spacer(1, 6 * mm)]
+    for i, t in enumerate(PREFAZIONE):
+        S.append(Paragraph(_pulito(t) + ('<super>1</super>' if '[N1]' in t else ''), primo if i == 0 else corpo))
+    S += [Spacer(1, 8 * mm), Paragraph('<super>1</super> ' + _pulito(NOTE['N1']), nota), PageBreak()]
+    n_nota = 1
+    for num, nome, pars in CAPITOLI:
+        S += [Paragraph(num, tit), Paragraph(nome, sott)]
+        note_cap, primo_par, dopo_img = [], True, False
+        for t in pars:
+            if not t:
+                continue
+            if t.startswith('[IMMAGINE'):
+                grande = 'grande' in t
+                img = immagine_faro(1500, 1000) if grande else immagine_faro(600, 400).resize((150, 100))
+                S.append(RLImage(png(img, 300 if grande else 72), width=(90 if grande else 60) * mm,
+                                 height=(60 if grande else 40) * mm))
+                dopo_img = True
+                continue
+            if dopo_img:
+                S.append(Paragraph(_pulito(t), did))
+                dopo_img = False
+                continue
+            testo = _pulito(t)
+            for k in ('N2', 'N3'):
+                if '[%s]' % k in t:
+                    n_nota += 1
+                    testo += '<super>%d</super>' % n_nota
+                    note_cap.append((n_nota, _pulito(NOTE[k])))
+            if t.startswith('«'):
+                S.append(Paragraph(testo, cit))
+            elif t.startswith('Apparso su'):
+                S.append(Paragraph('<i>%s</i>' % testo, destra))
+            else:
+                S.append(Paragraph(testo, primo if primo_par else corpo))
+            primo_par = False
+        # il capitolo continua con qualche paragrafo in più, per riempire le pagine come un libro vero
+        for k in range(5):
+            S.append(Paragraph(_pulito(pars[0 if k % 2 == 0 else 2] if pars[2] else pars[0]), corpo))
+        if note_cap:
+            S.append(Spacer(1, 6 * mm))
+            S += [Paragraph('<super>%d</super> %s' % (n, t), nota) for n, t in note_cap]
+        S.append(PageBreak())
+    S += [Paragraph('Ringraziamenti', tit), Spacer(1, 6 * mm)] + [Paragraph(_pulito(t), primo) for t in RINGRAZIAMENTI]
+    S += [Spacer(1, 14 * mm), Paragraph('Bibliografia', ParagraphStyle('b', parent=centro, fontSize=12)), Spacer(1, 4 * mm)]
+    for t in BIBLIOGRAFIA:
+        a, i, o, r = t.split(', ', 3)
+        S.append(Paragraph('%s, %s, <i>%s</i>, %s' % (a, i, o, r), ParagraphStyle('bib', parent=primo, fontSize=10,
+                                                                                  leading=13, spaceAfter=3)))
+    S += [PageBreak(), Spacer(1, 140 * mm), Paragraph('Finito di stampare nel mese di novembre 2026', centro),
+          Paragraph('(da nessuna tipografia: è un libro d’esempio)', ParagraphStyle('f', parent=centro, fontSize=8.5))]
+    doc.build(S)
+    # pagine in multiplo di 4 (segnature): si aggiungono pagine bianche in fondo, come in tipografia
+    from pypdf import PdfReader, PdfWriter
+    r = PdfReader(percorso)
+    w = PdfWriter(clone_from=r)
+    while len(w.pages) % 4:
+        w.add_blank_page(W, H)
+    w.write(percorso)
+
+
 if __name__ == '__main__':
+    import sys
+    if sys.argv[1:] == ['libro']:
+        b = os.path.join(QUI, 'libro_esempio.pdf')
+        libro(b)
+        print(b)
+        sys.exit(0)
     m = os.path.join(QUI, 'manoscritto_esempio.docx')
     p = os.path.join(QUI, 'copertina_esempio.pdf')
+    b = os.path.join(QUI, 'libro_esempio.pdf')
     manoscritto(m)
     copertina(p)
+    libro(b)
     print(m)
     print(p)
+    print(b)

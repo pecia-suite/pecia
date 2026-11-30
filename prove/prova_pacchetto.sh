@@ -17,6 +17,9 @@ controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "firma 
 controlla '"${P[@]}" "$R/strumenti/pulisci.py" --spec | grep -q "\"bottone\""' "opzioni di Pulisci dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/pulisci.py" "$T/lavoro/manoscritto_esempio.docx" --scelte "profilo=Italiano	convenzione=leggero" >/dev/null 2>&1 && [ -f "$T/lavoro/manoscritto_esempio – Pulisci/manoscritto_esempio_pulito.docx" ]' "Pulisci dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/conta_parole.py" "$T/lavoro/manoscritto_esempio.docx" >/dev/null 2>&1 && [ -f "$T/lavoro/manoscritto_esempio_preventivo.txt" ]' "Conta parole dal pacchetto"
+cp esempi/libro_esempio.pdf "$T/lavoro/"
+controlla '"${P[@]}" "$R/strumenti/controlla_pdf.py" "$T/lavoro/libro_esempio.pdf" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio_controllo.txt" ]' "Controlla PDF dal pacchetto"
+controlla '( cd "$T/lavoro" && "${P[@]}" "$R/strumenti/gabarit.py" --scelte "stampa=kdp	formato=6x9	pagine=240" >/dev/null 2>&1 ) && [ -f "$T/lavoro/copertina_gabarit.pdf" ]' "Gabarit dal pacchetto"
 controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "l'app non si è modificata usandola"
 controlla '[ -z "$(ls -A "$T/casa")" ]' "nessun file nella cartella personale"
 [ $ok = 1 ] && echo "Il pacchetto funziona da solo." || { echo "Il pacchetto ha un problema."; exit 1; }

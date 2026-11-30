@@ -7,17 +7,88 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::Manager;
 
-/// Gli strumenti che l'interfaccia può chiedere (nome → script). Un elenco chiuso:
+/// Come si avvia uno strumento e dove mette i risultati.
+struct Strumento {
+    script: &'static str,
+    /// true: lo script ha `--spec` e `--scelte`; false: prende i file come argomenti (opzioni in `con_argomenti`)
+    con_scelte: bool,
+    /// Some(nome): lavora su copie in una cartella nuova «<file> – <nome>» accanto al file;
+    /// None: lo script sceglie da sé dove scrivere (Pulisci crea già la sua cartella)
+    cartella: Option<&'static str>,
+    /// i tipi di file su cui lavora (vuoto = lo controlla lo script)
+    estensioni: &'static [&'static str],
+    /// si può usare anche senza un file della libreria (per esempio il calcolo del dorso)
+    senza_file: bool,
+    /// come finisce il nome del file con il rapporto da mostrare nell'anteprima
+    rapporto: &'static [&'static str],
+    /// cosa dire se il file scelto è del tipo sbagliato
+    tipo_sbagliato: &'static str,
+}
+
+/// Gli strumenti che l'interfaccia può chiedere. Un elenco chiuso:
 /// l'interfaccia non può far avviare file a piacere.
-fn script_dello_strumento(nome: &str) -> Option<&'static str> {
-    match nome {
-        "pulisci" => Some("pulisci.py"),
-        "conta_parole" => Some("conta_parole.py"),
-        "confronta" => Some("confronta.py"),
-        "correzioni" => Some("correzioni.py"),
-        "indice" => Some("indice.py"),
-        _ => None,
-    }
+fn strumento(nome: &str) -> Option<Strumento> {
+    let base = Strumento {
+        script: "",
+        con_scelte: true,
+        cartella: None,
+        estensioni: &[],
+        senza_file: false,
+        rapporto: &[],
+        tipo_sbagliato: "",
+    };
+    Some(match nome {
+        "pulisci" => Strumento { script: "pulisci.py", rapporto: &["_rapporto.txt"], ..base },
+        "conta_parole" => Strumento { script: "conta_parole.py", ..base },
+        "confronta" => Strumento {
+            script: "confronta.py",
+            con_scelte: false,
+            cartella: Some("Confronto"),
+            estensioni: &["docx"],
+            tipo_sbagliato: "Confronta documenti lavora su file .docx: scegli un .docx nella libreria.",
+            ..base
+        },
+        "correzioni" => Strumento {
+            script: "correzioni.py",
+            con_scelte: false,
+            cartella: Some("Correzioni"),
+            estensioni: &["pdf"],
+            rapporto: &["_correzioni.txt"],
+            tipo_sbagliato: "Elenco correzioni legge i commenti di un PDF: scegli un PDF nella libreria.",
+            ..base
+        },
+        "indice" => Strumento {
+            script: "indice.py",
+            con_scelte: false,
+            cartella: Some("Indice dei nomi"),
+            estensioni: &["pdf"],
+            rapporto: &["_indice_rapporto.txt"],
+            tipo_sbagliato: "L\u{2019}indice dei nomi si fa dal PDF impaginato: scegli un PDF nella libreria.",
+            ..base
+        },
+        "controlla_pdf" => Strumento {
+            script: "controlla_pdf.py",
+            con_scelte: false,
+            cartella: Some("Controllo"),
+            estensioni: &["pdf"],
+            tipo_sbagliato: "Controlla PDF lavora sul PDF impaginato: scegli un PDF nella libreria.",
+            ..base
+        },
+        "gabarit" => Strumento {
+            script: "gabarit.py",
+            cartella: Some("Gabarit"),
+            // un\'immagine del fronte è facoltativa: con un altro file si fa solo il calcolo
+            estensioni: &["jpg", "jpeg", "png", "tif", "tiff"],
+            senza_file: true,
+            rapporto: &["_misure.txt"],
+            ..base
+        },
+        _ => return None,
+    })
+}
+
+fn non_disponibile(nome: &str) -> String {
+    format!("Lo strumento «{nome}» non è ancora disponibile.")
 }
 
 /// Dove stanno il Python incluso e gli script.
@@ -80,66 +151,77 @@ async fn leggi_opzioni(app: tauri::AppHandle, strumento: String) -> Result<serde
     opzioni_di(&Motore::dell_app(&app), &strumento)
 }
 
-/// Gli strumenti che si avviano con i file come argomenti (senza `--spec` né `--scelte`):
-/// le loro opzioni sono descritte qui. Il risultato → (nome della cartella delle uscite, opzioni).
-fn con_argomenti(strumento: &str) -> Option<(&'static str, serde_json::Value)> {
+/// Le opzioni degli strumenti che si avviano con i file come argomenti (senza `--spec` né `--scelte`).
+fn con_argomenti(strumento: &str) -> Option<serde_json::Value> {
     use serde_json::json;
-    match strumento {
-        "confronta" => Some((
-            "Confronto",
-            json!({
-                "titolo": "Confronta documenti",
-                "bottone": "Confronta",
-                "testo": "Confronta il file scelto nella libreria con un secondo documento: elenca le parole e gli stili che cambiano.",
-                "righe": [{
-                    "tipo": "file", "etichetta": "Secondo documento", "chiave": "secondo",
-                    "estensioni": ["docx"], "obbligatorio": true,
-                    "aiuto": "Un file .docx, per esempio l'altra versione dello stesso testo."
-                }]
-            }),
-        )),
-        "correzioni" => Some((
-            "Correzioni",
-            json!({
-                "titolo": "Elenco correzioni",
-                "bottone": "Crea l'elenco",
-                "testo": "Legge i commenti messi sul PDF (note, evidenziazioni, testo barrato) e li trasforma in una lista da spuntare.",
-                "righe": []
-            }),
-        )),
-        "indice" => Some((
-            "Indice dei nomi",
-            json!({
-                "titolo": "Indice dei nomi",
-                "bottone": "Crea l'indice",
-                "testo": "Dal PDF impaginato trova i nomi propri e le pagine. Primo giro: solo il PDF, Pecia propone le voci. Secondo giro: aggiungi l'elenco di voci che hai ripulito.",
-                "righe": [{
-                    "tipo": "file", "etichetta": "Elenco delle voci (facoltativo)", "chiave": "voci",
-                    "estensioni": ["txt"],
-                    "aiuto": "Il file «…_indice_voci.txt» del primo giro, dopo che l'hai ripulito."
-                }]
-            }),
-        )),
-        _ => None,
-    }
+    Some(match strumento {
+        "confronta" => json!({
+            "titolo": "Confronta documenti",
+            "bottone": "Confronta",
+            "testo": "Confronta il file scelto nella libreria con un secondo documento: elenca le parole e gli stili che cambiano.",
+            "righe": [{
+                "tipo": "file", "etichetta": "Secondo documento", "chiave": "secondo",
+                "estensioni": ["docx"], "obbligatorio": true,
+                "aiuto": "Un file .docx, per esempio l'altra versione dello stesso testo."
+            }]
+        }),
+        "correzioni" => json!({
+            "titolo": "Elenco correzioni",
+            "bottone": "Crea l'elenco",
+            "testo": "Legge i commenti messi sul PDF (note, evidenziazioni, testo barrato) e li trasforma in una lista da spuntare.",
+            "righe": []
+        }),
+        "indice" => json!({
+            "titolo": "Indice dei nomi",
+            "bottone": "Crea l'indice",
+            "testo": "Dal PDF impaginato trova i nomi propri e le pagine. Primo giro: solo il PDF, Pecia propone le voci. Secondo giro: aggiungi l'elenco di voci che hai ripulito.",
+            "righe": [{
+                "tipo": "file", "etichetta": "Elenco delle voci (facoltativo)", "chiave": "voci",
+                "estensioni": ["txt"],
+                "aiuto": "Il file «…_indice_voci.txt» del primo giro, dopo che l'hai ripulito."
+            }]
+        }),
+        "controlla_pdf" => json!({
+            "titolo": "Controlla PDF",
+            "bottone": "Controlla",
+            "testo": "Controlli sul PDF impaginato prima della stampa: testo perso o spostato, note, virgolette, righe isolate, pagine bianche e segnature, font non incorporati, immagini RGB o a bassa risoluzione, ISBN.",
+            "righe": [
+                {"tipo": "popup", "etichetta": "Confronta anche con", "chiave": "confronto",
+                 "voci": [["nessuno", "Niente"], ["testo", "Il testo di partenza (.docx)"], ["versione", "Una versione precedente del PDF"]],
+                 "aiuto": "Facoltativo: trova il testo perso o cambiato durante l’impaginazione, oppure cosa è cambiato tra due bozze."},
+                {"tipo": "file", "etichetta": "Testo di partenza", "chiave": "testo", "estensioni": ["docx"],
+                 "obbligatorio": true, "mostra_se": {"chiave": "confronto", "valori": ["testo"]},
+                 "aiuto": "Il .docx importato nell’impaginato (per esempio quello uscito da Pulisci)."},
+                {"tipo": "file", "etichetta": "Versione precedente", "chiave": "precedente", "estensioni": ["pdf"],
+                 "obbligatorio": true, "mostra_se": {"chiave": "confronto", "valori": ["versione"]},
+                 "aiuto": "La bozza di prima: il rapporto elenca cosa è cambiato nel PDF scelto nella libreria."}
+            ]
+        }),
+        _ => return None,
+    })
 }
 
-fn opzioni_di(motore: &Motore, strumento: &str) -> Result<serde_json::Value, String> {
-    if let Some((_, spec)) = con_argomenti(strumento) {
-        return Ok(spec);
+fn opzioni_di(motore: &Motore, nome: &str) -> Result<serde_json::Value, String> {
+    let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
+    let mut spec = if s.con_scelte {
+        let uscita = motore
+            .comando(s.script)?
+            .arg("--spec")
+            .output()
+            .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
+        if !uscita.status.success() {
+            return Err("Lo strumento non ha risposto come previsto. Riprova tra un momento.".into());
+        }
+        serde_json::from_slice::<serde_json::Value>(&uscita.stdout)
+            .map_err(|_| "Le opzioni dello strumento non sono leggibili. Segnala il problema.".to_string())?
+    } else {
+        con_argomenti(nome).ok_or_else(|| non_disponibile(nome))?
+    };
+    // l'interfaccia deve sapere se il pulsante funziona anche senza un file scelto
+    if s.senza_file {
+        spec["senza_file"] = serde_json::Value::Bool(true);
     }
-    let script = script_dello_strumento(strumento)
-        .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
-    let uscita = motore
-        .comando(script)?
-        .arg("--spec")
-        .output()
-        .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
-    if !uscita.status.success() {
-        return Err("Lo strumento non ha risposto come previsto. Riprova tra un momento.".into());
-    }
-    serde_json::from_slice(&uscita.stdout)
-        .map_err(|_| "Le opzioni dello strumento non sono leggibili. Segnala il problema.".to_string())
+    Ok(spec)
 }
 
 #[derive(serde::Serialize, Debug)]
@@ -152,16 +234,18 @@ struct Risultato {
     rapporto: String,
 }
 
-/// Fa girare uno strumento su un file, con le scelte fatte nel pannello.
-/// Protocollo degli script: `script FILE --scelte "chiave=valore<TAB>…"`; l'ultima riga stampata è il risultato.
+/// Fa girare uno strumento su un file (o senza, se lo strumento lo permette), con le scelte fatte nel pannello.
+/// Protocolli degli script: `script FILE --scelte "chiave=valore<TAB>…"` oppure `script FILE [ALTRI FILE]`;
+/// l'ultima riga stampata è il risultato.
 #[tauri::command]
 async fn esegui_strumento(
     app: tauri::AppHandle,
     strumento: String,
-    file: String,
+    file: Option<String>,
     scelte: HashMap<String, String>,
 ) -> Result<Risultato, String> {
-    esegui(&Motore::dell_app(&app), &strumento, &file, &scelte)
+    let documenti = app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir());
+    esegui(&Motore::dell_app(&app), &strumento, file.as_deref().unwrap_or(""), &scelte, &documenti.join("Pecia"))
 }
 
 /// Copia un file nella cartella delle uscite (senza mai toccare l'originale).
@@ -179,47 +263,115 @@ fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<Pat
     Ok(a)
 }
 
-fn esegui(motore: &Motore, strumento: &str, file: &str, scelte: &HashMap<String, String>) -> Result<Risultato, String> {
-    let script = script_dello_strumento(strumento)
-        .ok_or_else(|| format!("Lo strumento «{strumento}» non è ancora disponibile."))?;
-    if !Path::new(file).is_file() {
+fn estensione(p: &str) -> String {
+    Path::new(p).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
+
+/// Una cartella che non esiste ancora: «base», poi «base 2», «base 3»…
+fn cartella_libera(radice: &Path, base: &str) -> PathBuf {
+    let mut c = radice.join(base);
+    let mut n = 2;
+    while c.exists() {
+        c = radice.join(format!("{base} {n}"));
+        n += 1;
+    }
+    c
+}
+
+/// `senza_file_in`: dove mettere i risultati quando lo strumento gira senza un file (Documenti/Pecia).
+fn esegui(
+    motore: &Motore,
+    nome: &str,
+    file: &str,
+    scelte: &HashMap<String, String>,
+    senza_file_in: &Path,
+) -> Result<Risultato, String> {
+    let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
+    // il file scelto vale solo se è del tipo giusto; gli strumenti che ne fanno a meno lo ignorano
+    let mut file = file.trim();
+    if !file.is_empty() && !s.estensioni.is_empty() && !s.estensioni.contains(&estensione(file).as_str()) {
+        if s.senza_file {
+            file = "";
+        } else {
+            return Err(s.tipo_sbagliato.into());
+        }
+    }
+    if file.is_empty() && !s.senza_file {
+        return Err("Scegli prima un file nella libreria.".into());
+    }
+    if !file.is_empty() && !Path::new(file).is_file() {
         return Err("Non trovo più il file: è stato spostato o cancellato?".into());
     }
-    // gli strumenti che prendono i file come argomenti lavorano su copie, in una cartella nuova accanto al file
-    let argomenti: Option<Vec<PathBuf>> = match con_argomenti(strumento) {
-        None => None,
-        Some((etichetta, _)) => {
-            let originale = Path::new(file);
-            let radice = originale.parent().unwrap_or(Path::new("."));
+    let errore_cartella = || "Non riesco a creare la cartella dei risultati.".to_string();
+    // dove lavora: una cartella nuova accanto al file, con le copie; senza file, in Documenti/Pecia
+    let mut lavoro: Option<PathBuf> = None;
+    let mut primo: Option<PathBuf> = if file.is_empty() { None } else { Some(PathBuf::from(file)) };
+    if let Some(etichetta) = s.cartella {
+        if let Some(originale) = primo.clone() {
+            let radice = originale.parent().unwrap_or(Path::new(".")).to_path_buf();
             let stem = originale.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            let cartella = radice.join(format!("{stem} – {etichetta}"));
-            std::fs::create_dir_all(&cartella)
-                .map_err(|_| "Non riesco a creare la cartella dei risultati accanto al file.".to_string())?;
-            let primo = copia_in(&cartella, file, None)?;
-            let nome_primo = primo.file_name().map(|n| n.to_string_lossy().into_owned());
-            let mut v = vec![primo];
-            for chiave in ["secondo", "voci"] {
-                if let Some(altro) = scelte.get(chiave).filter(|x| !x.trim().is_empty()) {
-                    v.push(copia_in(&cartella, altro, nome_primo.as_deref())?);
-                }
-            }
-            if strumento == "confronta" && v.len() < 2 {
-                return Err("Scegli il secondo documento da confrontare.".into());
-            }
-            Some(v)
+            let c = radice.join(format!("{stem} – {etichetta}"));
+            std::fs::create_dir_all(&c).map_err(|_| errore_cartella())?;
+            primo = Some(copia_in(&c, file, None)?);
+            lavoro = Some(c);
+        } else {
+            std::fs::create_dir_all(senza_file_in).map_err(|_| errore_cartella())?;
+            let c = cartella_libera(senza_file_in, etichetta);
+            std::fs::create_dir_all(&c).map_err(|_| errore_cartella())?;
+            lavoro = Some(c);
         }
-    };
-    // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6)
-    let testo_scelte = scelte
-        .iter()
-        .map(|(k, v)| format!("{}={}", k.replace(['\t', '\n', '='], " "), v.replace(['\t', '\n'], " ")))
-        .collect::<Vec<_>>()
-        .join("\t");
-    let mut comando = motore.comando(script)?;
-    match &argomenti {
-        Some(v) => comando.args(v),
-        None => comando.arg(file).arg("--scelte").arg(&testo_scelte),
-    };
+    }
+    let mut comando = motore.comando(s.script)?;
+    if let Some(c) = &lavoro {
+        comando.current_dir(c);
+    }
+    if s.con_scelte {
+        // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6)
+        let testo_scelte = scelte
+            .iter()
+            .map(|(k, v)| format!("{}={}", k.replace(['\t', '\n', '='], " "), v.replace(['\t', '\n'], " ")))
+            .collect::<Vec<_>>()
+            .join("\t");
+        if let Some(p) = &primo {
+            comando.arg(p);
+        }
+        comando.arg("--scelte").arg(&testo_scelte);
+    } else {
+        let primo = primo.ok_or_else(|| "Scegli prima un file nella libreria.".to_string())?;
+        let cartella = lavoro.clone().unwrap_or_else(|| primo.parent().unwrap_or(Path::new(".")).to_path_buf());
+        let nome_primo = primo.file_name().map(|n| n.to_string_lossy().into_owned());
+        // gli altri file scelti nel pannello: solo quelli che servono con le scelte fatte
+        let confronto = scelte.get("confronto").map(String::as_str).unwrap_or("");
+        let chiavi: &[&str] = match nome {
+            "confronta" => &["secondo"],
+            "indice" => &["voci"],
+            "controlla_pdf" if confronto == "testo" => &["testo"],
+            "controlla_pdf" if confronto == "versione" => &["precedente"],
+            _ => &[],
+        };
+        let mut altri = vec![];
+        for chiave in chiavi {
+            if let Some(altro) = scelte.get(*chiave).filter(|x| !x.trim().is_empty()) {
+                altri.push(copia_in(&cartella, altro, nome_primo.as_deref())?);
+            }
+        }
+        if chiavi.len() > altri.len() && (nome == "confronta" || nome == "controlla_pdf") {
+            return Err(match *chiavi.first().unwrap_or(&"") {
+                "testo" => "Scegli il testo di partenza (.docx) da confrontare con il PDF.",
+                "precedente" => "Scegli la versione precedente del PDF.",
+                _ => "Scegli il secondo documento da confrontare.",
+            }
+            .into());
+        }
+        // Controlla PDF riconosce la versione precedente perché è il file modificato prima
+        if chiavi == ["precedente"] {
+            if let Some(vecchio) = altri.first() {
+                let prima = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+                let _ = std::fs::File::options().write(true).open(vecchio).and_then(|f| f.set_modified(prima));
+            }
+        }
+        comando.arg(&primo).args(&altri);
+    }
     let uscita = comando
         .output()
         .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
@@ -235,28 +387,44 @@ fn esegui(motore: &Motore, strumento: &str, file: &str, scelte: &HashMap<String,
     }
     let out = String::from_utf8_lossy(&uscita.stdout);
     let ultima = out.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
-    let p = PathBuf::from(&ultima);
+    let mut p = PathBuf::from(&ultima);
+    if p.is_relative() {
+        if let Some(c) = &lavoro {
+            p = c.join(&p);
+        }
+    }
     if ultima.is_empty() || !p.exists() {
         return Err("Lo strumento ha finito ma non ha indicato dove ha messo il risultato.".into());
     }
     let cartella = if p.is_dir() { p.clone() } else { p.parent().map(Path::to_path_buf).unwrap_or_default() };
-    // il rapporto: l'ultimo file è già un .txt, oppure c'è un «…_rapporto.txt» nella stessa cartella
-    let accanto = p.file_stem().map(|n| cartella.join(format!("{}_rapporto.txt", n.to_string_lossy())));
-    let file_rapporto = if let Some(a) = accanto.filter(|a| a.is_file()) {
-        Some(a)
-    } else if p.extension().is_some_and(|e| e == "txt") {
-        Some(p.clone())
-    } else if let Some(t) = Some(p.with_extension("txt")).filter(|t| strumento == "correzioni" && t.is_file()) {
-        Some(t)
-    } else {
-        std::fs::read_dir(&cartella).ok().and_then(|d| {
-            d.flatten().map(|e| e.path()).find(|f| {
-                f.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with("_rapporto.txt"))
-            })
+    Ok(Risultato {
+        uscita: p.to_string_lossy().into_owned(),
+        rapporto: leggi_rapporto(&s, &p, &cartella),
+        cartella: cartella.to_string_lossy().into_owned(),
+    })
+}
+
+/// Il rapporto da mostrare nell'anteprima: quello indicato per lo strumento, altrimenti l'ultimo file se è un
+/// .txt, altrimenti un «…_rapporto.txt» nella stessa cartella.
+fn leggi_rapporto(s: &Strumento, p: &Path, cartella: &Path) -> String {
+    let nella_cartella = |fine: &str| {
+        std::fs::read_dir(cartella).ok().and_then(|d| {
+            let mut v: Vec<PathBuf> = d
+                .flatten()
+                .map(|e| e.path())
+                .filter(|f| f.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with(fine)))
+                .collect();
+            v.sort();
+            v.into_iter().next()
         })
     };
-    let rapporto = file_rapporto.and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default();
-    Ok(Risultato { uscita: ultima, cartella: cartella.to_string_lossy().into_owned(), rapporto })
+    let file = s
+        .rapporto
+        .iter()
+        .find_map(|fine| nella_cartella(fine))
+        .or_else(|| p.extension().is_some_and(|e| e == "txt").then(|| p.to_path_buf()))
+        .or_else(|| nella_cartella("_rapporto.txt"));
+    file.and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default()
 }
 
 // ---- impostazioni dell'utente (lingua, profilo, cartella personale)
@@ -389,6 +557,9 @@ mod prove {
     fn m() -> Motore {
         Motore::del_repository()
     }
+    fn esegui_prova(m: &Motore, s: &str, f: &str, sc: &HashMap<String, String>) -> Result<Risultato, String> {
+        esegui(m, s, f, sc, &std::env::temp_dir().join(format!("pecia-prova-documenti-{}", std::process::id())))
+    }
     fn scelte_base() -> HashMap<String, String> {
         HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
     }
@@ -431,7 +602,7 @@ mod prove {
         let file = copia_di_lavoro("manoscritto_esempio.docx");
         let mut con = Motore::del_repository();
         con.parole = Some(diz.clone());
-        assert!(esegui(&con, "pulisci", &file, &scelte_base()).is_ok());
+        assert!(esegui_prova(&con, "pulisci", &file, &scelte_base()).is_ok());
     }
 
     /// un PDF di prova con un po' di testo, costruito al volo con il Python incluso
@@ -476,15 +647,15 @@ if len(sys.argv) > 2:
     #[test]
     fn confronta_due_documenti_in_una_cartella_nuova() {
         let primo = copia_di_lavoro("manoscritto_esempio.docx");
-        let pulito = esegui(&m(), "pulisci", &primo, &scelte_base()).unwrap().uscita;
+        let pulito = esegui_prova(&m(), "pulisci", &primo, &scelte_base()).unwrap().uscita;
         let s = HashMap::from([("secondo".to_string(), pulito)]);
-        let r = esegui(&m(), "confronta", &primo, &s).unwrap();
+        let r = esegui_prova(&m(), "confronta", &primo, &s).unwrap();
         assert!(r.uscita.ends_with("_differenze.txt"), "{}", r.uscita);
         assert!(r.cartella.contains("Confronto"));
         assert!(!r.rapporto.trim().is_empty());
         assert!(Path::new(&primo).is_file());
         // senza secondo documento: messaggio chiaro
-        let e = esegui(&m(), "confronta", &primo, &HashMap::new()).unwrap_err();
+        let e = esegui_prova(&m(), "confronta", &primo, &HashMap::new()).unwrap_err();
         assert!(e.contains("secondo documento"), "{e}");
     }
 
@@ -492,12 +663,12 @@ if len(sys.argv) > 2:
     fn elenco_correzioni_legge_i_commenti_del_pdf() {
         let d = cartella_nuova("corr");
         let pdf = pdf_di_prova(&d, true);
-        let r = esegui(&m(), "correzioni", &pdf, &HashMap::new()).unwrap();
+        let r = esegui_prova(&m(), "correzioni", &pdf, &HashMap::new()).unwrap();
         assert!(r.uscita.ends_with("_correzioni.html"), "{}", r.uscita);
         assert!(r.rapporto.contains("Evidenziato") || r.rapporto.to_lowercase().contains("evidenziat"), "{}", r.rapporto);
         // un PDF senza commenti dice cosa fare
         let d2 = cartella_nuova("corr2");
-        let e = esegui(&m(), "correzioni", &pdf_di_prova(&d2, false), &HashMap::new()).unwrap_err();
+        let e = esegui_prova(&m(), "correzioni", &pdf_di_prova(&d2, false), &HashMap::new()).unwrap_err();
         assert!(e.contains("non ci sono commenti"), "{e}");
     }
 
@@ -505,7 +676,7 @@ if len(sys.argv) > 2:
     fn indice_dei_nomi_in_due_giri() {
         let d = cartella_nuova("ind");
         let pdf = pdf_di_prova(&d, false);
-        let r = esegui(&m(), "indice", &pdf, &HashMap::new()).unwrap();
+        let r = esegui_prova(&m(), "indice", &pdf, &HashMap::new()).unwrap();
         assert!(r.uscita.ends_with("_indice.txt"), "{}", r.uscita);
         assert!(r.rapporto.contains("INDICE DEI NOMI"), "{}", r.rapporto);
         let indice = std::fs::read_to_string(&r.uscita).unwrap();
@@ -514,15 +685,69 @@ if len(sys.argv) > 2:
         let voci = d.join("voci.txt");
         std::fs::write(&voci, "Porto Fiorito\n").unwrap();
         let s = HashMap::from([("voci".to_string(), voci.to_string_lossy().into_owned())]);
-        let r2 = esegui(&m(), "indice", &pdf, &s).unwrap();
+        let r2 = esegui_prova(&m(), "indice", &pdf, &s).unwrap();
         let indice2 = std::fs::read_to_string(&r2.uscita).unwrap();
         assert!(indice2.contains("Porto Fiorito") && !indice2.contains("Rossi"), "{indice2}");
+    }
+
+    fn scelte(coppie: &[(&str, &str)]) -> HashMap<String, String> {
+        coppie.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn gabarit_senza_file_calcola_il_dorso_in_documenti() {
+        let doc = cartella_nuova("doc").canonicalize().unwrap();
+        let sc = scelte(&[("stampa", "kdp"), ("legatura", "brossura"), ("formato", "6x9"), ("pagine", "240")]);
+        let r = esegui(&m(), "gabarit", "", &sc, &doc).unwrap();
+        assert!(r.uscita.ends_with("_gabarit.pdf"), "{}", r.uscita);
+        assert!(r.cartella.starts_with(&*doc.to_string_lossy()) && r.cartella.contains("Gabarit"), "{}", r.cartella);
+        assert!(r.rapporto.contains("Dorso:"), "{}", r.rapporto);
+        // la seconda volta una cartella nuova, senza sovrascrivere la prima
+        let r2 = esegui(&m(), "gabarit", "", &sc, &doc).unwrap();
+        assert_ne!(r.cartella, r2.cartella);
+        // un file che non è un'immagine (il manoscritto) si ignora: solo il calcolo
+        let ms = copia_di_lavoro("manoscritto_esempio.docx");
+        assert!(esegui(&m(), "gabarit", &ms, &sc, &doc).is_ok());
+        // senza pagine: messaggio dello script, non un traceback
+        let e = esegui(&m(), "gabarit", "", &scelte(&[("formato", "6x9")]), &doc).unwrap_err();
+        assert!(e.contains("pagine") && !e.contains("Traceback"), "{e}");
+    }
+
+    #[test]
+    fn controlla_pdf_sul_libro_d_esempio() {
+        let libro = copia_di_lavoro("libro_esempio.pdf");
+        let r = esegui_prova(&m(), "controlla_pdf", &libro, &HashMap::new()).unwrap();
+        assert!(r.uscita.ends_with("_controllo.txt"), "{}", r.uscita);
+        assert!(r.cartella.ends_with("libro_esempio – Controllo"), "{}", r.cartella);
+        assert!(!r.rapporto.trim().is_empty());
+        // con il testo di partenza
+        let ms = copia_di_lavoro("manoscritto_esempio.docx");
+        let r = esegui_prova(&m(), "controlla_pdf", &libro, &scelte(&[("confronto", "testo"), ("testo", &ms)])).unwrap();
+        assert!(!r.rapporto.trim().is_empty());
+        // confronto scelto ma file mancante: messaggio chiaro
+        let e = esegui_prova(&m(), "controlla_pdf", &libro, &scelte(&[("confronto", "versione")])).unwrap_err();
+        assert!(e.contains("versione precedente"), "{e}");
+        // con una versione precedente
+        let prima = copia_di_lavoro("libro_esempio.pdf");
+        let r = esegui_prova(&m(), "controlla_pdf", &libro, &scelte(&[("confronto", "versione"), ("precedente", &prima)]))
+            .unwrap();
+        assert!(r.uscita.ends_with("_confronto.txt"), "{}", r.uscita);
+        // un .docx non è un PDF impaginato
+        let e = esegui_prova(&m(), "controlla_pdf", &ms, &HashMap::new()).unwrap_err();
+        assert!(e.contains("PDF"), "{e}");
+    }
+
+    #[test]
+    fn le_opzioni_di_gabarit_dicono_che_basta_il_calcolo() {
+        let v = opzioni_di(&m(), "gabarit").unwrap();
+        assert_eq!(v["senza_file"], true);
+        assert!(opzioni_di(&m(), "controlla_pdf").unwrap()["righe"].as_array().unwrap().len() == 3);
     }
 
     #[test]
     fn strumento_sconosciuto_dice_non_disponibile() {
         assert!(opzioni_di(&m(), "inesistente").unwrap_err().contains("non è ancora disponibile"));
-        assert!(esegui(&m(), "../../etc/passwd", "x", &HashMap::new()).is_err());
+        assert!(esegui_prova(&m(), "../../etc/passwd", "x", &HashMap::new()).is_err());
     }
 
     #[test]
@@ -547,14 +772,14 @@ if len(sys.argv) > 2:
 
     #[test]
     fn file_mancante_da_un_messaggio_chiaro() {
-        let e = esegui(&m(), "pulisci", "/non/esiste.docx", &scelte_base()).unwrap_err();
+        let e = esegui_prova(&m(), "pulisci", "/non/esiste.docx", &scelte_base()).unwrap_err();
         assert!(e.contains("Non trovo più il file"), "{e}");
     }
 
     #[test]
     fn pulisci_produce_docx_e_rapporto() {
         let file = copia_di_lavoro("manoscritto_esempio.docx");
-        let r = esegui(&m(), "pulisci", &file, &scelte_base()).unwrap();
+        let r = esegui_prova(&m(), "pulisci", &file, &scelte_base()).unwrap();
         assert!(r.uscita.ends_with("_pulito.docx"), "{}", r.uscita);
         assert!(Path::new(&r.uscita).is_file());
         assert!(!r.rapporto.trim().is_empty(), "il rapporto è vuoto");
@@ -568,13 +793,13 @@ if len(sys.argv) > 2:
         let file = copia_di_lavoro("manoscritto_esempio.docx");
         let mut s = scelte_base();
         s.insert("virgolette".into(), "convenzione\tconvenzione=altro\n".into());
-        assert!(esegui(&m(), "pulisci", &file, &s).is_ok());
+        assert!(esegui_prova(&m(), "pulisci", &file, &s).is_ok());
     }
 
     #[test]
     fn conta_parole_scrive_il_preventivo() {
         let file = copia_di_lavoro("manoscritto_esempio.docx");
-        let r = esegui(&m(), "conta_parole", &file, &scelte_base()).unwrap();
+        let r = esegui_prova(&m(), "conta_parole", &file, &scelte_base()).unwrap();
         assert!(r.uscita.ends_with("_preventivo.txt"), "{}", r.uscita);
         assert!(!r.rapporto.trim().is_empty());
     }
@@ -585,7 +810,7 @@ if len(sys.argv) > 2:
         std::fs::create_dir_all(&dir).unwrap();
         let rotto = dir.join("rotto.docx");
         std::fs::write(&rotto, b"non sono un docx").unwrap();
-        let e = esegui(&m(), "pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
+        let e = esegui_prova(&m(), "pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
         assert!(!e.contains("Traceback") && !e.trim().is_empty(), "{e}");
     }
 }

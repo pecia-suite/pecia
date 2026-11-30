@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Prova automatica degli strumenti di testo sul manoscritto di esempio.
+# Prova automatica degli strumenti di testo e di stampa sui file d'esempio.
 # Uso:  prove/prova_testo.sh      Le uscite vanno in prove/uscite/ (fuori da git).
 cd "$(dirname "$0")/.." || exit 1
 U="prove/uscite"; rm -rf "$U"; mkdir -p "$U"
@@ -20,5 +20,13 @@ controlla "$U/manoscritto_esempio_preventivo.txt" "preventivo"
 echo "Confronta documenti"
 "${P[@]}" strumenti/confronta.py "$U/manoscritto_esempio.docx" "$U/manoscritto_esempio – Pulisci/manoscritto_esempio_pulito.docx" >/dev/null 2>&1
 controlla "$U/manoscritto_esempio__manoscritto_esempio_pulito_differenze.txt" "differenze"
-echo "(Elenco correzioni e Indice dei nomi: provati con PDF di prova dalle 16 prove in Rust, prove/prova_tutto.sh)"
+echo "Controlla PDF"
+cp esempi/libro_esempio.pdf "$U/"
+"${P[@]}" strumenti/controlla_pdf.py "$U/libro_esempio.pdf" "$U/manoscritto_esempio.docx" >/dev/null 2>&1
+controlla "$U/libro_esempio_controllo.txt" "controllo del libro con il testo di partenza"
+echo "Gabarit copertina (senza immagine, solo il calcolo)"
+R="$PWD"; ( cd "$U" && "$R/$PY" -B -E -s -X utf8 "$R/strumenti/gabarit.py" --scelte "stampa=kdp	formato=6x9	pagine=240" >/dev/null 2>&1 )
+controlla "$U/copertina_gabarit.pdf" "gabarit"
+controlla "$U/copertina_misure.txt" "misure"
+echo "(Elenco correzioni e Indice dei nomi: provati con PDF di prova dalle prove in Rust, prove/prova_tutto.sh)"
 [ $ok = 1 ] && echo "Tutto bene." || { echo "Qualcosa non va."; exit 1; }

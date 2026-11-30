@@ -51,18 +51,33 @@
     }
   }
 
-  // Strumenti della tappa 0.1 (modulo Testo), con i profili per cui stanno in primo piano
-  // (tabella di docs/01_VISIONE.md). Gli altri moduli arrivano nelle tappe successive.
+  // Strumenti per modulo, con i profili per cui stanno in primo piano (tabella di docs/04_STRUMENTI.md).
+  // Gli altri moduli arrivano nelle tappe successive.
   const profili = ['autore', 'editore', 'grafico', 'tutto'] as const;
-  const strumentiTesto = $derived([
-    { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto, per: ['editore', 'grafico'] },
-    { id: 'conta_parole', nome: t.s_conta, aiuto: t.s_conta_aiuto, per: ['autore'] },
-    { id: 'confronta', nome: t.s_confronta, aiuto: t.s_confronta_aiuto, per: ['editore'] },
-    { id: 'correzioni', nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto, per: ['editore'] },
-    { id: 'indice', nome: t.s_indice, aiuto: t.s_indice_aiuto, per: ['editore'] },
+  type VoceStrumento = { id: string; nome: string; aiuto: string; per: string[] };
+  const tutti = ['autore', 'editore', 'grafico'];
+  const moduli = $derived<{ titolo: string; strumenti: VoceStrumento[] }[]>([
+    {
+      titolo: t.modulo_testo,
+      strumenti: [
+        { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto, per: tutti },
+        { id: 'conta_parole', nome: t.s_conta, aiuto: t.s_conta_aiuto, per: tutti },
+        { id: 'confronta', nome: t.s_confronta, aiuto: t.s_confronta_aiuto, per: ['editore'] },
+        { id: 'correzioni', nome: t.s_correzioni, aiuto: t.s_correzioni_aiuto, per: ['editore', 'grafico'] },
+        { id: 'indice', nome: t.s_indice, aiuto: t.s_indice_aiuto, per: ['editore', 'grafico'] },
+      ],
+    },
+    {
+      titolo: t.modulo_stampa,
+      strumenti: [
+        { id: 'controlla_pdf', nome: t.s_controlla, aiuto: t.s_controlla_aiuto, per: ['editore', 'grafico'] },
+        { id: 'gabarit', nome: t.s_gabarit, aiuto: t.s_gabarit_aiuto, per: tutti },
+      ],
+    },
   ]);
-  const strumentiVisibili = $derived(
-    strumentiTesto.filter((s) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo)),
+  const visibile = (s: VoceStrumento) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo);
+  const moduliVisibili = $derived(
+    moduli.map((m) => ({ ...m, strumenti: m.strumenti.filter(visibile) })).filter((m) => m.strumenti.length),
   );
 
   // Strumento aperto nel pannello destro: le sue opzioni vengono lette dallo script (`--spec`).
@@ -138,15 +153,19 @@
   });
 
   // ---- esecuzione
-  const inLavoro = $derived(!!scelto && esiti[scelto]?.stato === 'lavoro');
+  // senza un file scelto (strumenti come Gabarit) il risultato si tiene sotto la chiave vuota
+  const SENZA = '';
+  let senzaFileDi = $state('');
+  const inLavoro = $derived(esiti[scelto ?? SENZA]?.stato === 'lavoro');
   async function avvia() {
-    if (!aperto || !scelto) return;
-    const file = scelto;
+    if (!aperto || (!scelto && !spec?.senza_file)) return;
+    const file = scelto ?? SENZA;
+    if (!scelto) senzaFileDi = aperto.nome;
     esiti[file] = { stato: 'lavoro' };
     try {
       const r = await invoke<{ uscita: string; cartella: string; rapporto: string }>('esegui_strumento', {
         strumento: aperto.id,
-        file,
+        file: scelto ?? null,
         scelte: $state.snapshot(scelte),
       });
       esiti[file] = { stato: 'ok', ...r };
@@ -154,7 +173,7 @@
       esiti[file] = { stato: 'errore', messaggio: String(e) };
     }
   }
-  const esito = $derived(scelto ? esiti[scelto] : undefined);
+  const esito = $derived(esiti[scelto ?? SENZA]);
   const voceScelta = $derived(libreria.find((v) => v.percorso === scelto));
 
   function chiudi() {
@@ -163,7 +182,7 @@
     errore = '';
   }
 
-  const moduliFuturi = $derived([t.modulo_stampa, t.modulo_copertina, t.modulo_immagini, t.modulo_mockup]);
+  const moduliFuturi = $derived([t.modulo_copertina, t.modulo_immagini, t.modulo_mockup]);
 </script>
 
 <div class="finestra">
@@ -256,7 +275,7 @@
   </aside>
 
   <main class="anteprima">
-    {#if !voceScelta}
+    {#if !voceScelta && !esito}
       <div class="vuoto-anteprima">
         <img class="segno" src="/pecia-logo.png" alt="" width="96" height="96" />
         <p class="vuoto-titolo">{t.anteprima_vuota_titolo}</p>
@@ -264,8 +283,13 @@
       </div>
     {:else}
       <div class="risultato">
-        <h2 class="nome-file">{voceScelta.nome}</h2>
-        <p class="aiuto percorso">{voceScelta.percorso}</p>
+        {#if voceScelta}
+          <h2 class="nome-file">{voceScelta.nome}</h2>
+          <p class="aiuto percorso">{voceScelta.percorso}</p>
+        {:else}
+          <h2 class="nome-file">{senzaFileDi}</h2>
+          <p class="aiuto percorso">{t.senza_file_dove}</p>
+        {/if}
         {#if esito?.stato === 'lavoro'}
           <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p><p class="aiuto">{t.in_corso_aiuto}</p></div></div>
         {:else if esito?.stato === 'errore'}
@@ -293,26 +317,28 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
       {:else if spec}
-        <Opzioni {spec} {libreria} escludi={scelto ?? ''} bind:scelte pulsanteAttivo={!!scelto && !inLavoro} onavvia={avvia} />
-        {#if !scelto}<p class="aiuto">{t.scegli_un_file}</p>{/if}
+        <Opzioni {spec} {libreria} escludi={scelto ?? ''} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} />
+        {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}
       {/if}
     {:else}
     <h2 class="titolo-sezione">{t.strumenti_titolo}</h2>
     <p class="aiuto intro">{t.strumenti_aiuto}</p>
 
-    <section class="modulo">
-      <h3 class="titolo-modulo">{t.modulo_testo}</h3>
-      <ul>
-        {#each strumentiVisibili as s (s.nome)}
-          <li>
-            <button class="strumento" disabled={!s.id} onclick={() => apri(s)}>
-              <span class="nome">{s.nome}</span>
-              <span class="aiuto">{s.aiuto}</span>
-            </button>
-          </li>
-        {/each}
-      </ul>
-    </section>
+    {#each moduliVisibili as m (m.titolo)}
+      <section class="modulo">
+        <h3 class="titolo-modulo">{m.titolo}</h3>
+        <ul>
+          {#each m.strumenti as s (s.id)}
+            <li>
+              <button class="strumento" onclick={() => apri(s)}>
+                <span class="nome">{s.nome}</span>
+                <span class="aiuto">{s.aiuto}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
 
     {#if imp.profilo && imp.profilo !== 'tutto'}
       <button class="indietro filtro" onclick={() => (mostraTutti = !mostraTutti)}>

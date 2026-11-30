@@ -14,7 +14,7 @@
     obbligatorio?: boolean;
     mostra_se?: { chiave: string; valori?: string[]; non?: string[] };
   };
-  export type Spec = { titolo: string; bottone: string; testo?: string; righe: Riga[] };
+  export type Spec = { titolo: string; bottone: string; testo?: string; righe: Riga[]; senza_file?: boolean };
 
   let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '' }: {
     spec: Spec;
@@ -60,7 +60,9 @@
   }
   const nomeFile = (p: string) => p.split('/').pop() ?? p;
   // Il pulsante resta spento finché manca un file obbligatorio.
-  const completo = $derived(spec.righe.every((r) => !(r.tipo === 'file' && r.obbligatorio && r.chiave) || !!scelte[r.chiave]));
+  const completo = $derived(
+    spec.righe.every((r) => !(r.tipo === 'file' && r.obbligatorio && r.chiave && visibile(r)) || !!scelte[r.chiave]),
+  );
 
   function visibile(r: Riga): boolean {
     const m = r.mostra_se;
