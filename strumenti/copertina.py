@@ -35,6 +35,7 @@ L'ultima riga stampata è il percorso del file IDML.
 """
 import sys, os, re, io, json, glob, math, colorsys, functools
 from PIL import Image, ImageOps, ImageStat, ImageFont
+from reportlab import rl_config
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import Color
 from reportlab.lib.utils import ImageReader
@@ -43,6 +44,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gabarit
+# immagini nel PDF in binario compresso, non in ASCII85: stesso risultato, file più piccolo e anteprima molto
+# più veloce (la codifica ASCII85 di ReportLab, senza la sua parte in C, prendeva metà del tempo)
+rl_config.useA85 = 0
 import idml
 
 VERSIONE = '2.1'
@@ -2493,7 +2497,7 @@ def _ellipse_path(cv, x, y, w, h):
     return p
 
 
-def draw_preview(path, c, o, guides_page=True):
+def draw_preview(path, c, o, guides_page=True, rapida=False):
     W, H = c.W, c.H
     cv = canvas.Canvas(path, pagesize=(W * PT, H * PT))
     cv.setTitle('Anteprima copertina')
@@ -2535,6 +2539,11 @@ def draw_preview(path, c, o, guides_page=True):
                 src = a.get('src', 'cover')
                 img = c.extra[src] if src in c.extra else (c.logo if src == 'logo' else c.img)
                 im, dx, dy, dw, dh = crop_for(img, w, h, a.get('fit', 'fill'), a.get('focus', (0.5, 0.5)))
+                if rapida:                  # anteprima dal vivo: l'immagine alla misura dello schermo (150 dpi)
+                    lato = max(1, round(max(dw, dh) / 25.4 * 150))
+                    if max(im.size) > lato * 1.2:
+                        k = lato / max(im.size)
+                        im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
                 cv.saveState()
                 pth = cv.beginPath()
                 if oval:
@@ -3334,7 +3343,22 @@ def main(args):
             c.extra[key].save(files[key], quality=93, dpi=c.extra[key].info.get('dpi', (300, 300)))
     write_idml(out, c, o, files)
     prev = base + '_copertina_anteprima.pdf'
-    draw_preview(prev, c, o)
+    vivo = bool(scelte.get('_vivo'))
+    draw_preview(prev, c, o, rapida=vivo)
+    if vivo:
+        # anteprima dal vivo: l'immagine da mostrare si fa qui, senza avviare un altro processo
+        import base64, pypdfium2 as pdfium
+        pdf = pdfium.PdfDocument(prev)
+        try:
+            pag = pdf[0]
+            k = 1400 / max(pag.get_width(), pag.get_height())
+            im = pag.render(scale=k).to_pil().convert('RGB')
+        finally:
+            pdf.close()
+        buf = io.BytesIO()
+        im.save(buf, 'JPEG', quality=82)
+        with open(base + '_anteprima_vivo.txt', 'w') as fh:
+            fh.write('data:image/jpeg;base64,' + base64.b64encode(buf.getvalue()).decode('ascii'))
     # testi scritti nella finestra senza un .txt: si salvano, così la prossima volta basta selezionarlo
     if typed and not txt_p:
         save_texts(base + '_testi_copertina.txt', texts)

@@ -639,8 +639,17 @@ async fn anteprima_copertina(
 }
 
 fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: &Path) -> Result<DalVivo, String> {
-    let r = esegui_in(motore, "copertina", file, scelte, dir, Some(dir))?;
-    let img = anteprime_di(motore, &r.anteprima, 1400).into_iter().next().map(|a| a.img).unwrap_or_default();
+    let mut scelte = scelte.clone();
+    scelte.insert("_vivo".into(), "1".into());
+    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir))?;
+    // l\u{2019}immagine la fa già Crea copertina (un processo solo); se manca, come prima
+    let pronta = std::fs::read_dir(dir).ok().and_then(|d| {
+        d.flatten().map(|e| e.path()).find(|p| p.to_string_lossy().ends_with("_anteprima_vivo.txt"))
+    });
+    let img = pronta
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .filter(|t| t.starts_with("data:image/"))
+        .unwrap_or_else(|| anteprime_di(motore, &r.anteprima, 1400).into_iter().next().map(|a| a.img).unwrap_or_default());
     if img.is_empty() {
         return Err("La copertina è pronta ma non riesco a mostrarne l\u{2019}anteprima.".into());
     }
