@@ -2228,11 +2228,17 @@ CMYK_NOTI = {(243, 238, 226): (3, 5, 12, 0), (246, 239, 224): (2, 5, 14, 0), (25
              (246, 242, 232): (2, 3, 8, 0)}
 
 
+PROFILI_CMYK = {'patinata': 'carta patinata, FOGRA39', 'usomano': 'carta uso mano, FOGRA47'}
+CMYK_SCELTI = {}     # colori scelti con il selettore: il loro CMYK vale così com'è (riempito da main)
+
+
 def to_cmyk(rgb, campitura=False):
-    """CMYK per la stampa. Testo quasi nero → solo nero (0/0/0/100), mai quadricromia; grandi campiture quasi
+    """CMYK per la stampa. Un colore scelto con il selettore tiene il CMYK scelto. Testo quasi nero → solo nero (0/0/0/100), mai quadricromia; grandi campiture quasi
     nere → nero ricco; grigi → solo nero; gli altri con una sostituzione parziale del nero e la copertura totale
     limitata (REGOLE['copertura_max']). Conversione senza profilo: da controllare in prova colore."""
     rgb = tuple(int(v) for v in rgb[:3])
+    if rgb in CMYK_SCELTI:
+        return CMYK_SCELTI[rgb]
     if rgb in CMYK_NOTI:
         return CMYK_NOTI[rgb]
     if min(rgb) >= 250:
@@ -2781,20 +2787,22 @@ def window_spec(which, files):
 
     # ---- 4. Colori
     hexmap = {k: hexs(v) for k, v in COLORI.items() if v}
+    # il selettore colore (passo 8): HEX e CMYK scelti, il nome nel rapporto per l'anteprima istantanea,
+    # la copertura d'inchiostro massima di ogni stampatore
+    copertura = {k: (REGOLE['copertura_tipografia'] if k == 'tipografia' else 240) for k in gabarit.STAMPE}
+    selettore = {'copertura': copertura, 'chiave_stampa': 'stampa'}
     colori = [
         sez('Colori della copertina'),
-        {'etichetta': 'Fondo', 'tipo': 'colore', 'chiave': 'colore',
-         'voci': [[k, v] for k, v in NOMI_COLORI.items()], 'colori': hexmap, 'chiave_hex': 'hex'},
-        {'etichetta': 'HEX del fondo', 'tipo': 'campo', 'chiave': 'hex', 'suggerimento': '#1F2A44',
-         'mostra_se': {'chiave': 'colore', 'valori': ['hex']}, 'chiave_colore_di': 'colore',
-         'aiuto': 'Premi Invio per vedere il colore'},
-        {'etichetta': 'Titolo', 'tipo': 'colore', 'chiave': 'colore_titolo', 'chiave_hex': 'hex_titolo',
-         'voci': [['auto', 'Automatico (adatto all’impaginazione)'], ['testo', 'Come gli altri testi'],
-                  ['tono', 'Tono su tono'], ['accento', 'Il colore dell’illustrazione'],
-                  ['genova', 'Blu di Genova'], ['rosso', 'Rosso classico'], ['hex', 'Personalizzato (HEX)']],
-         'colori': {'genova': hexs(GENOVA), 'rosso': hexs(ROSSO)}},
-        {'etichetta': 'HEX del titolo', 'tipo': 'campo', 'chiave': 'hex_titolo', 'suggerimento': '#7A1E28',
-         'mostra_se': {'chiave': 'colore_titolo', 'valori': ['hex']}, 'chiave_colore_di': 'colore_titolo'},
+        dict({'etichetta': 'Fondo', 'tipo': 'colore', 'chiave': 'colore',
+              'voci': [[k, v] for k, v in NOMI_COLORI.items()], 'colori': hexmap, 'chiave_hex': 'hex',
+              'nome_rapporto': 'Fondo'}, **selettore),
+        dict({'etichetta': 'Titolo', 'tipo': 'colore', 'chiave': 'colore_titolo', 'chiave_hex': 'hex_titolo',
+              'voci': [['auto', 'Automatico (adatto all’impaginazione)'], ['testo', 'Come gli altri testi'],
+                       ['tono', 'Tono su tono'], ['accento', 'Il colore dell’illustrazione'],
+                       ['genova', 'Blu di Genova'], ['rosso', 'Rosso classico'], ['hex', 'Personalizzato (HEX)']],
+              'colori': {'genova': hexs(GENOVA), 'rosso': hexs(ROSSO)}, 'nome_rapporto': 'Titolo'}, **selettore),
+        {'tipo': 'info', 'etichetta': 'Con + scegli un colore qualsiasi, in RGB, HSB, CMYK o Lab: il CMYK che vedi '
+                                      'è quello che finisce nell’IDML.', 'altezza': 2},
         {'tipo': 'info', 'etichetta': 'Tre colori al massimo: testo, fondo e un accento. «Automatico» li prende '
                                       'dall’immagine e dall’impaginazione; i testi piccoli restano in nero pieno.',
          'altezza': 2},
@@ -3102,6 +3110,13 @@ def main(args):
     # colore di fondo
     colore = scelte.get('colore', 'auto')
     bg = parse_hex(scelte.get('hex')) if colore == 'hex' else COLORI.get(colore)
+    # CMYK scelti con il selettore (profilo di stampa scritto nel rapporto)
+    CMYK_SCELTI.clear()
+    for k, chiave in (('hex', 'colore'), ('hex_titolo', 'colore_titolo')):
+        c = parse_hex(scelte.get(k)) if scelte.get(chiave) == 'hex' else None
+        v = re.findall(r'\d+(?:\.\d+)?', scelte.get('cmyk_' + k) or '')
+        if c and len(v) == 4:
+            CMYK_SCELTI[c] = tuple(max(0, min(100, int(round(float(x))))) for x in v)
     chosen = bg
     auto_name = ''
     duo_ink = None
@@ -3444,7 +3459,9 @@ def write_report(path, L):
         cm = to_cmyk(rgb, camp)
         R.append('  %-22s %s   C%d M%d Y%d K%d   (copertura %d%%)%s' % (
             name, hexs(rgb), cm[0], cm[1], cm[2], cm[3], sum(cm),
-            '  nero ricco: solo per le campiture' if camp and cm == REGOLE['nero_ricco'] else ''))
+            '  nero ricco: solo per le campiture' if camp and cm == REGOLE['nero_ricco'] else
+            ('  scelto con il selettore (%s)' % PROFILI_CMYK.get(L['scelte'].get('profilo_cmyk') or 'patinata', '')
+             if tuple(int(v) for v in rgb[:3]) in CMYK_SCELTI else '')))
     if L['auto_name']:
         R.append('  Fondo scelto dalla tavolozza: %s' % NOMI_COLORI[L['auto_name']].replace('Pastello – ', 'pastello '))
     R += ['  Testi piccoli in solo nero (K 100) o in bianco carta; copertura massima %d%%.' % REGOLE['copertura_max'],

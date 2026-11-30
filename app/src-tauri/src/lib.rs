@@ -441,6 +441,28 @@ async fn anteprime(app: tauri::AppHandle, percorso: String, lato: u32) -> Vec<An
     anteprime_di(&Motore::dell_app(&app), &percorso, lato)
 }
 
+/// Le tabelle di conversione del colore di un profilo di stampa, per il selettore colore (sRGB ↔ CMYK).
+/// Si calcolano una volta: poi l\u{2019}interfaccia le interpola mentre si trascinano gli slider.
+#[tauri::command]
+async fn tabelle_colore(app: tauri::AppHandle, profilo: String) -> Result<serde_json::Value, String> {
+    tabelle_colore_di(&Motore::dell_app(&app), &profilo)
+}
+
+fn tabelle_colore_di(motore: &Motore, profilo: &str) -> Result<serde_json::Value, String> {
+    if !["patinata", "usomano"].contains(&profilo) {
+        return Err("Profilo colore sconosciuto.".into());
+    }
+    let uscita = motore
+        .comando("colore_lut.py")?
+        .arg(profilo)
+        .output()
+        .map_err(|_| "Non riesco a preparare i colori di stampa. Riprova.".to_string())?;
+    if !uscita.status.success() {
+        return Err("Non riesco a leggere il profilo colore: l\u{2019}app sembra incompleta.".into());
+    }
+    serde_json::from_slice(&uscita.stdout).map_err(|_| "Non riesco a leggere il profilo colore.".to_string())
+}
+
 fn anteprime_di(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
     let Ok(mut c) = motore.comando("anteprima.py") else { return vec![] };
     let Ok(uscita) = c.arg(percorso).arg(lato.clamp(100, 2000).to_string()).output() else { return vec![] };
@@ -998,7 +1020,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -1030,6 +1052,16 @@ mod prove {
     }
     fn scelte_base() -> HashMap<String, String> {
         HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
+    }
+
+    #[test]
+    fn tabelle_del_colore_per_il_selettore() {
+        let t = tabelle_colore_di(&m(), "patinata").unwrap();
+        let n = t["n"].as_u64().unwrap() as usize;
+        assert_eq!(t["rgb_cmyk"].as_array().unwrap().len(), n * n * n * 4);
+        assert!(t["nome"].as_str().unwrap().contains("FOGRA39"));
+        assert!(tabelle_colore_di(&m(), "usomano").is_ok());
+        assert!(tabelle_colore_di(&m(), "../../qualcosa").is_err());
     }
 
     #[test]

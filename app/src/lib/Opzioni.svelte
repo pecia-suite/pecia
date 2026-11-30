@@ -1,5 +1,6 @@
 <script lang="ts">
   import { open as scegliFile } from '@tauri-apps/plugin-dialog';
+  import SelettoreColore from './SelettoreColore.svelte';
   // Disegna le opzioni di uno strumento a partire dal JSON di `--spec`.
   // Righe note: sezione, popup, campo, testo_lungo, spunte, info, file, colore, font, peso, immagine.
   // Ogni riga può avere `aiuto` e `mostra_se`. Le opzioni lunghe arrivano divise in `schede`.
@@ -20,6 +21,12 @@
     colori?: Record<string, string>;
     /** campo HEX: la riga colore a cui appartiene */
     chiave_colore_di?: string;
+    /** colore con il selettore: dove va l'HEX scelto, come si chiama nel rapporto (per l'anteprima istantanea),
+     *  la copertura d'inchiostro massima per ogni stampatore e la chiave dello stampatore */
+    chiave_hex?: string;
+    nome_rapporto?: string;
+    copertura?: Record<string, number>;
+    chiave_stampa?: string;
     /** font: i caratteri consigliati, a gruppi */
     consigliati?: [string, string[]][];
     /** peso: la chiave del carattere di cui mostrare gli stili; `auto` = etichetta della scelta automatica */
@@ -52,7 +59,17 @@
     caratteri?: Record<string, string[]>;
   };
 
-  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '' }: {
+  /** il legame con l'anteprima al centro, per il selettore colore */
+  export type LegameColore = {
+    /** i colori com'erano nell'ultima anteprima, per nome del rapporto (Fondo, Titolo…) */
+    resi: Record<string, string>;
+    /** mentre si trascina: ritocca l'anteprima dal colore di prima a questo (null: smetti) */
+    anteprima: (nome: string, hex: string | null) => void;
+    /** contagocce: il prossimo clic sull'anteprima dà il colore */
+    contagocce: (prendi: (hex: string) => void) => void;
+  };
+
+  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore }: {
     spec: Spec;
     scelte: Record<string, string>;
     pulsanteAttivo?: boolean;
@@ -61,7 +78,29 @@
     libreria?: { percorso: string; nome: string }[];
     /** il file già in uso (non si offre come secondo) */
     escludi?: string;
+    colore?: LegameColore;
   } = $props();
+
+  // ---- selettore colore: uno aperto alla volta
+  let selettoreDi = $state<string | null>(null);
+  const coloreAttuale = (r: Riga) => {
+    const v = scelte[r.chiave ?? ''];
+    if (v === 'hex' && hexValido(scelte[r.chiave_hex ?? ''])) return conCancelletto(scelte[r.chiave_hex!]);
+    return r.colori?.[v] ?? (r.nome_rapporto && colore?.resi[r.nome_rapporto]) ?? '#808080';
+  };
+  function apriSelettore(r: Riga) {
+    selettoreDi = selettoreDi === r.chiave ? null : (r.chiave ?? null);
+  }
+  function sceltaDalSelettore(r: Riga, hex: string, cmyk: string) {
+    scelte[r.chiave!] = 'hex';
+    scelte[r.chiave_hex!] = hex;
+    scelte['cmyk_' + r.chiave_hex] = cmyk;
+  }
+  function sceltaTinta(r: Riga, valore: string) {
+    scelte[r.chiave!] = valore;
+    if (r.chiave_hex) scelte['cmyk_' + r.chiave_hex] = '';
+    if (selettoreDi === r.chiave) selettoreDi = null;
+  }
 
   const IMMAGINI = ['jpg', 'jpeg', 'png', 'tif', 'tiff'];
   const tutte = $derived<Riga[]>(spec.schede ? spec.schede.flatMap((s) => s.righe) : (spec.righe ?? []));
@@ -265,19 +304,49 @@
                   style:background={r.colori?.[valore]}
                   title={nome}
                   aria-label={nome}
-                  onclick={() => (scelte[r.chiave!] = valore)}
+                  onclick={() => sceltaTinta(r, valore)}
                 ></button>
               {/each}
+              {#if r.chiave_hex}
+                <button
+                  class="tinta personale"
+                  class:scelta={scelte[r.chiave] === 'hex'}
+                  class:vuota={scelte[r.chiave] !== 'hex'}
+                  style:background={scelte[r.chiave] === 'hex' ? coloreAttuale(r) : undefined}
+                  title="Scegli un colore (RGB, HSB, CMYK, Lab)"
+                  aria-label="Scegli un colore"
+                  aria-expanded={selettoreDi === r.chiave}
+                  onclick={() => apriSelettore(r)}
+                >{scelte[r.chiave] === 'hex' ? '' : '+'}</button>
+              {/if}
             </div>
             <div class="gettoni">
-              {#each (r.voci ?? []).filter(([v]) => !r.colori?.[v]) as [valore, nome] (valore)}
-                <button class="gettone" class:scelta={scelte[r.chiave] === valore} onclick={() => (scelte[r.chiave!] = valore)}>
+              {#each (r.voci ?? []).filter(([v]) => !r.colori?.[v] && !(r.chiave_hex && v === 'hex')) as [valore, nome] (valore)}
+                <button class="gettone" class:scelta={scelte[r.chiave] === valore} onclick={() => sceltaTinta(r, valore)}>
                   {nome.replace(/\s*\(.*\)$/, '')}
                 </button>
               {/each}
             </div>
-            {#if r.colori?.[scelte[r.chiave]]}
+            {#if selettoreDi === r.chiave && r.chiave_hex}
+              {#key r.chiave}
+                <SelettoreColore
+                  valore={coloreAttuale(r)}
+                  cmyk={scelte[r.chiave] === 'hex' ? (scelte['cmyk_' + r.chiave_hex] ?? '') : ''}
+                  profilo={scelte.profilo_cmyk || 'patinata'}
+                  massimo={r.copertura?.[scelte[r.chiave_stampa ?? 'stampa'] ?? ''] ?? 300}
+                  onscelta={(h, c) => {
+                    sceltaDalSelettore(r, h, c);
+                    if (r.nome_rapporto) colore?.anteprima(r.nome_rapporto, h);
+                  }}
+                  onanteprima={r.nome_rapporto && colore ? (h) => colore.anteprima(r.nome_rapporto!, h) : undefined}
+                  oncontagocce={colore?.contagocce}
+                  onprofilo={(p) => (scelte.profilo_cmyk = p)}
+                />
+              {/key}
+            {:else if r.colori?.[scelte[r.chiave]]}
               <span class="aiuto">{(r.voci ?? []).find(([v]) => v === scelte[r.chiave!])?.[1]} · {r.colori[scelte[r.chiave]]}</span>
+            {:else if scelte[r.chiave] === 'hex' && r.chiave_hex}
+              <span class="aiuto">Personalizzato · {coloreAttuale(r)}{scelte['cmyk_' + r.chiave_hex] ? ' · CMYK ' + scelte['cmyk_' + r.chiave_hex].replaceAll(',', '/') : ''}</span>
             {/if}
           {:else if r.tipo === 'font'}
             <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
@@ -449,6 +518,18 @@
     border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.14);
     cursor: pointer;
+  }
+  .tinta.personale {
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    line-height: 1;
+    color: var(--testo);
+  }
+  .tinta.personale.vuota {
+    background: conic-gradient(#f55, #fd5, #5d6, #5cf, #75f, #f5c, #f55);
+    color: #fff;
+    text-shadow: 0 0 2px rgb(0 0 0 / 0.8);
   }
   .tinta.scelta {
     outline: 2px solid var(--testo);

@@ -5,7 +5,8 @@
   import { open as scegliFile } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { linguaDiSistema, testi, type Lingua } from '$lib/testi';
-  import Opzioni, { type Spec } from '$lib/Opzioni.svelte';
+  import Opzioni, { type Spec, type LegameColore } from '$lib/Opzioni.svelte';
+  import { aHex, daHex, ritocca } from '$lib/colore';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
   type Imp = { lingua: string; profilo: string; cartella: string; cartella_in_uso?: string };
@@ -289,12 +290,15 @@
       return;
     }
     vivoInCorso = true;
+    const partenza = performance.now();
     try {
       vivo = await invoke<{ img: string; rapporto: string }>('anteprima_copertina', {
         file: fileInUso ?? null,
         scelte: $state.snapshot(scelte),
       });
       vivoErrore = '';
+      // la copertina vera è arrivata: il ritocco istantaneo non serve più (se è stata chiesta dopo l'ultimo movimento)
+      if (ritocco && partenza > ritocco.quando) ritocco = null;
     } catch (e) {
       vivoErrore = String(e);
     } finally {
@@ -317,6 +321,77 @@
     vivoAttesa = setTimeout(aggiornaVivo, 600);
     return () => clearTimeout(vivoAttesa);
   });
+
+  // ---- selettore colore: anteprima istantanea e contagocce
+  // Mentre si trascina uno slider la copertina non si rifà: i pixel del colore di prima (letto dal rapporto
+  // dell'ultima anteprima) si spostano verso quello nuovo su una tela, a ogni fotogramma. Quando si lascia,
+  // le scelte cambiano e la copertina vera arriva come sempre.
+  const resi = $derived.by(() => {
+    const out: Record<string, string> = {};
+    for (const m of (vivo?.rapporto ?? '').matchAll(/^ {2}(\S[^#\n]*?)\s+(#[0-9A-F]{6})\s/gm)) out[m[1].trim()] = m[2];
+    return out;
+  });
+  let ritocco = $state<{ da: string; a: string; quando: number } | null>(null);
+  let tela = $state<HTMLCanvasElement | undefined>();
+  let sorgente: { src: string; dati: ImageData } | null = null;
+  let uscitaTela: ImageData | null = null;
+  async function datiDi(src: string): Promise<ImageData> {
+    if (sorgente?.src === src) return sorgente.dati;
+    const im = new Image();
+    im.src = src;
+    await im.decode();
+    const c = document.createElement('canvas');
+    c.width = im.naturalWidth;
+    c.height = im.naturalHeight;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(im, 0, 0);
+    sorgente = { src, dati: x.getImageData(0, 0, c.width, c.height) };
+    return sorgente.dati;
+  }
+  let fotogramma = 0;
+  $effect(() => {
+    const r = ritocco, v = vivo, c = tela;
+    if (!r || !v || !c) return;
+    cancelAnimationFrame(fotogramma);
+    fotogramma = requestAnimationFrame(async () => {
+      const s = await datiDi(v.img);
+      const da = daHex(r.da), a = daHex(r.a);
+      if (!da || !a) return;
+      if (c.width !== s.width || c.height !== s.height) {
+        c.width = s.width;
+        c.height = s.height;
+      }
+      const x = c.getContext('2d')!;
+      if (!uscitaTela || uscitaTela.width !== s.width || uscitaTela.height !== s.height) uscitaTela = x.createImageData(s.width, s.height);
+      ritocca(s, uscitaTela, da, a);
+      x.putImageData(uscitaTela, 0, 0);
+    });
+  });
+  let prendiColore = $state<((hex: string) => void) | null>(null);
+  const legameColore: LegameColore = {
+    get resi() {
+      return resi;
+    },
+    anteprima(nome, hex) {
+      const da = resi[nome];
+      ritocco = hex && da && vivo ? { da, a: hex, quando: performance.now() } : null;
+    },
+    contagocce(prendi) {
+      prendiColore = prendi;
+    },
+  };
+  async function clicAnteprima(e: MouseEvent) {
+    if (!prendiColore || !vivo) return;
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    const s = await datiDi(vivo.img);
+    const x = Math.min(s.width - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * s.width)));
+    const y = Math.min(s.height - 1, Math.max(0, Math.floor(((e.clientY - r.top) / r.height) * s.height)));
+    const i = (y * s.width + x) * 4;
+    const prendi = prendiColore;
+    prendiColore = null;
+    prendi(aHex([s.data[i], s.data[i + 1], s.data[i + 2]]));
+  }
 
   // ---- anteprima al centro: il file scelto, o quello che lo strumento ha prodotto
   // (un'immagine, la prima pagina di un PDF, le immagini di una cartella). Per il resto non si vede nulla.
@@ -466,7 +541,14 @@
           </div>
         {/if}
         {#if vivo}
-          <img class="copertina-vivo" class:sbiadita={vivoInCorso} src={vivo.img} alt={t.vivo_alt} />
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <div class="vivo-tela" class:contagocce={!!prendiColore} onclick={clicAnteprima}>
+            {#if ritocco}
+              <canvas class="copertina-vivo" bind:this={tela} aria-label={t.vivo_alt}></canvas>
+            {:else}
+              <img class="copertina-vivo" class:sbiadita={vivoInCorso} src={vivo.img} alt={t.vivo_alt} />
+            {/if}
+          </div>
         {:else if !vivoErrore}
           <div class="lavoro"><span class="rotella"></span><p class="aiuto">{t.vivo_prima}</p></div>
         {/if}
@@ -536,7 +618,7 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
       {:else if spec}
-        <Opzioni {spec} {libreria} escludi={scelto ?? ''} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} />
+        <Opzioni {spec} {libreria} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} />
         {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}
       {/if}
     {:else}
@@ -574,6 +656,8 @@
     {/if}
   </aside>
 </div>
+
+<svelte:window onkeydown={(e) => e.key === 'Escape' && prendiColore && (prendiColore = null)} />
 
 <style>
   .finestra {
@@ -1045,6 +1129,11 @@
     margin: 0 auto 18px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 28px rgba(0, 0, 0, 0.35);
     transition: opacity 0.2s;
+  }
+  .vivo-tela.contagocce .copertina-vivo {
+    cursor: crosshair;
+    outline: 2px solid var(--accento);
+    outline-offset: 3px;
   }
   .copertina-vivo.sbiadita {
     opacity: 0.75;

@@ -17,6 +17,8 @@ echo "== 4/5 Interfaccia (controllo del codice)"
 (cd app && npm run --silent check > /tmp/pecia-check.log 2>&1); r=$?
 tail -1 /tmp/pecia-check.log
 [ $r = 0 ] || { echo "L'interfaccia ha errori."; exit 1; }
+echo "   e i conti del selettore colore contro LittleCMS"
+prove/prova_colore.sh || exit 1
 echo "== 5/5 Il pacchetto Pecia.app su un «Mac nuovo»"
 if [ -d app/src-tauri/target/debug/bundle/macos/Pecia.app ]; then prove/prova_pacchetto.sh || exit 1
 else echo "  (saltata: Pecia.app non è stata costruita)"; fi
