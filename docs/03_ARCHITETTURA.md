@@ -1,6 +1,6 @@
 # Architettura
 
-*Ultimo aggiornamento: 29 novembre 2026*
+*Ultimo aggiornamento: 30 novembre 2026*
 
 Un'app leggera in Rust fa da regia; il lavoro pesante lo fanno gli script Python che già funzionano e Blender, entrambi invisibili all'utente.
 
@@ -27,7 +27,20 @@ Un'app leggera in Rust fa da regia; il lavoro pesante lo fanno gli script Python
 | 3D | Blender (GPL) scaricato dall'app al primo uso, versione fissa, avviato in background (`-b`) | Rifare un motore di resa è impensabile; usato come programma separato non vincola la licenza dell'app |
 | Grammatica | LanguageTool (LGPL-2.1) con il suo Java, scaricati con un clic, server locale avviato e fermato dall'app | Tutto in locale; stesso Java usato da EPUBCheck |
 | Anteprima stili | Da valutare: Typst (motore tipografico open source in Rust) o il motore web | Sillabazione e giustificazione credibili |
-| Sistemi | Mac per la 1.0; Windows e Linux dopo | Ogni sistema moltiplica le prove |
+| Sistemi | Mac per la 1.0; Windows e Linux dopo (Linux anche su computer vecchi, da chiavetta: vedi «Leggerezza e portabilità») | Ogni sistema moltiplica le prove |
+
+## Leggerezza e portabilità (requisito, 30/11/2026)
+
+Pecia deve restare scattante anche su un portatile vecchio con Linux avviato da una chiavetta. Linux arriva dopo la 1.0, ma le scelte di oggi non devono chiudere quella strada:
+- nel nucleo e nell'interfaccia niente che esista solo su macOS (percorsi, servizi di sistema); dove serve, una funzione per sistema;
+- il motore web del sistema (Tauri: WebKit su Mac, WebKitGTK su Linux) invece di un browser incluso;
+- gli script Python si avviano solo quando servono e finiscono subito; niente processi che restano accesi in sottofondo;
+- il Python incluso e le librerie vanno ridotti all'indispensabile (oggi ~170 MB): da misurare e tagliare prima della beta;
+- Blender e LanguageTool restano facoltativi: senza, il resto dell'app funziona uguale.
+
+## File di progetto `.pecia` (tappa 0.6)
+
+Un solo formato con un campo `tipo`: oggi `copertina` (le scelte salvate accanto a una copertina, per Modifica copertina), alla 0.6 `progetto` (libreria, cartelle, stato di ogni strumento, risultati). Il formato è JSON leggibile, con i percorsi relativi al progetto dove possibile; se servirà metterci dentro anteprime o file, diventerà un archivio zip con lo stesso JSON dentro. Le copertine salvate oggi diventeranno pezzi del progetto senza conversioni.
 
 ## Il ponte app ↔ strumenti (riuso di quello che esiste)
 
