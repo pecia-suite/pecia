@@ -9,27 +9,27 @@ Gli strumenti esistenti vengono da Pulisci 5.7 (azioni rapide del Finder, Python
 | Modulo | Strumento | Tappa | Profilo | Origine |
 | --- | --- | --- | --- | --- |
 | Testo | Pulisci | 0.1 | Tutti | esistente |
-| Testo | Conta parole | 0.1 (+ cartelle alla 0.5) | Tutti | esistente |
+| Testo | Conta parole | 0.1 (+ cartelle alla 0.6) | Tutti | esistente |
 | Testo | Confronta documenti | 0.1 | Editore | esistente |
 | Testo | Elenco correzioni | 0.1 | Editore, grafico | esistente |
 | Testo | Indice dei nomi | 0.1 | Editore, grafico | esistente |
 | Stampa | Controlla PDF | 0.2 | Editore, grafico | esistente |
 | Stampa | Gabarit copertina | 0.2 | Tutti | esistente |
 | Copertina | Crea copertina | 0.2 | Grafico, autore | esistente |
-| Stampa | Crea ebook | 0.2 (+ EPUBCheck alla 0.5) | Tutti | esistente |
+| Stampa | Crea ebook | 0.2 (+ EPUBCheck alla 0.6) | Tutti | esistente |
 | Immagini | Prepara immagini | 0.2 | Tutti | esistente, potenziato |
 | Immagini | Esporta per social e negozi | 0.2 | Tutti | nuovo, riusa i formati di Copertina 3D |
 | Copertina | Miniatura in negozio | 0.2 | Tutti | nuovo |
 | Copertina | Palette dalla copertina | 0.2 | Grafico | nuovo, riusa `sfondo_auto` |
-| Mockup | Mockup 2D | 0.3 | Tutti | esistente |
-| Mockup | Copertina 3D | 0.3 | Tutti | esistente (0.6) |
-| Testo | Pulisci → IDML | 0.4 | Editore, grafico | nuovo |
-| Testo | Libreria di stili | 0.4 | Editore, grafico | nuovo |
-| Testo | Controllo grammatica e stile (LanguageTool) | 0.5 | Tutti | nuovo |
-| Autori | Scheda per l'editore | 0.5 | Autore (e grafico, al contrario) | nuovo |
-| Autori | Calcolatore di stampa e royalty | 0.5 | Autore | nuovo |
-| Autori | Requisiti KDP e IngramSpark | 0.5 | Autore | nuovo, estende Controlla PDF |
-| Autori | Pagine iniziali e finali | 0.5 | Autore | nuovo |
+| Mockup | Mockup 2D | 0.4 | Tutti | esistente |
+| Mockup | Copertina 3D | 0.4 | Tutti | esistente (0.6) |
+| Testo | Pulisci → IDML | 0.5 | Editore, grafico | nuovo |
+| Testo | Libreria di stili | 0.5 | Editore, grafico | nuovo |
+| Testo | Controllo grammatica e stile (LanguageTool) | 0.6 | Tutti | nuovo |
+| Autori | Scheda per l'editore | 0.6 | Autore (e grafico, al contrario) | nuovo |
+| Autori | Calcolatore di stampa e royalty | 0.6 | Autore | nuovo |
+| Autori | Requisiti KDP e IngramSpark | 0.6 | Autore | nuovo, estende Controlla PDF |
+| Autori | Pagine iniziali e finali | 0.6 | Autore | nuovo |
 | — | Segnala un problema | 0.9 | Tutti | da Diagnosi per Claude, anonimo |
 | Stampa | Imposizione a segnature | dopo | Grafico | nuovo |
 | Copertina | Codice a barre ISBN | dopo | Autore, editore | nuovo |
@@ -42,10 +42,10 @@ Fuori dall'app: i profili e la convenzione legati a un editore reale (già resi 
 - **Pulisci** — manoscritto (.docx, .doc, .odt, .rtf, PDF con testo) → DOCX pulito con gli stili, rapporto, immagini estratte. Convenzioni: italiano editoriale, italiano leggero, inglese US, inglese UK. Nell'app: le uscite possibili diventano DOCX, IDML o entrambi. Oggi finestra e rapporto parlano solo di Affinity («prepara il manoscritto per Affinity», «dopo il Place in Affinity»): nell'app i testi diventano neutri (InDesign, Affinity e altri programmi). I profili sono generici («Italiano», «Italiano – Dizionario a voci»).
 - **Conta parole** — numeri per il preventivo: parole prima e dopo Pulisci, battute, pagine stimate in più formati, stato del manoscritto, conto con le tariffe. Da aggiungere: cartelle editoriali da 1800 battute in evidenza.
 - **Confronta documenti**, **Elenco correzioni**, **Indice dei nomi** — invariati; l'elenco correzioni si apre nell'anteprima dell'app invece che nel browser.
-- **Controlla PDF** — controlla già testo perso o spostato rispetto al DOCX, note, virgolette, righe lasche e strette, pagine bianche, multipli di 4/8/16, font non incorporati, immagini RGB o sotto 300 dpi, metadati, colophon con verifica della cifra dell'ISBN, confronto tra due versioni. È già il «preflight»: alla 0.5 si aggiungono LanguageTool e le regole di KDP e IngramSpark.
+- **Controlla PDF** — controlla già testo perso o spostato rispetto al DOCX, note, virgolette, righe lasche e strette, pagine bianche, multipli di 4/8/16, font non incorporati, immagini RGB o sotto 300 dpi, metadati, colophon con verifica della cifra dell'ISBN, confronto tra due versioni. È già il «preflight»: alla 0.6 si aggiungono LanguageTool e le regole di KDP e IngramSpark.
 - **Gabarit copertina** — misure ufficiali KDP, IngramSpark, Lulu e tipografia, brossura, alette, rigida, sovraccoperta. Nell'app: il calcolo del dorso è visibile anche da solo, senza immagine.
 - **Crea copertina** — copertina intera impostata da rifinire in Affinity. Alla 0.2 si riordinano le impaginazioni e i profili: vedi «Crea copertina: riordino» qui sotto.
-- **Crea ebook** — PDF finale → EPUB 3. Alla 0.5: validazione EPUBCheck prima di consegnare.
+- **Crea ebook** — PDF finale → EPUB 3. Alla 0.6: validazione EPUBCheck prima di consegnare.
 - **Mockup 2D** — doppie pagine del PDF impaginato. Invariato.
 - **Copertina 3D** — mockup realistici con Blender: 12 atmosfere, set completo con galleria, 4 livelli di qualità (lampo 20 s, bozza 1 min, buona 3 min, finale 10 min a scena), 8 formati (gallerie Fiverr e Reedsy, Instagram 4:5 e 3:4, quadrato, storie 9:16, Pinterest, anteprima link, 16:9), kit social, copertina rigida compatta stile self publishing. Nell'app: anteprima Lampo nel pannello e resa finale in coda.
 

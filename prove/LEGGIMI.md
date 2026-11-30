@@ -10,4 +10,4 @@ Prove automatiche di Pecia sui file inventati di `/esempi`. Le uscite vanno in `
 
 Da lanciare dopo ogni modifica: `prove/prova_tutto.sh`. Serve prima `app/python/prepara.sh` (una volta).
 
-**Non coperto**: il trascinamento dei file e l'aspetto grafico (vanno guardati a mano), la resa con Blender (arriva con la tappa 0.3).
+**Non coperto**: il trascinamento dei file e l'aspetto grafico (vanno guardati a mano), la resa con Blender (arriva con la tappa 0.4).

@@ -64,11 +64,11 @@ Non sono inclusi nel repository: l'app li scarica dal sito ufficiale quando serv
 
 | Componente | Licenza | Link | Cosa fa | Tappa |
 | --- | --- | --- | --- | --- |
-| Blender | GPL-2.0 o successiva | https://www.blender.org | Motore 3D invisibile per Copertina 3D | 0.3 |
-| Materiali, luci e oggetti di Poly Haven | CC0 | https://polyhaven.com | Superfici, pareti, luci e oggetti delle scene 3D | 0.3 |
-| LanguageTool | LGPL-2.1 | https://languagetool.org | Controllo di grammatica e stile, in locale | 0.5 |
-| Java (OpenJDK, distribuzione da scegliere) | da verificare | — | Serve a LanguageTool e a EPUBCheck | 0.5 |
-| EPUBCheck | BSD-3-Clause: **da verificare** | https://github.com/w3c/epubcheck | Validazione degli EPUB | 0.5 |
+| Blender | GPL-2.0 o successiva | https://www.blender.org | Motore 3D invisibile per Copertina 3D | 0.4 |
+| Materiali, luci e oggetti di Poly Haven | CC0 | https://polyhaven.com | Superfici, pareti, luci e oggetti delle scene 3D | 0.4 |
+| LanguageTool | LGPL-2.1 | https://languagetool.org | Controllo di grammatica e stile, in locale | 0.6 |
+| Java (OpenJDK, distribuzione da scegliere) | da verificare | — | Serve a LanguageTool e a EPUBCheck | 0.6 |
+| EPUBCheck | BSD-3-Clause: **da verificare** | https://github.com/w3c/epubcheck | Validazione degli EPUB | 0.6 |
 
 ## Materiale di Pecia
 

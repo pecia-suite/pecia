@@ -27,4 +27,10 @@ controlla '"${P[@]}" "$R/strumenti/anteprima.py" "$T/lavoro/libro_esempio.pdf" 2
 controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "l'app non si è modificata usandola"
 # l'unica cosa ammessa è la cache dell'elenco dei caratteri, nel posto standard del Mac per le cache
 controlla '[ -z "$(cd "$T/casa" && find . -type f ! -path "./Library/Caches/Pecia/*" ! -path "./.cache/pecia_caratteri.json")" ]' "nessun file nella cartella personale (solo la cache dei caratteri)"
+# peso dell'app di base: obiettivo massimo 100 MB, ideale sotto i 50 (docs/03_ARCHITETTURA.md, «Peso dell'app»).
+# Per ora è solo un avviso: la build di prova è più pesante di quella finale; alla tappa 0.3 diventa una regola.
+MB=$(( $(du -sk "$APP" | cut -f1) / 1024 ))
+if [ $MB -le 50 ]; then echo "  ok  peso: $MB MB (sotto i 50)"
+elif [ $MB -le 100 ]; then echo "  ok  peso: $MB MB (sotto i 100; ideale 50)"
+else echo "  avviso  peso: $MB MB, sopra l'obiettivo di 100 MB (da ridurre alla tappa 0.3)"; fi
 [ $ok = 1 ] && echo "Il pacchetto funziona da solo." || { echo "Il pacchetto ha un problema."; exit 1; }

@@ -38,9 +38,25 @@ Pecia deve restare scattante anche su un portatile vecchio con Linux avviato da 
 - il Python incluso e le librerie vanno ridotti all'indispensabile (oggi ~170 MB): da misurare e tagliare prima della beta;
 - Blender e LanguageTool restano facoltativi: senza, il resto dell'app funziona uguale.
 
-## File di progetto `.pecia` (tappa 0.6)
+## Peso dell'app (obiettivo del curatore, 30/11/2026)
 
-Un solo formato con un campo `tipo`: oggi `copertina` (le scelte salvate accanto a una copertina, per Modifica copertina), alla 0.6 `progetto` (libreria, cartelle, stato di ogni strumento, risultati). Il formato è JSON leggibile, con i percorsi relativi al progetto dove possibile; se servirà metterci dentro anteprime o file, diventerà un archivio zip con lo stesso JSON dentro. Le copertine salvate oggi diventeranno pezzi del progetto senza conversioni.
+**Massimo 100 MB** per l'app di base (senza Blender, LanguageTool e altri componenti scaricabili); **ideale sotto i 50 MB**. Riferimenti: i programmi della suite Affinity stanno intorno ai 100 MB; RapidRAW (Rust, stile Lightroom) intorno ai 10–20 MB.
+
+Dove va oggi (pacchetto di prova del 30/11/2026, 165 MB):
+
+| Parte | MB | Cosa si può fare |
+| --- | --- | --- |
+| Programma Rust (build di prova) | 33 | La build finale con ottimizzazioni e simboli tolti scende a circa 8–12 |
+| Interprete Python | 17 | Resta finché ci sono gli script |
+| Libreria standard di Python | ~23 | Togliere i pezzi mai usati (prove, tkinter, idlelib, ensurepip…) |
+| Librerie aggiunte | 94 | ~26 di doppioni compilati (`__pycache__` accanto ai sorgenti: ne basta uno); 4 librerie PDF con compiti simili (pdfminer, pdfplumber, pypdf, pypdfium2): ridurle a una o due; numpy (16) e cryptography (11) da verificare se servono davvero |
+| Script di Pecia | 5 | — |
+
+Strada: (1) pulizia senza riscrivere nulla, stima 60–70 MB; (2) togliere le librerie doppie, adattando gli script dove serve (è manutenzione, non riscrittura); (3) per scendere sotto i 50, portare in Rust le parti più pesanti, cominciando da quelle che fanno risparmiare di più (lettura di .docx e PDF, immagini). Una prova automatica misura il pacchetto e avvisa se supera l'obiettivo.
+
+## File di progetto `.pecia` (tappa 0.3)
+
+Un solo formato con un campo `tipo`: oggi `copertina` (le scelte salvate accanto a una copertina, per Modifica copertina), alla 0.3 `progetto` (libreria, cartelle, stato di ogni strumento, risultati). Il formato è JSON leggibile, con i percorsi relativi al progetto dove possibile; se servirà metterci dentro anteprime o file, diventerà un archivio zip con lo stesso JSON dentro. Le copertine salvate oggi diventeranno pezzi del progetto senza conversioni.
 
 ## Il ponte app ↔ strumenti (riuso di quello che esiste)
 

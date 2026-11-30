@@ -19,10 +19,10 @@
 | Dizionari genovesi (Frisoni 1910, Casaccia 1876) | Opere in pubblico dominio; verificare la trascrizione digitale usata | Pacchetto facoltativo dopo la 1.0 |
 | Copertine e interni dei clienti | Non distribuibili | Mai nel repository né negli esempi: demo con copertine e testi inventati |
 | Font | Nessun font incluso nell'app | L'interfaccia usa il font di sistema del Mac; gli strumenti usano i font già installati dall'utente. Gli esempi usano i font standard del PDF (Times, Helvetica), non incorporati |
-| Ricerca e installazione di font (tappa 0.4) | Solo font con licenza OFL, Apache 2.0 o UFL: liberi anche per uso commerciale | Vedi «Font: da dove scaricarli» qui sotto |
+| Ricerca e installazione di font (tappa 0.5) | Solo font con licenza OFL, Apache 2.0 o UFL: liberi anche per uso commerciale | Vedi «Font: da dove scaricarli» qui sotto |
 | Nomi e marchi (Adobe, InDesign, Affinity, Amazon KDP…) | Marchi altrui | Solo per indicare compatibilità, mai nel nome o nel logo dell'app |
 
-## Font: da dove scaricarli (proposta, da verificare alla tappa 0.4)
+## Font: da dove scaricarli (proposta, da verificare alla tappa 0.5)
 
 Richiesta: Pecia resta leggera e non include font. Gli strumenti usano quelli già installati sul Mac. Quando ne manca uno, l'app lo cerca e lo installa da una fonte di font gratuiti e liberi, anche per uso commerciale.
 
