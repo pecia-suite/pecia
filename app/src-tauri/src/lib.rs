@@ -116,6 +116,24 @@ fn strumento(nome: &str) -> Option<Strumento> {
             spec_col_file: true,
             ..base
         },
+        "palette" => Strumento {
+            script: "palette.py",
+            cartella: Some("Palette"),
+            estensioni: &["jpg", "jpeg", "png", "tif", "tiff", "webp", "pdf"],
+            rapporto: &["_palette.txt"],
+            tipo_sbagliato: "Palette dalla copertina lavora su un\u{2019}immagine o un PDF: scegli la copertina nella libreria.",
+            anteprima: "_palette.png",
+            ..base
+        },
+        "miniatura" => Strumento {
+            // crea da sé la cartella «<nome> – Miniatura»: con una copertina di Pecia legge le misure accanto al file
+            script: "miniatura.py",
+            estensioni: &["jpg", "jpeg", "png", "tif", "tiff", "webp", "pdf", "idml"],
+            rapporto: &["_miniatura.txt"],
+            tipo_sbagliato: "Miniatura in negozio lavora su un\u{2019}immagine o un PDF: scegli la copertina nella libreria.",
+            anteprima: "_vetrina.png",
+            ..base
+        },
         _ => return None,
     })
 }
@@ -839,6 +857,7 @@ fn esegui_in(
                 cartella.join(format!("{base}{}", s.anteprima))
             })
             .filter(|f| f.is_file())
+            .or_else(|| p.to_str().filter(|n| n.ends_with(s.anteprima)).map(PathBuf::from).filter(|f| f.is_file()))
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
@@ -1011,6 +1030,20 @@ mod prove {
     }
     fn scelte_base() -> HashMap<String, String> {
         HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
+    }
+
+    #[test]
+    fn palette_e_miniatura_dalla_copertina_d_esempio() {
+        let f = copia_di_lavoro("copertina_esempio.pdf");
+        let r = esegui_prova(&m(), "palette", &f, &HashMap::from([("colori".into(), "5".into())])).unwrap();
+        assert!(r.anteprima.ends_with("_palette.png"), "{}", r.anteprima);
+        assert!(r.rapporto.contains("PALETTE DALLA COPERTINA"));
+        assert!(Path::new(&r.cartella).join("copertina_esempio_palette_cmyk.ase").is_file());
+        let r = esegui_prova(&m(), "miniatura", &f, &HashMap::new()).unwrap();
+        assert!(r.anteprima.ends_with("_vetrina.png"), "{}", r.anteprima);
+        assert!(r.cartella.ends_with("copertina_esempio \u{2013} Miniatura"), "{}", r.cartella);
+        assert!(r.rapporto.contains("CONTROLLI"));
+        assert!(esegui_prova(&m(), "miniatura", &f.replace(".pdf", ".docx"), &HashMap::new()).is_err());
     }
 
     #[test]

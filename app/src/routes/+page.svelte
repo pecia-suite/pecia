@@ -80,6 +80,8 @@
       strumenti: [
         { id: 'copertina', nome: t.s_copertina, aiuto: t.s_copertina_aiuto, per: tutti },
         { id: 'modifica_copertina', nome: t.s_modifica_copertina, aiuto: t.s_modifica_copertina_aiuto, per: tutti },
+        { id: 'miniatura', nome: t.s_miniatura, aiuto: t.s_miniatura_aiuto, per: tutti },
+        { id: 'palette', nome: t.s_palette, aiuto: t.s_palette_aiuto, per: ['editore', 'grafico'] },
       ],
     },
     {

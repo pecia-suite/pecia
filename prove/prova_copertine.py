@@ -54,6 +54,24 @@ for fam, nome_fam, varianti in copertina.FAMIGLIE:
             ok += 1
             pagine.append((prev, '%s · %s · %s' % (nome_fam, nome_var, copertina.gabarit.STAMPE[stampa])))
 
+# Palette dalla copertina e Miniatura in negozio su due copertine appena fatte
+for cart in ('foto_vivo_kdp', 'illustrazione_vignetta_kdp'):
+    prev = os.path.join(U, cart, 'fronte_copertina_anteprima.pdf')
+    for script, uscita in (('palette.py', 'fronte_copertina_anteprima_palette.png'),
+                           ('miniatura.py', os.path.join('fronte – Miniatura', 'fronte_vetrina.png'))):
+        r = subprocess.run(PY + [os.path.join(R, 'strumenti', script), prev, '--scelte', 'colori=6'],
+                           capture_output=True, text=True)
+        atteso = os.path.join(U, cart, uscita)
+        if r.returncode or r.stdout.strip().splitlines()[-1] != atteso or not os.path.isfile(atteso):
+            errori.append('%s su %s: %s' % (script, cart, (r.stderr.strip().splitlines() or ['niente uscita'])[-1]))
+    rap = os.path.join(U, cart, 'fronte – Miniatura', 'fronte_miniatura.txt')
+    if os.path.isfile(rap) and 'il fronte esatto' not in open(rap, encoding='utf-8').read():
+        errori.append('miniatura.py su %s: il fronte non è ritagliato dalle misure' % cart)
+    ase = os.path.join(U, cart, 'fronte_copertina_anteprima_palette_rgb.ase')
+    if os.path.isfile(ase) and open(ase, 'rb').read(4) != b'ASEF':
+        errori.append('palette.py su %s: il file dei campioni non è un .ase' % cart)
+print('  Palette e Miniatura: provate su 2 copertine')
+
 # il provino: la prima pagina di ogni anteprima, con il nome sopra, in un solo PDF da sfogliare
 from pypdf import PdfReader, PdfWriter  # noqa: E402
 w = PdfWriter()

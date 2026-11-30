@@ -75,6 +75,11 @@ _prove*/
 *_ebook.txt
 *_copertina_ebook.jpg
 *_tela.png
+*– Palette/
+*– Miniatura/
+*_palette.png
+*_palette.txt
+*_palette_*.ase
 *_misure.txt
 # uscite delle prove automatiche
 /prove/uscite/

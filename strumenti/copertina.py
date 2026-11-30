@@ -3429,6 +3429,8 @@ def write_report(path, L):
                                                              ', dal PDF interno' if L['interior_p'] else ''),
          '  Dorso             %.2f mm   (%s)' % (g['spine'], g['spine_note']),
          '  File intero       %.2f × %.2f mm   (abbondanza/rimbocco compresi)' % (g['W'], g['H']),
+         '  Fronte            da %.2f a %.2f mm dal bordo sinistro del file' % next(
+             (x, x + w) for k, x, w in g['panels'] if k == 'front'),
          '  Margini dei testi almeno %.0f mm dal rifilo, %.1f mm dalle pieghe del dorso' % (
              max(REGOLE['taglio'], g['safe']), REGOLE['piega']),
          '  Testo sul dorso   %s' % ('dall’alto verso il basso (libro sdraiato col fronte in su: si legge dritto)'

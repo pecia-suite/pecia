@@ -4,6 +4,9 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 
 | Data | Decisione | Perché |
 | --- | --- | --- |
+| 2026-11-30 | Palette dalla copertina esporta i campioni in `.ase` (Adobe Swatch Exchange), uno RGB e uno CMYK, invece che dentro un IDML | Lo importano Affinity, InDesign e Illustrator senza aprire un documento; formato semplice e documentato |
+| 2026-11-30 | Miniatura in negozio: misure indicative 150 px (ricerca), 90 (telefono), 60 (consigliati); il titolo «si legge» con maiuscole di almeno 6 px, «a fatica» da 4 a 6; le copertine accanto sono inventate (forme e parole senza senso) | Le misure cambiano da negozio a negozio: servono ordini di grandezza, non pixel esatti; niente copertine vere nel programma |
+| 2026-11-30 | Crea copertina: ricolorazione automatica del disegno come spunta, spenta di partenza («Se non si legge sul fondo, rendilo nero o bianco da solo») | Scelta del curatore: dare la scelta, con il comportamento neutro come partenza |
 | 2026-11-30 | Famiglia Illustrazione neutra: fondo automatico = la carta del disegno (o bianco per i PNG trasparenti, o un tono dall'immagine per foto e dipinti); titolo nel tocco di colore del disegno se ce n'è uno solo; niente più tavolozza «medi» scelta dal titolo, autore in corsivo, «tono su tono» e ricolorazione automatica | Principio 8: di partenza il disegno resta com'è e i colori vengono dall'immagine, non da un gusto personale; le altre scelte restano disponibili nel pannello |
 | 2026-11-30 | Interfaccia in Svelte 5 + TypeScript, con SvelteKit in modalità statica (modello ufficiale di Tauri) | Leggera (si compila in poco codice), adatta ai pannelli, scritta bene dall'IA; il modello ufficiale evita configurazioni fatte a mano |
 | 2026-11-30 | Identificativo dell'app: `io.github.pecia-project.pecia` | Non dipende dal dominio, ancora da scegliere; cambiarlo dopo sposterebbe le impostazioni degli utenti |

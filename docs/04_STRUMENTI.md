@@ -100,9 +100,11 @@ Qualsiasi immagine nei formati delle piattaforme: social, gallerie come Fiverr e
 
 ### Miniatura in negozio
 Mostra la copertina a 150 px e alle misure dei negozi, accanto a copertine finte dello stesso genere: il titolo si legge? Dice se il contrasto o il corpo del titolo sono a rischio.
+**Fatto (passo 6 della 0.2)**, `strumenti/miniatura.py`: vetrina alla misura vera in pixel (ricerca su fondo bianco e in tema scuro a 150 px, telefono a 90, consigliati a 60, lettore in grigi a 150) tra copertine inventate (colori, forme e parole senza senso) di un genere a scelta. Controlli: contrasto generale a 150 px, bordi quasi bianchi (filetto consigliato da KDP per l'ebook) o quasi neri. Con una copertina fatta con Pecia (anteprima PDF, IDML o misure) ritaglia il fronte esatto e controlla il titolo: altezza delle maiuscole in pixel a 150 e 90 px (≥ 6 si legge, 4–6 a fatica, < 4 no) e contrasto col fondo (salvo quando il titolo sta sopra la foto). Uscite nella cartella «<nome> – Miniatura» accanto al file.
 
 ### Palette dalla copertina
 Colori principali con codici hex (e valori CMYK indicativi), riusando il calcolo in CIELAB già scritto per lo sfondo automatico. Esportabile come campioni nell'IDML.
+**Fatto (passo 6 della 0.2)**, `strumenti/palette.py`: i pixel si contano per fasce di colore in CIELAB, si scelgono dal più presente unendo i simili (ΔE < 14), gli accenti saturi entrano anche se piccoli e i colori di passaggio (bordi sfumati tra due colori) si scartano. Tavola PNG, rapporto con HEX, RGB, CMYK indicativo (copertura 240% stampa su richiesta o 300% tipografia), quota e testo che si legge sopra; campioni `.ase` in RGB e in CMYK, da importare in Affinity e InDesign (al posto dei campioni dentro l'IDML: vale per qualsiasi programma).
 
 ### Scheda per l'editore
 - Compilato in automatico dal manoscritto: titolo, autore, lingua, parole, battute, cartelle; struttura (parti, capitoli, livelli dei titoli); note e tipo; immagini e loro stato per la stampa; tabelle, citazioni, poesie, dialoghi, altre lingue; convenzioni usate (virgolette, trattini, corsivi).
