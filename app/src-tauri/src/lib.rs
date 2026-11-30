@@ -1063,6 +1063,59 @@ mod prove {
         HashMap::from([("profilo".into(), "Italiano".into()), ("convenzione".into(), "leggero".into())])
     }
 
+    /// Prova di chiusura della 0.2: il libro d\u{2019}esempio fa tutto il giro come lo farebbe il curatore dall\u{2019}app,
+    /// con i file in una sola cartella: controllo del PDF, gabarit, copertina (con un colore scelto dal selettore),
+    /// ebook con quella copertina, immagini per la stampa e per il web, palette, miniatura ed esportazione social.
+    #[test]
+    fn giro_completo_della_0_2_sul_libro_d_esempio() {
+        let d = cartella_nuova("giro-02").canonicalize().unwrap();
+        let doc = cartella_nuova("giro-02-doc");
+        let libro = d.join("libro_esempio.pdf");
+        let ms = d.join("manoscritto_esempio.docx");
+        std::fs::copy(esempio("libro_esempio.pdf"), &libro).unwrap();
+        std::fs::copy(esempio("manoscritto_esempio.docx"), &ms).unwrap();
+        let img = immagine_di_prova(&d, "fronte.jpg");
+        let (libro, ms) = (libro.to_string_lossy().into_owned(), ms.to_string_lossy().into_owned());
+        let prima = |p: &str| std::fs::read(p).unwrap();
+        let (b_libro, b_ms, b_img) = (prima(&libro), prima(&ms), prima(&img));
+
+        // 1. stampa: controllo del PDF e gabarit
+        let r = esegui(&m(), "controlla_pdf", &libro, &HashMap::new(), &doc).unwrap();
+        assert!(r.cartella.ends_with("libro_esempio \u{2013} Controllo"), "{}", r.cartella);
+        let r = esegui(&m(), "gabarit", &img, &scelte(&[("stampa", "kdp"), ("formato", "6x9"), ("pagine", "160")]), &doc).unwrap();
+        assert!(r.rapporto.contains("Dorso"), "{}", r.rapporto);
+        // 2. copertina dal PDF interno, con l'immagine e un fondo scelto con il selettore colore
+        let tab = tabelle_colore_di(&m(), "patinata").unwrap();
+        assert!(tab["nome"].as_str().unwrap().contains("FOGRA39"));
+        let sc = scelte(&[
+            ("stampa", "kdp"), ("formato", "dal-pdf"), ("pagine", "160"), ("titolo", "Il custode delle maree"),
+            ("autore", "Livia Arcangeli"), ("extra1", &img), ("img1", "copertina"), ("layout", "riquadro"),
+            ("colore", "hex"), ("hex", "#1F2A44"), ("cmyk_hex", "90,75,35,40"), ("profilo_cmyk", "patinata"),
+        ]);
+        let cop = esegui(&m(), "copertina", &libro, &sc, &doc).unwrap();
+        assert!(cop.cartella.ends_with("libro_esempio \u{2013} Copertina"), "{}", cop.cartella);
+        assert!(cop.rapporto.contains("scelto con il selettore"), "{}", cop.rapporto);
+        let anteprima = cop.anteprima.clone();
+        assert!(Path::new(&anteprima).is_file());
+        // 3. ebook con quella copertina
+        let r = esegui(&m(), "ebook", &libro, &scelte(&[("copertina", "scegli"), ("file_copertina", &anteprima), ("lingua", "it")]), &doc).unwrap();
+        assert!(r.uscita.ends_with(".epub") && Path::new(&r.uscita).is_file(), "{}", r.uscita);
+        // 4. immagini del manoscritto: stampa in CMYK con le didascalie, poi per il web
+        let r = esegui(&m(), "prepara_immagini", &ms, &scelte(&[("colore", "cmyk_patinata")]), &doc).unwrap();
+        assert!(Path::new(&r.uscita).join("didascalie.txt").is_file() && r.rapporto.contains("ISO Coated"), "{}", r.rapporto);
+        let r = esegui(&m(), "prepara_immagini", &ms, &scelte(&[("uscita", "web")]), &doc).unwrap();
+        assert!(r.uscita.ends_with("immagini web"), "{}", r.uscita);
+        // 5. dalla copertina: palette, miniatura (fronte esatto) e social
+        let r = esegui(&m(), "palette", &anteprima, &HashMap::new(), &doc).unwrap();
+        assert!(r.rapporto.contains("#"), "{}", r.rapporto);
+        let r = esegui(&m(), "miniatura", &anteprima, &HashMap::new(), &doc).unwrap();
+        assert!(r.rapporto.contains("il fronte esatto"), "{}", r.rapporto);
+        let r = esegui(&m(), "esporta_social", &anteprima, &HashMap::new(), &doc).unwrap();
+        assert!(Path::new(&r.cartella).join("fronte_storia_1080x1920.jpg").is_file(), "{}", r.cartella);
+        // i file di partenza non sono stati toccati
+        assert!(prima(&libro) == b_libro && prima(&ms) == b_ms && prima(&img) == b_img, "un file di partenza è cambiato");
+    }
+
     #[test]
     fn tabelle_del_colore_per_il_selettore() {
         let t = tabelle_colore_di(&m(), "patinata").unwrap();
