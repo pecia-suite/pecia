@@ -2722,10 +2722,13 @@ def window_spec(which, files):
                   'aiuto': 'Quale parte della foto resta quando va ritagliata'}]
     if mono:
         immagini.append({'etichetta': 'Colore del disegno', 'tipo': 'popup', 'chiave': 'inchiostro',
-                         'voci': [['originale', 'Com’è'], ['auto', 'Cambialo solo se non si legge'],
-                                  ['nero', 'Nero'], ['bianco', 'Bianco'], ['tono', 'Tono scuro del fondo'],
-                                  ['titolo', 'Come il titolo']], 'predefinito': 'originale',
+                         'voci': [['originale', 'Com’è'], ['nero', 'Nero'], ['bianco', 'Bianco'],
+                                  ['tono', 'Tono scuro del fondo'], ['titolo', 'Come il titolo']],
+                         'predefinito': 'originale',
                          'aiuto': 'Per i disegni a una tinta: i tocchi di colore restano'})
+        immagini.append({'tipo': 'spunte', 'chiave': 'inchiostro_auto', 'etichetta': '',
+                         'voci': [['si', 'Se non si legge sul fondo, rendilo nero o bianco da solo']],
+                         'mostra_se': {'chiave': 'inchiostro', 'valori': ['originale']}})
     if author_p:
         immagini.append({'etichetta': 'Foto dell’autore', 'tipo': 'popup', 'chiave': 'foto_autore',
                          'voci': [['bn', 'In bianco e nero'], ['originale', 'A colori, com’è']]})
@@ -3206,6 +3209,8 @@ def main(args):
 
     # colore delle illustrazioni a una tinta
     inch = scelte.get('inchiostro', 'originale')
+    if inch == 'originale' and 'si' in (scelte.get('inchiostro_auto') or '').split(','):
+        inch = 'auto'                                  # la spunta «rendilo nero o bianco da solo»
 
     def ink_for(info):
         if not info or not info.get('cut') or not info.get('mono'):
@@ -3217,8 +3222,8 @@ def main(args):
         if mode == 'originale':
             if poco:
                 note_art.append('Il disegno si legge poco su questo fondo: in «Immagini» scegli «Colore del disegno: '
-                                '%s», oppure un fondo più %s.' % (('Bianco', 'chiaro') if lum(under) < 0.25
-                                                                  else ('Nero', 'scuro')))
+                                '%s» (o spunta «rendilo nero o bianco da solo»), oppure un fondo più %s.'
+                                % (('Bianco', 'chiaro') if lum(under) < 0.25 else ('Nero', 'scuro')))
             return None
         if mode == 'auto':
             if not poco:

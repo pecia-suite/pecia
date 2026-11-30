@@ -1,6 +1,6 @@
 """Prova della famiglia Illustrazione di Crea copertina: le 4 varianti con 5 tipi di immagine (disegno a tratto
 su carta, tratto con un tocco di colore, illustrazione a colori su carta bianca, PNG trasparente, dipinto senza
-fondo uniforme), più tre scelte fatte a mano (fondo scelto, disegno ricolorato, scontorno spento).
+fondo uniforme), più quattro scelte fatte a mano (fondo scelto, disegno ricolorato, spunta «rendilo nero o bianco da solo», scontorno spento).
 Uso: prove/prova_illustrazione.sh  ·  Uscite in prove/uscite/illustrazione/ e un provino PDF da guardare.
 Le immagini sono inventate qui (nessun file di clienti).
 Per confrontare con un'altra versione dello script: PECIA_COPERTINA=/percorso/copertina.py e PECIA_USCITE=cartella."""
@@ -106,6 +106,7 @@ TESTI = {'titolo': 'Il custode delle maree', 'autore': 'Livia Arcangeli', 'edito
 CASI = [(v, nv, k, {}) for v, nv in VARIANTI for k in IMG]
 CASI += [('vignetta', 'Libera su fondo pieno', 'tratto', {'colore': 'blu'}),
          ('vignetta', 'Libera su fondo pieno', 'tratto', {'colore': 'blu', 'inchiostro': 'bianco'}),
+         ('vignetta', 'Libera su fondo pieno', 'tratto', {'colore': 'blu', 'inchiostro_auto': 'si'}),
          ('vignetta', 'Libera su fondo pieno', 'colori', {'scontorna': 'tieni', 'colore': 'salvia'})]
 ok, errori, pagine = 0, [], []
 for layout, nome_var, k, extra in CASI:
@@ -130,6 +131,8 @@ for layout, nome_var, k, extra in CASI:
         attese.append(('il colore della carta del disegno' in rap, 'il fondo non è la carta del disegno'))
     if extra == {'colore': 'blu'}:                      # niente ricolorazione da sola, ma l'avviso
         attese.append(('si legge poco' in rap and 'ricolorata in' not in rap, 'manca l’avviso del disegno illeggibile'))
+    if extra == {'colore': 'blu', 'inchiostro_auto': 'si'}:   # con la spunta diventa bianco da solo
+        attese.append(('ricolorata in' in rap and 'si legge poco' not in rap, 'la spunta non ricolora il disegno'))
     sbagli = [m for v, m in attese if not v]
     if sbagli:
         errori.append('%s / %s: %s' % (nome_var, k, '; '.join(sbagli)))
@@ -147,7 +150,7 @@ for i, (_, titolo) in enumerate(pagine):
 provino = os.path.join(U, 'provino_illustrazione.pdf')
 with open(provino, 'wb') as fh:
     w.write(fh)
-print('  %d copertine su %d (famiglia Illustrazione: 4 varianti × 5 immagini, più 3 scelte a mano)' % (ok, len(CASI)))
+print('  %d copertine su %d (famiglia Illustrazione: 4 varianti × 5 immagini, più 4 scelte a mano)' % (ok, len(CASI)))
 for e in errori:
     print('  NO  ' + e)
 print('  provino: ' + os.path.relpath(provino, R))
