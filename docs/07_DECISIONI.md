@@ -4,6 +4,7 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 
 | Data | Decisione | Perché |
 | --- | --- | --- |
+| 2026-11-30 | Famiglia Illustrazione neutra: fondo automatico = la carta del disegno (o bianco per i PNG trasparenti, o un tono dall'immagine per foto e dipinti); titolo nel tocco di colore del disegno se ce n'è uno solo; niente più tavolozza «medi» scelta dal titolo, autore in corsivo, «tono su tono» e ricolorazione automatica | Principio 8: di partenza il disegno resta com'è e i colori vengono dall'immagine, non da un gusto personale; le altre scelte restano disponibili nel pannello |
 | 2026-11-30 | Interfaccia in Svelte 5 + TypeScript, con SvelteKit in modalità statica (modello ufficiale di Tauri) | Leggera (si compila in poco codice), adatta ai pannelli, scritta bene dall'IA; il modello ufficiale evita configurazioni fatte a mano |
 | 2026-11-30 | Identificativo dell'app: `io.github.pecia-project.pecia` | Non dipende dal dominio, ancora da scegliere; cambiarlo dopo sposterebbe le impostazioni degli utenti |
 | 2026-11-30 | Lingua dell'interfaccia: segue quella del Mac (italiano se è italiano, altrimenti inglese); scelta manuale nelle impostazioni dell'app (tappa 0.1) | Chi ha il Mac in inglese ma lavora in italiano deve poter scegliere |

@@ -22,9 +22,10 @@ cornice, collana, fascia, tipografica, vignetta (illustrazione libera su fondo p
 biblioteca (doppio filetto e toni pastello, alla maniera delle collane letterarie italiane),
 bianca (carta bianca, testi a sinistra e un quadrato di colore, alla maniera dei progetti modernisti).
 
-Illustrazioni scontornate: un PNG trasparente si usa così com'è; un disegno su fondo bianco o uniforme
-(scansione, esportazione da Procreate) viene scontornato da solo. I disegni a una tinta si possono ricolorare
-(nero, bianco, tono scuro del fondo, colore del titolo) tenendo gli eventuali tocchi di colore.
+Illustrazioni: un PNG trasparente si usa così com'è; un disegno su fondo bianco o uniforme (scansione,
+esportazione da Procreate) viene staccato dal suo fondo, e con il fondo «Automatico» la copertina prende il colore
+della sua carta: di partenza il disegno resta com'è. Scontorno visibile e ricolorazione dei disegni a una tinta
+(nero, bianco, tono scuro del fondo, colore del titolo) sono scelte, non automatismi.
 
 Crea accanto all'immagine:
   <nome>_copertina.idml          da aprire in Affinity: livelli separati, cornici di testo, colori e stili
@@ -190,7 +191,6 @@ NOMI_COLORI = {'auto': 'Automatico (adatto all’impaginazione)', 'avorio': 'Avo
                'fucsia': 'Acceso – rosa elettrico', 'arancio': 'Acceso – arancio',
                'hex': 'Personalizzato (HEX qui sotto)'}
 PASTELLI = ['rosa_antico', 'paglia', 'salvia_chiaro', 'polvere', 'lilla', 'perla', 'pesca']
-MEDI = ['mattone', 'salvia', 'zucchero', 'lavanda', 'senape', 'rosa_antico', 'mattu']
 PIENI = ['blu', 'bordeaux', 'verde', 'petrolio', 'oltremare', 'mattone', 'ardesia']
 GENOVA = (30, 58, 100)
 ROSSO = (176, 36, 42)
@@ -209,7 +209,7 @@ RICETTE = {
     'collana': dict(t_max=32, t_min=16),
     'fascia': dict(t_max=34, t_min=18, t_righe=2),
     'tipografica': dict(t_max=58, t_min=24, t_righe=4, margine='ampio'),
-    'vignetta': dict(a_style='Italic', a_caps=False, a_tr=0, a_size=14, t_max=40, t_min=20),
+    'vignetta': dict(t_max=40, t_min=20),
     'biblioteca': dict(a_style='Italic', a_caps=False, a_tr=0, a_size=13, t_caps=True, t_tr=70, t_max=26, t_min=14,
                        t_righe=4),
     'bianca': dict(align='LeftAlign', a_caps=False, a_tr=0, a_size=15, t_tr=-10, t_max=44, t_min=22, t_righe=4,
@@ -617,8 +617,8 @@ def prepare_art(img, scontorna='auto'):
     n = max(1, int(op.sum()))
     # un colore «vero» è saturo e non troppo scuro (i bordi scuri e tinti di un fondo tolto non contano)
     colored = op & (hs[..., 1] > 0.38) & (hs[..., 2] > 0.38)
-    if info.get('keyed') and colored.sum():
-        kh = colorsys.rgb_to_hsv(*[v / 255 for v in info['keyed_bg']])[0]
+    kh, ks, _ = colorsys.rgb_to_hsv(*[v / 255 for v in info.get('keyed_bg', (255, 255, 255))])
+    if info.get('keyed') and colored.sum() and ks > 0.12:  # una carta bianca o grigia non ha tinta: niente da escludere
         dh = np.abs(hs[..., 0] - kh)
         colored &= np.minimum(dh, 1 - dh) > 0.06          # la tinta del fondo tolto non è un accento
     frac = colored.sum() / n
@@ -626,9 +626,16 @@ def prepare_art(img, scontorna='auto'):
     if colored.sum() > 10:
         info['main'] = _dominant(rgb[colored], hs[..., 0][colored])
     if info['cut']:
+        # un tratto con un solo colore (una tinta, anche se riempie molto rispetto a linee sottili) è un disegno a
+        # una tinta con un tocco di colore; più tinte diverse fanno un'illustrazione a colori
+        una_tinta = False
+        if info['main']:
+            mh = colorsys.rgb_to_hsv(*[v / 255 for v in info['main']])[0]
+            dh = np.abs(hs[..., 0][colored] - mh)
+            una_tinta = float((np.minimum(dh, 1 - dh) < 0.06).mean()) > 0.85
         if frac < 0.015:
             info['mono'] = True
-        elif frac < 0.35:
+        elif frac < 0.35 or (una_tinta and frac < 0.6):
             info['mono'] = True
             info['accent'] = info['main']
         neutral = op & ~colored
@@ -2705,17 +2712,20 @@ def window_spec(which, files):
                      'aiuto': 'Un’illustrazione per la quarta, la foto dell’autore, il logo… (fino a 4)'})
     immagini += [sez('Come usarle'),
                  {'etichetta': 'Fondo dei disegni', 'tipo': 'popup', 'chiave': 'scontorna',
-                  'voci': [['auto', 'Toglilo se è uniforme (disegni, scansioni)'],
-                           ['tieni', 'Tienilo (foto e dipinti)'], ['togli', 'Toglilo sempre']]},
+                  'voci': [['auto', 'Staccalo se è uniforme (disegni, scansioni)'],
+                           ['tieni', 'Tienilo (foto e dipinti)'], ['togli', 'Staccalo sempre']],
+                  'aiuto': 'Con il fondo «Automatico» la copertina prende il colore della carta del disegno; '
+                           'con un altro fondo il disegno resta scontornato sopra'},
                  {'etichetta': 'Inquadratura', 'tipo': 'popup', 'chiave': 'focus',
                   'voci': [['centro', 'Al centro'], ['alto', 'Tieni la parte alta'], ['basso', 'Tieni la parte bassa'],
                            ['sinistra', 'Tieni il lato sinistro'], ['destra', 'Tieni il lato destro']],
                   'aiuto': 'Quale parte della foto resta quando va ritagliata'}]
     if mono:
         immagini.append({'etichetta': 'Colore del disegno', 'tipo': 'popup', 'chiave': 'inchiostro',
-                         'voci': [['auto', 'Automatico (cambia solo se non si legge)'], ['originale', 'Originale'],
+                         'voci': [['originale', 'Com’è'], ['auto', 'Cambialo solo se non si legge'],
                                   ['nero', 'Nero'], ['bianco', 'Bianco'], ['tono', 'Tono scuro del fondo'],
-                                  ['titolo', 'Come il titolo']]})
+                                  ['titolo', 'Come il titolo']], 'predefinito': 'originale',
+                         'aiuto': 'Per i disegni a una tinta: i tocchi di colore restano'})
     if author_p:
         immagini.append({'etichetta': 'Foto dell’autore', 'tipo': 'popup', 'chiave': 'foto_autore',
                          'voci': [['bn', 'In bianco e nero'], ['originale', 'A colori, com’è']]})
@@ -2919,7 +2929,7 @@ def window_spec_vecchia(which, files):
              'voci': [['auto', 'Automatico: toglie il fondo uniforme dei disegni'],
                       ['tieni', 'Tienilo (è una foto o un dipinto)'], ['togli', 'Toglilo comunque']]},
             {'etichetta': 'Colore illustrazione', 'tipo': 'popup', 'chiave': 'inchiostro',
-             'voci': [['auto', 'Automatico (cambia solo se non si legge)'], ['originale', 'Originale'],
+             'voci': [['originale', 'Originale'], ['auto', 'Cambialo solo se non si legge'],
                       ['nero', 'Nero'], ['bianco', 'Bianco'], ['tono', 'Tono scuro del fondo'],
                       ['titolo', 'Come il titolo']]},
             {'etichetta': 'Testi e illustrazione', 'tipo': 'popup', 'chiave': 'posizione',
@@ -3120,16 +3130,18 @@ def main(args):
         elif layout == 'stirata' and cover_img is not None:
             bg = None                                  # dal colore della parte stirata, più sotto
         elif cut:
-            if art.get('accent'):                     # disegno nero con un tocco di colore: carta bianca
+            # colori presi dall'immagine (docs/04_STRUMENTI.md, passo 5 della 0.2): un disegno su carta tiene la
+            # sua carta, così resta com'è; un PNG trasparente va su carta bianca
+            if art.get('keyed'):
+                bg = tuple(art['keyed_bg'])
+                note_art.append('Fondo: il colore della carta del disegno (%s). Scegline un altro in «Colori» e il '
+                                'disegno viene scontornato.' % hexs(bg))
+            else:
                 bg = COLORI['bianco']
-            elif art.get('mono'):
-                auto_name = pick_by_title(MEDI if layout in ('vignetta', 'classica_illustrata', 'oggetto', 'tondo')
-                                          else PASTELLI, titolo_doc)
-                bg = COLORI[auto_name]
-            else:                                    # illustrazione a colori: carta calda
-                bg = COLORI['avorio']
-        elif layout in ('oggetto', 'tondo', 'verticale'):
-            auto_name = pick_by_title(MEDI if layout != 'verticale' else PASTELLI + ['bianco'], titolo_doc)
+        elif layout in ('oggetto', 'tondo') and cover_img is not None:
+            bg = auto_color(cover_img, layout)
+        elif layout == 'verticale':
+            auto_name = pick_by_title(PASTELLI + ['bianco'], titolo_doc)
             bg = COLORI[auto_name]
         else:
             bg = auto_color(cover_img, layout) if cover_img is not None else COLORI['avorio']
@@ -3159,12 +3171,10 @@ def main(args):
     accent = art.get('accent') or (art2 or {}).get('accent')
     ct = scelte.get('colore_titolo', 'auto')
     if ct == 'auto':
-        if layout in ('vignetta', 'oggetto', 'tondo'):
-            ct = 'accento' if accent else ('tono' if colorsys.rgb_to_hsv(*[v / 255 for v in bg])[1] > 0.12 else 'testo')
+        if layout in ('vignetta', 'oggetto', 'tondo') or layout in CLASSICHE:
+            ct = 'accento' if accent else 'testo'      # il tocco di colore del disegno, se c'è
         elif layout == 'bianca':
             ct = 'accento' if accent else 'rosso'
-        elif layout in CLASSICHE:
-            ct = 'accento' if accent else 'testo'
         elif layout == 'bicromia':
             ct = 'bicromia'
         else:
@@ -3192,19 +3202,26 @@ def main(args):
                         % (hexs(title), hexs(surface), contrast(title, surface)))
     disco = None
     if layout == 'tondo':
-        disco = accent if accent else tone_of(bg, 1.5)
+        disco = tone_of(bg, 1.25 if cut else 1.5)    # sotto un disegno: un tono appena più scuro del fondo
 
     # colore delle illustrazioni a una tinta
-    inch = scelte.get('inchiostro', 'auto')
+    inch = scelte.get('inchiostro', 'originale')
 
     def ink_for(info):
         if not info or not info.get('cut') or not info.get('mono'):
             return None
+        src = info.get('ink') or (20, 20, 20)
+        under = disco if (layout == 'tondo' and info is art) else bg
+        poco = contrast(src, under) < 2.6
         mode = inch
+        if mode == 'originale':
+            if poco:
+                note_art.append('Il disegno si legge poco su questo fondo: in «Immagini» scegli «Colore del disegno: '
+                                '%s», oppure un fondo più %s.' % (('Bianco', 'chiaro') if lum(under) < 0.25
+                                                                  else ('Nero', 'scuro')))
+            return None
         if mode == 'auto':
-            src = info.get('ink') or (20, 20, 20)
-            under = disco if (layout == 'tondo' and info is art) else bg
-            if contrast(src, under) >= 2.6:
+            if not poco:
                 return None
             mode = 'bianco' if lum(under) < 0.25 else 'nero'
         return {'nero': (24, 22, 22), 'bianco': (250, 249, 245), 'tono': tone_of(bg, 3.0),

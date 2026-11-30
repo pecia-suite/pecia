@@ -7,6 +7,8 @@ echo "== 1/5 Strumenti di testo sugli esempi"
 prove/prova_testo.sh || exit 1
 echo "== 2/5 Crea copertina: ogni famiglia con ogni stampatore (circa un minuto)"
 prove/prova_copertine.sh || exit 1
+echo "   e la famiglia Illustrazione con disegni, tocchi di colore e PNG trasparenti"
+prove/prova_illustrazione.sh || exit 1
 echo "== 3/5 Il ponte (nucleo in Rust)"
 (cd app/src-tauri && cargo test --lib > /tmp/pecia-cargo.log 2>&1); r=$?
 grep -E "^test |test result" /tmp/pecia-cargo.log
