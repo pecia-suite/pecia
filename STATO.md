@@ -4,13 +4,13 @@
 
 ## Adesso
 
-- **Tappa**: 0.1 · Il guscio (in corso, passo 6 di 7 fatto)
-- **Ultimo passo fatto** (30/11/2026): gli altri strumenti di testo sono nell'app. **Confronta documenti** (scegli un .docx nella libreria; il secondo si sceglie dal menu, che offre i file della libreria o «Un altro file dal Mac…»), **Elenco correzioni** (un PDF con commenti → lista da spuntare) e **Indice dei nomi** (PDF impaginato; secondo giro con l'elenco di voci ripulito). Ognuno lavora su copie e mette i risultati in una cartella nuova accanto al file («… – Confronto», «… – Correzioni», «… – Indice dei nomi»); il rapporto compare nell'anteprima. Gli script non sono stati toccati: questi tre prendono i file come argomenti, così le loro opzioni sono descritte nel nucleo
-- **Prove**: `prove/prova_tutto.sh` passa (16 prove del ponte: 3 nuove per Confronta, Correzioni e Indice, con PDF di prova costruiti al volo). Non provato: l'aspetto del selettore «Scegli…» a occhio, e Correzioni su PDF annotati con Anteprima/Acrobat veri (solo evidenziazione di prova)
-- **Problemi aperti**: (1) solo Apple Silicon: per i Mac Intel serve un secondo Python, prima della beta; (2) l'app pesa ~170 MB (si può togliere il sorgente .py della libreria standard, più avanti); (3) il vecchio `dizionari/parole.txt` dentro l'app resta letto (vuoto nel repository); (4) i profili filtrano solo gli strumenti di testo; (5) da ricordare: principio 8 «Professionale e universale»; testi di Pulisci da rendere neutri rispetto ad Affinity (passo 7); nomi di stile neutri alla 0.4; altre lingue alla 0.5; il rapporto di Indice e Correzioni cita ancora Affinity (passo 7); i testi delle opzioni dei nuovi strumenti sono solo in italiano (come quelli di Pulisci)
-- **Prossimo passo**: passo 7, pacchetto Pecia.app e prova finale della tappa 0.1; testi di Pulisci (e dei nuovi strumenti) resi neutri rispetto ad Affinity: «InDesign, Affinity e altri programmi»
-- **Modello per la prossima sessione**: Sonnet, effort medio (`/model sonnet`, `/effort medium`): testi e prove
-- **Da provare**: (a) `cd ~/Progetti/Pecia/app && npm run tauri dev`. (b) ⚙ → profilo «Tutti gli strumenti». (c) Trascina due .docx (per esempio l'esempio e il suo «_pulito»), scegli il primo, apri Confronta documenti, scegli il secondo dal menu (compaiono i file della libreria), premi Confronta: nell'anteprima l'elenco delle differenze. (d) Trascina un PDF con commenti fatti con Anteprima, apri Elenco correzioni: deve comparire la lista; premi «Mostra nel Finder» e apri il file .html. (e) Trascina un PDF impaginato, apri Indice dei nomi, premi Crea l'indice: poi ripulisci il file «…_indice_voci.txt» e rilancia scegliendolo
+- **Tappa**: 0.1 · Il guscio (tutti i 7 passi fatti; manca solo la tua prova a mano per chiuderla)
+- **Ultimo passo fatto** (30/11/2026): passo 7. I testi dei rapporti e delle finestre di Pulisci, Elenco correzioni e Indice dei nomi non parlano più solo di Affinity: dicono «InDesign, Affinity e altri programmi» / «programma di impaginazione». Tolta la riga sullo script «Unifica stili dopo il Place» (non è in Pecia): ora c'è una spiegazione generale su come sostituire le copie numerate degli stili. Pecia.app ricostruita
+- **Prove**: `prove/prova_tutto.sh` passa (strumenti, 16 prove del ponte, interfaccia, pacchetto su «Mac nuovo»). Non provato: l'app su un altro Mac o utente veri; il trascinamento e l'aspetto delle schermate a occhio
+- **Problemi aperti**: (1) solo Apple Silicon: per i Mac Intel serve un secondo Python, prima della beta; (2) l'app pesa ~170 MB; (3) il vecchio `dizionari/parole.txt` dentro l'app resta letto (vuoto nel repository); (4) i profili filtrano solo gli strumenti di testo; (5) UX della scelta dei file da migliorare (in roadmap «Dopo la 1.0», n. 11); (6) nomi di stile neutri alla 0.4; altre lingue alla 0.5
+- **Prossimo passo**: chiudere la 0.1 con la tua prova a mano (sotto). Poi tappa 0.2 · Stampa e immagini: primo passo da pianificare (Controlla PDF, Prepara immagini, Gabarit) leggendo `docs/04_STRUMENTI.md`
+- **Modello per la prossima sessione**: Opus, effort alto (`/model opus`, `/effort high`) per pianificare la 0.2 (ragionamento su regole di stampa); poi Sonnet per l'interfaccia
+- **Da provare** (prova di chiusura della 0.1): (a) apri `app/src-tauri/target/debug/bundle/macos/Pecia.app` (clic destro → Apri). (b) Primo avvio: scegli un profilo. (c) Trascina l'esempio, premi Pulisci: nel rapporto non devono esserci riferimenti solo ad Affinity. (d) Conta parole, Confronta (con il secondo dalla libreria), Elenco correzioni e Indice dei nomi come in «Da provare» del passo 6. (e) Se tutto va, dimmelo e segno la 0.1 come fatta
 
 ### Piano della tappa 0.1 (un passo per sessione)
 1. ✅ Guscio: finestra Tauri + Svelte con i tre pannelli, palette, testi IT/EN
@@ -19,7 +19,7 @@
 4. ✅ Python incluso: uv dentro l'app, Python e librerie preparati al primo avvio; prova su un utente del Mac che non ha mai visto gli script
 5. ✅ Primo avvio: scelta del profilo (autore, editore, grafico, tutto) e impostazioni (lingua dell'interfaccia, cartella personale)
 6. ✅ Gli altri strumenti di testo: Conta parole, Confronta documenti, Elenco correzioni, Indice dei nomi, con le prove in `/prove`
-7. Pacchetto Pecia.app e prova finale; testi di Pulisci resi neutri rispetto ad Affinity
+7. ✅ Pacchetto Pecia.app e prova finale; testi di Pulisci resi neutri rispetto ad Affinity
 
 ### Cosa è rimasto fuori da /strumenti
 Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modificata. Restano fuori: appunti e stato di lavoro di Pulisci (citano lavori veri), file di costruzione di una copertina di un cliente, un profilo di editore reale, il genovese (pacchetto facoltativo dopo la 1.0), gli script Affinity, le azioni rapide del Finder con l'installatore.
@@ -29,7 +29,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 | Tappa | Stato |
 | --- | --- |
 | 0 · Preparazione | fatta (29/11/2026) |
-| 0.1 · Il guscio | in corso |
+| 0.1 · Il guscio | fatta, da provare a mano |
 | 0.2 · Stampa e immagini | da fare |
 | 0.3 · Mockup | da fare |
 | 0.4 · IDML e stili | da fare |
@@ -40,6 +40,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 ## Diario
 
 <!-- Una riga per sessione, la più recente in alto: data · cosa è stato fatto · cosa provare -->
+- 2026-11-30 · Tappa 0.1 passo 7: testi neutri rispetto ad Affinity, app ricostruita, tutte le prove passano · prova a mano di chiusura
 - 2026-11-30 · Tappa 0.1 passo 6: Confronta documenti, Elenco correzioni, Indice dei nomi dentro l'app, con prove · seguire «Da provare»
 - 2026-11-30 · Tappa 0.1 passo 5: benvenuto con scelta del profilo, impostazioni (lingua, profilo, cartella personale), parole personali fuori dall'app · aprire l'app e seguire «Da provare»
 - 2026-11-30 · Tappa 0.1 passo 4: Python 3.13 con le librerie dentro Pecia.app, niente uv per l'utente; prova del pacchetto su «Mac nuovo» · Pecia.app su un altro Mac o utente

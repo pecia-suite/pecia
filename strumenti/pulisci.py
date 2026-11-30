@@ -4,7 +4,7 @@
 # dependencies = ["lxml", "pdfplumber", "pypdf"]
 # ///
 """
-Pulisci – prepara un manoscritto Word per l'importazione in Affinity.
+Pulisci – prepara un manoscritto Word per l'importazione in InDesign, Affinity o altri programmi di impaginazione.
 
 Uso:  pulisci.py MANOSCRITTO.docx|.doc|.pdf [PROFILO.json] [CARTELLA_USCITA] [--scelte "chiave=valore<TAB>…"]
       pulisci.py --spec   (la finestra delle scelte, in JSON)
@@ -1947,23 +1947,21 @@ def write_report(path, v):
         L.append('Ho trovato due livelli di titolo: i titoli grandi delle sezioni sono in «%s», quelli dei '
                  'capitoli/articoli in «%s».' % (names['titolo_parte'], names['titolo']))
         if profile.get('_titolo_parte_nuovo'):
-            L.append('«%s» non c’è nel template: al Place arriva come stile nuovo. Definiscilo una volta '
+            L.append('«%s» non c’è nel template: all’importazione arriva come stile nuovo. Definiscilo una volta '
                      'nel template (o sostituiscilo con lo stile che usi per le parti).' % names['titolo_parte'])
     if 'frontespizio riconosciuto' in log.com:
         L.append('Frontespizio riconosciuto all’inizio (autore, titolo, sottotitolo): se lo componi a parte,'
-                 ' taglia quelle righe in Affinity.')
+                 ' taglia quelle righe nel programma di impaginazione.')
     L.append('')
     L += text_report(v.get('text_res'))
     L += page_estimate(v)
-    L.append('== PRIMA DEL PLACE')
+    L.append('== PRIMA DI IMPORTARE')
     L.append('In Word: leggi i commenti, accetta o rifiuta le revisioni, poi elimina tutti i commenti.')
     L.append('Il file da importare non deve avere né revisioni aperte né commenti.')
     L.append('')
-    L.append('== DOPO IL PLACE IN AFFINITY')
-    L.append('Affinity crea una copia numerata di ogni stile (es. «Corpo 1»). Più veloce: lancia lo script')
-    L.append('«Unifica stili dopo il Place» dal pannello Scripts di Affinity: le sistema tutte in un passo.')
-    L.append('A mano: con Edit → Find → Find…,')
-    L.append('ingranaggio → Paragraph Style / Character Style, sostituisci ogni copia con l’originale:')
+    L.append('== DOPO L’IMPORTAZIONE')
+    L.append('Se il programma crea una copia numerata di uno stile (es. «Corpo 1»), sostituiscila con l’originale')
+    L.append('usando la ricerca per stili (in InDesign: Trova/Cambia → Stile di paragrafo; in Affinity: Modifica → Trova):')
     used = [names[k] for k, _ in wr.used_styles.most_common()
             if k != 'note' and not (k == 'titolo_parte' and profile.get('_titolo_parte_nuovo'))]
     for name in sorted(set(used)):
@@ -1975,7 +1973,7 @@ def write_report(path, v):
     if wr.used_nome:
         L.append('   [ ] %s N  →  %s   (stile di carattere)' % (names['nome_voce'], names['nome_voce']))
     L.append('Le note non vanno sostituite: prendono da sole lo stile delle note impostato nel template.')
-    L.append('Poi elimina le copie rimaste dal pannello Text Styles.')
+    L.append('Poi elimina le copie rimaste dal pannello degli stili.')
     L.append('')
     if v['images']:
         L.append('== IMMAGINI')
@@ -2004,11 +2002,11 @@ def window_spec():
         if os.path.isdir(pdir) else []
     return {
         'titolo': 'Pulisci', 'bottone': 'Pulisci',
-        'testo': 'Prepara il manoscritto per Affinity.',
+        'testo': 'Prepara il manoscritto per InDesign, Affinity e altri programmi.',
         'righe': [
             {'tipo': 'sezione', 'etichetta': 'Libro'},
             {'etichetta': 'Template (stili)', 'tipo': 'popup', 'chiave': 'profilo', 'voci': [[p, p] for p in profs],
-             'aiuto': 'I nomi degli stili del template di Affinity in cui importerai il .docx'},
+             'aiuto': 'I nomi degli stili del template in cui importerai il .docx'},
             {'etichetta': 'Lingua e convenzione', 'tipo': 'popup', 'chiave': 'convenzione',
              'voci': [[k, v['nome']] for k, v in CONVENZIONI.items()]},
             {'tipo': 'sezione', 'etichetta': 'Correzioni'},

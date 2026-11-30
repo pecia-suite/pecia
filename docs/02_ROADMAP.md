@@ -38,6 +38,8 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 8. Pacchetto facoltativo con i dizionari genovesi.
 9. Ricerca di materiali Poly Haven dentro l'app.
 10. Unità di misura doppie: i formati restano come nello standard (per esempio 6 × 9 in), con tra parentesi l'equivalente nel sistema preferito dall'utente (mm o pollici), e viceversa; impostazione nelle preferenze.
+11. Migliorare l'esperienza d'uso della scelta dei file negli strumenti (secondo documento, elenco voci): oggi un menu con i file della libreria, da rendere più immediato (idea del curatore, 30/11/2026).
+12. Testi delle opzioni degli strumenti anche in inglese (oggi vengono dagli script, in italiano).
 
 ## Rischi principali
 

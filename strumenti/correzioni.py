@@ -11,7 +11,7 @@ Uso:  correzioni.py BOZZA_ANNOTATA.pdf
 Legge i commenti messi sul PDF con Anteprima, Acrobat, Adobe Reader, Foxit, Edge, iPad…:
 note, evidenziazioni, testo barrato, sottolineato, inserimenti (^), caselle di testo, disegni a mano.
 Per evidenziato e barrato riporta anche le parole che coprono, e per ogni correzione la frase intorno,
-così la si ritrova subito nel file di Affinity con Trova.
+così la si ritrova subito nel file impaginato con Trova.
 
 Crea accanto al PDF:
   <nome>_correzioni.html   lista da spuntare (si apre nel browser, le spunte restano)
@@ -160,7 +160,7 @@ def write(path, items, npages):
             L.append('                          dove: …%s…' % it['context'])
         for who, rep in it['replies']:
             L.append('                          risposta%s: %s' % (' di ' + who if who else '', rep))
-    L += ['', 'Per ritrovare il punto in Affinity: cerca (Trova) due o tre parole della riga «dove».',
+    L += ['', 'Per ritrovare il punto nel file impaginato: cerca (Trova) due o tre parole della riga «dove».',
           'Elenco correzioni %s' % VERSIONE]
     open(base + '_correzioni.txt', 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     # ---- pagina HTML da spuntare
@@ -194,7 +194,7 @@ input{width:18px;height:18px;accent-color:var(--ok)}.n{font-size:11px;color:var(
 .hide-done li.done{display:none}
 </style></head><body><div class="w"><h1>Correzioni</h1><p class="sub">%(name)s · %(n)d correzioni su %(np)d pagine · %(date)s</p>
 <div class="bar"><span><b id="c">0</b> di %(n)d fatte</span><button id="h">Nascondi le fatte</button>
-<span class="sub" style="margin:0">Per ritrovare il punto in Affinity cerca due o tre parole della riga in grigio.</span></div>
+<span class="sub" style="margin:0">Per ritrovare il punto nel file impaginato cerca due o tre parole della riga in grigio.</span></div>
 <ol id="l">%(rows)s</ol></div><script>
 (function(){var K='corr-%(key)s',s={};try{s=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
 var lis=[].slice.call(document.querySelectorAll('li'));function r(){var n=0;lis.forEach(function(li){var on=!!s[li.dataset.k];li.classList.toggle('done',on);li.querySelector('input').checked=on;if(on)n++});document.getElementById('c').textContent=n}

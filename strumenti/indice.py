@@ -12,7 +12,7 @@ Primo giro, solo il PDF: trova da solo i nomi propri (parole con la maiuscola in
 parole: «Mario Rossi», «Porto Fiorito», «Corriere del Molo») e crea:
   <nome>_indice_voci.txt   l'elenco delle voci trovate, da ripulire: cancella le righe che non vuoi,
                            correggi, unisci le varianti («Rossi, Mario = Mario Rossi = Rossi»)
-  <nome>_indice.txt        l'indice già pronto con le pagine (nome, TAB, pagine): da incollare in Affinity
+  <nome>_indice.txt        l'indice già pronto con le pagine (nome, TAB, pagine): da incollare nel programma di impaginazione
 Secondo giro, PDF + il file delle voci ripulito: l'indice esatto, solo con quelle voci.
 
 I numeri di pagina sono quelli stampati sul libro (li ricava dai numeri a piè di pagina), raggruppati
@@ -266,7 +266,7 @@ def main(args):
     open(out, 'w', encoding='utf-8').write('\n'.join(L) + '\n')
     R = ['INDICE DEI NOMI – %s' % os.path.basename(pdf), '%d voci %s.' % (len(res), how),
          'Numeri di pagina: quelli stampati%s.' % (' (PDF + %d)' % off if off else ''),
-         'In Affinity: incolla %s in una cornice, con uno stile di paragrafo che abbia una tabulazione a destra con '
+         'Nel programma di impaginazione: incolla %s in una cornice, con uno stile di paragrafo che abbia una tabulazione a destra con '
          'i puntini di guida; le lettere (A, B, C…) hanno una riga a sé.' % os.path.basename(out)]
     if missing:
         R.append('Voci senza nessuna pagina (scritte diversamente nel libro?): %s' % ', '.join(missing))
