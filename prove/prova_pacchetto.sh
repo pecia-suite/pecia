@@ -20,6 +20,9 @@ controlla '"${P[@]}" "$R/strumenti/conta_parole.py" "$T/lavoro/manoscritto_esemp
 cp esempi/libro_esempio.pdf "$T/lavoro/"
 controlla '"${P[@]}" "$R/strumenti/controlla_pdf.py" "$T/lavoro/libro_esempio.pdf" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio_controllo.txt" ]' "Controlla PDF dal pacchetto"
 controlla '( cd "$T/lavoro" && "${P[@]}" "$R/strumenti/gabarit.py" --scelte "stampa=kdp	formato=6x9	pagine=240" >/dev/null 2>&1 ) && [ -f "$T/lavoro/copertina_gabarit.pdf" ]' "Gabarit dal pacchetto"
+controlla '"${P[@]}" "$R/strumenti/ebook.py" "$T/lavoro/libro_esempio.pdf" --copertina none --scelte "lingua=it" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio.epub" ]' "Crea ebook dal pacchetto"
+controlla '"${P[@]}" "$R/strumenti/prepara_immagini.py" "$T/lavoro/manoscritto_esempio.docx" --scelte "colore=grigio" >/dev/null 2>&1 && [ -f "$T/lavoro/manoscritto_esempio – immagini stampa/immagini_rapporto.txt" ]' "Prepara immagini dal pacchetto"
+controlla '"${P[@]}" "$R/strumenti/anteprima.py" "$T/lavoro/libro_esempio.pdf" 200 | grep -q "data:image/jpeg"' "Anteprima dal pacchetto"
 controlla 'codesign --verify --deep --strict "$T/Pecia.app" 2>/dev/null' "l'app non si è modificata usandola"
 controlla '[ -z "$(ls -A "$T/casa")" ]' "nessun file nella cartella personale"
 [ $ok = 1 ] && echo "Il pacchetto funziona da solo." || { echo "Il pacchetto ha un problema."; exit 1; }

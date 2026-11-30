@@ -72,7 +72,12 @@
       strumenti: [
         { id: 'controlla_pdf', nome: t.s_controlla, aiuto: t.s_controlla_aiuto, per: ['editore', 'grafico'] },
         { id: 'gabarit', nome: t.s_gabarit, aiuto: t.s_gabarit_aiuto, per: tutti },
+        { id: 'ebook', nome: t.s_ebook, aiuto: t.s_ebook_aiuto, per: tutti },
       ],
+    },
+    {
+      titolo: t.modulo_immagini,
+      strumenti: [{ id: 'prepara_immagini', nome: t.s_immagini, aiuto: t.s_immagini_aiuto, per: tutti }],
     },
   ]);
   const visibile = (s: VoceStrumento) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo);
@@ -174,6 +179,35 @@
     }
   }
   const esito = $derived(esiti[scelto ?? SENZA]);
+
+  // ---- anteprima al centro: il file scelto, o quello che lo strumento ha prodotto
+  // (un'immagine, la prima pagina di un PDF, le immagini di una cartella). Per il resto non si vede nulla.
+  type Vista = { nome: string; img: string };
+  let viste = $state<Vista[]>([]);
+  let giro = 0;
+  async function carica(percorsi: string[], lato: number) {
+    const mio = ++giro;
+    viste = [];
+    for (const p of percorsi) {
+      try {
+        const r = await invoke<Vista[]>('anteprime', { percorso: p, lato });
+        if (mio !== giro) return;
+        if (r.length) {
+          viste = r;
+          return;
+        }
+      } catch {
+        // l'anteprima è solo un aiuto: se manca non è un errore
+      }
+    }
+  }
+  $effect(() => {
+    const e = esito;
+    if (e?.stato === 'ok') carica([e.uscita, e.cartella], 360);
+    else if (e?.stato === 'lavoro' || e?.stato === 'errore') viste = [];
+    else if (scelto) carica([scelto], 900);
+    else viste = [];
+  });
   const voceScelta = $derived(libreria.find((v) => v.percorso === scelto));
 
   function chiudi() {
@@ -182,7 +216,7 @@
     errore = '';
   }
 
-  const moduliFuturi = $derived([t.modulo_copertina, t.modulo_immagini, t.modulo_mockup]);
+  const moduliFuturi = $derived([t.modulo_copertina, t.modulo_mockup]);
 </script>
 
 <div class="finestra">
@@ -290,6 +324,9 @@
           <h2 class="nome-file">{senzaFileDi}</h2>
           <p class="aiuto percorso">{t.senza_file_dove}</p>
         {/if}
+        {#if !esito && viste.length}
+          <div class="viste"><figure><img src={viste[0].img} alt={viste[0].nome} /></figure></div>
+        {/if}
         {#if esito?.stato === 'lavoro'}
           <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p><p class="aiuto">{t.in_corso_aiuto}</p></div></div>
         {:else if esito?.stato === 'errore'}
@@ -300,6 +337,13 @@
             <span class="fatto">✓ {t.fatto}</span>
             <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}>{t.mostra_nel_finder}</button>
           </div>
+          {#if viste.length}
+            <div class="viste" class:griglia={viste.length > 1}>
+              {#each viste as v (v.nome)}
+                <figure><img src={v.img} alt={v.nome} /><figcaption>{v.nome}</figcaption></figure>
+              {/each}
+            </div>
+          {/if}
           <h3 class="titolo-sezione">{t.rapporto}</h3>
           {#if esito.rapporto}<pre class="rapporto">{esito.rapporto}</pre>{:else}<p class="aiuto">{t.nessun_rapporto}</p>{/if}
         {/if}
@@ -777,6 +821,38 @@
     font-size: 13px;
     font-weight: 600;
     color: var(--accento);
+  }
+  .viste {
+    margin: 0 0 20px;
+  }
+  .viste.griglia {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .viste figure {
+    margin: 0;
+  }
+  .viste img {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    margin: 0 auto;
+    border: 1px solid var(--bordo);
+    border-radius: 3px;
+    background: #fff;
+  }
+  .viste.griglia img {
+    max-height: 150px;
+  }
+  .viste figcaption {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--testo-2);
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .rapporto {
     font-family: ui-monospace, 'SF Mono', Menlo, monospace;

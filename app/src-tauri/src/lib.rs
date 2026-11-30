@@ -83,6 +83,21 @@ fn strumento(nome: &str) -> Option<Strumento> {
             rapporto: &["_misure.txt"],
             ..base
         },
+        "ebook" => Strumento {
+            script: "ebook.py",
+            cartella: Some("Ebook"),
+            estensioni: &["pdf"],
+            rapporto: &["_ebook.txt"],
+            tipo_sbagliato: "Crea ebook parte dal PDF finale del libro: scegli un PDF nella libreria.",
+            ..base
+        },
+        "prepara_immagini" => Strumento {
+            script: "prepara_immagini.py",
+            estensioni: &["docx", "doc", "odt", "rtf", "pdf", "jpg", "jpeg", "png", "tif", "tiff"],
+            rapporto: &["_rapporto.txt"],
+            tipo_sbagliato: "Prepara immagini lavora su un manoscritto, un PDF o un\u{2019}immagine: scegli uno di questi nella libreria.",
+            ..base
+        },
         _ => return None,
     })
 }
@@ -217,11 +232,31 @@ fn opzioni_di(motore: &Motore, nome: &str) -> Result<serde_json::Value, String> 
     } else {
         con_argomenti(nome).ok_or_else(|| non_disponibile(nome))?
     };
+    if nome == "ebook" {
+        adatta_copertina_ebook(&mut spec);
+    }
     // l'interfaccia deve sapere se il pulsante funziona anche senza un file scelto
     if s.senza_file {
         spec["senza_file"] = serde_json::Value::Bool(true);
     }
     Ok(spec)
+}
+
+/// Nell'app i file arrivano dalla libreria, non dal Finder: la copertina si sceglie dalla libreria
+/// (anche aperta, con quarta e dorso) oppure non c'è. Lo script resta quello di sempre.
+fn adatta_copertina_ebook(spec: &mut serde_json::Value) {
+    use serde_json::json;
+    let Some(righe) = spec["righe"].as_array_mut() else { return };
+    let Some(i) = righe.iter().position(|r| r["chiave"] == "copertina") else { return };
+    righe[i]["voci"] = json!([["no", "Nessuna"], ["scegli", "Scelgo un file dalla libreria"]]);
+    righe[i]["aiuto"] = json!("Anche la copertina aperta (quarta, dorso e fronte): il fronte lo ritaglia Pecia.");
+    righe.insert(
+        i + 1,
+        json!({"tipo": "file", "etichetta": "File della copertina", "chiave": "file_copertina",
+               "estensioni": ["jpg", "jpeg", "png", "tif", "tiff", "pdf"], "obbligatorio": true,
+               "mostra_se": {"chiave": "copertina", "valori": ["scegli"]},
+               "aiuto": "Un\u{2019}immagine o un PDF."}),
+    );
 }
 
 #[derive(serde::Serialize, Debug)]
@@ -246,6 +281,29 @@ async fn esegui_strumento(
 ) -> Result<Risultato, String> {
     let documenti = app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir());
     esegui(&Motore::dell_app(&app), &strumento, file.as_deref().unwrap_or(""), &scelte, &documenti.join("Pecia"))
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Debug)]
+struct Anteprima {
+    nome: String,
+    /// l'immagine come «data:image/jpeg;base64,…», pronta per l'interfaccia
+    img: String,
+}
+
+/// Le anteprime da mostrare al centro: un\u{2019}immagine, la prima pagina di un PDF o le immagini di una cartella.
+/// Per tutto il resto (un .docx, un .epub…) l\u{2019}elenco è vuoto: l\u{2019}anteprima è solo un aiuto, mai un errore.
+#[tauri::command]
+async fn anteprime(app: tauri::AppHandle, percorso: String, lato: u32) -> Vec<Anteprima> {
+    anteprime_di(&Motore::dell_app(&app), &percorso, lato)
+}
+
+fn anteprime_di(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
+    let Ok(mut c) = motore.comando("anteprima.py") else { return vec![] };
+    let Ok(uscita) = c.arg(percorso).arg(lato.clamp(100, 2000).to_string()).output() else { return vec![] };
+    if !uscita.status.success() {
+        return vec![];
+    }
+    serde_json::from_slice(&uscita.stdout).unwrap_or_default()
 }
 
 /// Copia un file nella cartella delle uscite (senza mai toccare l'originale).
@@ -321,6 +379,18 @@ fn esegui(
             lavoro = Some(c);
         }
     }
+    // Prepara immagini con un\u{2019}immagine sola: la lavora in una cartella provvisoria con il suo nome, così
+    // il risultato si chiama «<nome> – stampa»; la cartella provvisoria si toglie a lavoro finito
+    let mut provvisoria: Option<PathBuf> = None;
+    if nome == "prepara_immagini" && !["docx", "doc", "odt", "rtf", "pdf"].contains(&estensione(file).as_str()) {
+        let originale = PathBuf::from(file);
+        let radice = originale.parent().unwrap_or(Path::new(".")).to_path_buf();
+        let stem = originale.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let c = cartella_libera(&radice, &stem);
+        std::fs::create_dir_all(&c).map_err(|_| errore_cartella())?;
+        primo = Some(copia_in(&c, file, None)?);
+        provvisoria = Some(c);
+    }
     let mut comando = motore.comando(s.script)?;
     if let Some(c) = &lavoro {
         comando.current_dir(c);
@@ -334,6 +404,20 @@ fn esegui(
             .join("\t");
         if let Some(p) = &primo {
             comando.arg(p);
+        }
+        if nome == "ebook" {
+            // la copertina scelta dalla libreria si copia accanto al PDF (come ogni altro file)
+            let scelta = scelte.get("file_copertina").map(|x| x.trim()).filter(|x| !x.is_empty());
+            match (scelte.get("copertina").map(String::as_str), scelta, &lavoro) {
+                (Some("scegli"), Some(c), Some(cartella)) => {
+                    let nome_primo = primo.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned());
+                    comando.arg("--copertina").arg(copia_in(cartella, c, nome_primo.as_deref())?);
+                }
+                (Some("scegli"), _, _) => return Err("Scegli il file della copertina, oppure «Nessuna».".into()),
+                _ => {
+                    comando.arg("--copertina").arg("none");
+                }
+            }
         }
         comando.arg("--scelte").arg(&testo_scelte);
     } else {
@@ -372,9 +456,12 @@ fn esegui(
         }
         comando.arg(&primo).args(&altri);
     }
-    let uscita = comando
-        .output()
-        .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
+    let uscita = comando.output();
+    if let Some(c) = &provvisoria {
+        let _ = std::fs::remove_dir_all(c);
+    }
+    let uscita =
+        uscita.map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
     if !uscita.status.success() {
         let err = String::from_utf8_lossy(&uscita.stderr);
         let ultima = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
@@ -530,7 +617,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -812,5 +899,69 @@ if len(sys.argv) > 2:
         std::fs::write(&rotto, b"non sono un docx").unwrap();
         let e = esegui_prova(&m(), "pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
         assert!(!e.contains("Traceback") && !e.trim().is_empty(), "{e}");
+    }
+
+    #[test]
+    fn crea_ebook_dal_libro_d_esempio_con_e_senza_copertina() {
+        let libro = copia_di_lavoro("libro_esempio.pdf");
+        let r = esegui_prova(&m(), "ebook", &libro, &scelte(&[("copertina", "no"), ("lingua", "it")])).unwrap();
+        assert!(r.uscita.ends_with(".epub") && Path::new(&r.uscita).is_file(), "{}", r.uscita);
+        assert!(r.cartella.contains("Ebook") && Path::new(&libro).is_file());
+        assert!(r.rapporto.trim().len() > 20, "{}", r.rapporto);
+        // con la copertina scelta dalla libreria (anche aperta, in PDF)
+        let libro2 = copia_di_lavoro("libro_esempio.pdf");
+        let cop = copia_di_lavoro("copertina_esempio.pdf");
+        let sc = scelte(&[("copertina", "scegli"), ("file_copertina", &cop), ("lingua", "it")]);
+        let r2 = esegui_prova(&m(), "ebook", &libro2, &sc).unwrap();
+        assert!(Path::new(&r2.uscita).is_file() && r2.uscita.ends_with(".epub"), "{}", r2.uscita);
+        // «Scelgo un file» senza file: messaggio chiaro
+        let e = esegui_prova(&m(), "ebook", &libro2, &scelte(&[("copertina", "scegli")])).unwrap_err();
+        assert!(e.contains("copertina"), "{e}");
+        // un .docx non è il PDF finale
+        let ms = copia_di_lavoro("manoscritto_esempio.docx");
+        assert!(esegui_prova(&m(), "ebook", &ms, &HashMap::new()).unwrap_err().contains("PDF"));
+    }
+
+    #[test]
+    fn le_opzioni_dell_ebook_prendono_la_copertina_dalla_libreria() {
+        let v = opzioni_di(&m(), "ebook").unwrap();
+        let righe = v["righe"].as_array().unwrap();
+        let i = righe.iter().position(|r| r["chiave"] == "copertina").unwrap();
+        assert_eq!(righe[i + 1]["chiave"], "file_copertina");
+        assert_eq!(righe[i]["voci"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn prepara_immagini_da_manoscritto_e_da_immagine_sola() {
+        let ms = copia_di_lavoro("manoscritto_esempio.docx");
+        let r = esegui_prova(&m(), "prepara_immagini", &ms, &scelte(&[("colore", "grigio")])).unwrap();
+        assert!(Path::new(&r.uscita).is_dir() && r.uscita.ends_with("immagini stampa"), "{}", r.uscita);
+        assert!(r.rapporto.contains("PREPARA IMMAGINI"), "{}", r.rapporto);
+        let foto = std::fs::read_dir(&r.uscita).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "tif"));
+        assert!(foto.is_some(), "nessun TIFF in {}", r.uscita);
+        // un\u{2019}immagine sola, presa dalla cartella di Pulisci: risultato «<nome> – stampa», nessuna cartella provvisoria
+        let dir = cartella_nuova("img");
+        let png = dir.join("foto.png");
+        let tif = foto.unwrap();
+        let prova = format!("from PIL import Image; Image.open(r'{}').convert('RGB').save(r'{}')", tif.display(), png.display());
+        let ok = m().comando("anteprima.py").is_ok()
+            && Command::new(&m().python).args(["-c", &prova]).status().map(|s| s.success()).unwrap_or(false);
+        assert!(ok);
+        let r2 = esegui_prova(&m(), "prepara_immagini", &png.to_string_lossy(), &HashMap::new()).unwrap();
+        assert!(r2.uscita.ends_with("foto – stampa"), "{}", r2.uscita);
+        assert!(!dir.join("foto").exists(), "la cartella provvisoria doveva sparire");
+        assert!(png.is_file());
+        assert!(esegui_prova(&m(), "prepara_immagini", &dir.join("x.txt").to_string_lossy(), &HashMap::new()).is_err());
+    }
+
+    #[test]
+    fn le_anteprime_mostrano_pdf_immagini_e_cartelle_e_tacciono_sul_resto() {
+        let libro = copia_di_lavoro("libro_esempio.pdf");
+        let a = anteprime_di(&m(), &libro, 300);
+        assert_eq!(a.len(), 1);
+        assert!(a[0].img.starts_with("data:image/jpeg;base64,"));
+        let ms = copia_di_lavoro("manoscritto_esempio.docx");
+        assert!(anteprime_di(&m(), &ms, 300).is_empty());
+        assert!(anteprime_di(&m(), "/non/esiste.png", 300).is_empty());
     }
 }

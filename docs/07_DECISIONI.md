@@ -50,3 +50,8 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 | 2026-11-30 | I profili seguono la tabella di `04_STRUMENTI.md` (più precisa di quella della Visione): Pulisci, Conta parole e Gabarit per tutti | Un autore deve poter pulire il proprio manoscritto senza cambiare profilo |
 | 2026-11-30 | Nel nucleo una tabella per strumento: script, protocollo, cartella delle uscite, tipi di file, «senza file», rapporto da mostrare | Un posto solo dove aggiungere gli strumenti delle prossime tappe; messaggi chiari se il file è del tipo sbagliato |
 | 2026-11-30 | `esempi/libro_esempio.pdf`: interno impaginato inventato (16 pagine, 14×21), generato da `genera_esempi.py libro` | Serve un «PDF finale» per Controlla PDF, Indice, Crea ebook e Mockup |
+
+## 2026-11-30 · Anteprime e copertina dell'ebook nell'app
+- Le anteprime (immagine, prima pagina di PDF, immagini di una cartella) le prepara un piccolo script nuovo, `strumenti/anteprima.py`, con le librerie già incluse (Pillow, pypdfium2): nessuna dipendenza nuova. Per i .docx non c'è anteprima: si vede il rapporto.
+- Crea ebook: nell'app la copertina si sceglie dalla libreria o è assente; l'automatismo «con copertina nel nome» ha senso solo nel Finder. Il cambio sta nel nucleo, lo script non è toccato.
+- Prepara immagini con un'immagine singola: lavora su una copia in una cartella provvisoria (poi tolta), così il risultato si chiama «<nome> – stampa» invece di prendere il nome della cartella dell'originale.

@@ -34,6 +34,10 @@ const it = {
   s_controlla_aiuto: 'Il PDF impaginato prima della stampa',
   s_gabarit: 'Gabarit copertina',
   s_gabarit_aiuto: 'Dorso e misure della copertina per lo stampatore',
+  s_ebook: 'Crea ebook',
+  s_ebook_aiuto: 'Dal PDF finale a un EPUB che scorre',
+  s_immagini: 'Prepara immagini',
+  s_immagini_aiuto: 'Risoluzione e colore giusti per la stampa',
   senza_file_aiuto: 'Funziona anche senza file: i risultati vanno in Documenti › Pecia.',
   senza_file_dove: 'Senza file: risultati in Documenti › Pecia',
 
@@ -116,6 +120,10 @@ const en: Testi = {
   s_controlla_aiuto: 'The typeset PDF before printing',
   s_gabarit: 'Cover template',
   s_gabarit_aiuto: 'Spine and cover size for your printer',
+  s_ebook: 'Create ebook',
+  s_ebook_aiuto: 'From the final PDF to a reflowable EPUB',
+  s_immagini: 'Prepare images',
+  s_immagini_aiuto: 'The right resolution and colour for print',
   senza_file_aiuto: 'Works without a file too: results go to Documents › Pecia.',
   senza_file_dove: 'No file: results in Documents › Pecia',
 

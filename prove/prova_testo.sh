@@ -28,5 +28,14 @@ echo "Gabarit copertina (senza immagine, solo il calcolo)"
 R="$PWD"; ( cd "$U" && "$R/$PY" -B -E -s -X utf8 "$R/strumenti/gabarit.py" --scelte "stampa=kdp	formato=6x9	pagine=240" >/dev/null 2>&1 )
 controlla "$U/copertina_gabarit.pdf" "gabarit"
 controlla "$U/copertina_misure.txt" "misure"
+echo "Crea ebook"
+"${P[@]}" strumenti/ebook.py "$U/libro_esempio.pdf" --copertina none --scelte "lingua=it" >/dev/null 2>&1
+controlla "$U/libro_esempio.epub" "epub"
+controlla "$U/libro_esempio_ebook.txt" "rapporto dell'ebook"
+echo "Prepara immagini"
+"${P[@]}" strumenti/prepara_immagini.py "$U/manoscritto_esempio.docx" --scelte "colore=grigio" >/dev/null 2>&1
+controlla "$U/manoscritto_esempio – immagini stampa/immagini_rapporto.txt" "rapporto delle immagini"
+echo "Anteprima"
+[ -n "$("${P[@]}" strumenti/anteprima.py "$U/libro_esempio.pdf" 200 | grep -o 'data:image/jpeg')" ] && echo "  ok  anteprima del PDF" || { echo "  MANCA  anteprima del PDF"; ok=0; }
 echo "(Elenco correzioni e Indice dei nomi: provati con PDF di prova dalle prove in Rust, prove/prova_tutto.sh)"
 [ $ok = 1 ] && echo "Tutto bene." || { echo "Qualcosa non va."; exit 1; }
