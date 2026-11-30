@@ -40,7 +40,7 @@ Pecia deve restare scattante anche su un portatile vecchio con Linux avviato da 
 
 ## Peso dell'app (obiettivo del curatore, 30/11/2026)
 
-**Massimo 100 MB** per l'app di base (senza Blender, LanguageTool e altri componenti scaricabili); **ideale sotto i 50 MB**. Riferimenti: i programmi della suite Affinity stanno intorno ai 100 MB; RapidRAW (Rust, stile Lightroom) intorno ai 10–20 MB.
+**Massimo 100 MB** per l'app di base (senza Blender, LanguageTool e altri componenti scaricabili); **ideale sotto i 50 MB**. Riferimenti indicativi, a memoria del curatore e da verificare: i programmi della suite Affinity intorno ai 100 MB l'uno; RapidRAW (Rust, stile Lightroom) intorno ai 10–20 MB.
 
 Dove va oggi (pacchetto di prova del 30/11/2026, 165 MB):
 
