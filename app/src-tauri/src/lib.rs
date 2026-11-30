@@ -588,47 +588,87 @@ fn riapri(percorso: &Path) -> Result<Riapertura, String> {
     Ok(Riapertura { file, scelte })
 }
 
-// ---- la sessione: la libreria e il progetto aperto si ritrovano al prossimo avvio, anche se l'app si chiude male
+// ---- lo stato del lavoro: la libreria, il file scelto, lo strumento aperto, le scelte fatte in ogni strumento
+// e i risultati. È lo stesso nella sessione (ricordata a ogni cambio, anche se l'app si chiude male) e nel
+// file di progetto; l'interfaccia lo manda e lo riceve così com'è:
+//   { libreria: [percorso…], scelto, aperto, scelte: [{strumento, file, scelte:{…}}], esiti: [{file, strumento, nome, uscita, cartella, rapporto, anteprima}] }
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Default)]
-struct Sessione {
-    /// il progetto aperto («….pecia»), vuoto se senza titolo
-    #[serde(default)]
-    progetto: String,
-    #[serde(default)]
-    percorsi: Vec<String>,
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Stato {
+    /// lo stato con i file che ci sono ancora
+    stato: serde_json::Value,
+    /// i file della libreria che non si trovano più (tolti)
+    mancanti: Vec<String>,
+}
+
+/// Toglie dallo stato i file della libreria spariti e i risultati il cui file d'uscita non c'è più.
+fn pulisci_stato(mut st: serde_json::Value) -> Stato {
+    if !st.is_object() {
+        st = serde_json::json!({});
+    }
+    let mut libreria: Vec<String> = Vec::new();
+    let mut mancanti = Vec::new();
+    for p in st["libreria"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+        if p.is_empty() || libreria.iter().any(|x| x == p) {
+            continue;
+        }
+        if Path::new(p).exists() { libreria.push(p.to_string()) } else { mancanti.push(p.to_string()) }
+    }
+    let scelto = st["scelto"].as_str().unwrap_or_default().to_string();
+    let scelto = if libreria.contains(&scelto) { scelto } else { libreria.first().cloned().unwrap_or_default() };
+    let esiti: Vec<serde_json::Value> = st["esiti"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["uscita"].as_str().is_some_and(|u| !u.is_empty() && Path::new(u).exists()))
+        .filter(|e| e["file"].as_str().is_some_and(|f| f.is_empty() || libreria.iter().any(|x| x == f)))
+        .cloned()
+        .collect();
+    let scelte: Vec<serde_json::Value> = st["scelte"].as_array().into_iter().flatten().filter(|v| v["scelte"].is_object()).cloned().collect();
+    st["libreria"] = serde_json::json!(libreria);
+    st["scelto"] = serde_json::json!(scelto);
+    st["esiti"] = serde_json::json!(esiti);
+    st["scelte"] = serde_json::json!(scelte);
+    if !st["aperto"].is_string() {
+        st["aperto"] = serde_json::json!("");
+    }
+    Stato { stato: st, mancanti }
 }
 
 #[derive(serde::Serialize, Debug)]
-struct Libreria {
-    percorsi: Vec<String>,
+struct Sessione {
+    /// lo stato com'era, i file spariti già tolti
+    stato: serde_json::Value,
     /// quanti file non si trovano più (spostati o cancellati) e sono stati tolti
     mancanti: usize,
-    /// il progetto che era aperto, se c'è ancora
+    /// il progetto che era aperto, se c'è ancora; vuoto = senza titolo
     progetto: String,
 }
 
-fn leggi_file_libreria(file: &Path) -> Libreria {
-    let b = std::fs::read(file).unwrap_or_default();
-    // prima della 0.3 il file era solo l'elenco dei percorsi
-    let s: Sessione = serde_json::from_slice::<Sessione>(&b)
-        .or_else(|_| serde_json::from_slice::<Vec<String>>(&b).map(|percorsi| Sessione { progetto: String::new(), percorsi }))
-        .unwrap_or_default();
-    let (percorsi, via): (Vec<String>, Vec<String>) = s.percorsi.into_iter().partition(|p| Path::new(p).exists());
-    let progetto = if Path::new(&s.progetto).is_file() { s.progetto } else { String::new() };
-    Libreria { percorsi, mancanti: via.len(), progetto }
+fn leggi_file_sessione(file: &Path) -> Sessione {
+    let v: serde_json::Value = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    // prima della 0.3 il file era solo l'elenco della libreria; poi {progetto, percorsi}; ora {progetto, stato}
+    let stato = if v.is_array() {
+        serde_json::json!({ "libreria": v })
+    } else if v["stato"].is_object() {
+        v["stato"].clone()
+    } else {
+        serde_json::json!({ "libreria": v["percorsi"] })
+    };
+    let p = pulisci_stato(stato);
+    let progetto = v["progetto"].as_str().filter(|p| Path::new(p).is_file()).unwrap_or_default().to_string();
+    Sessione { stato: p.stato, mancanti: p.mancanti.len(), progetto }
 }
 
 #[tauri::command]
-fn leggi_libreria(app: tauri::AppHandle) -> Libreria {
-    leggi_file_libreria(&cartella_base(&app).join("libreria.json"))
+fn leggi_sessione(app: tauri::AppHandle) -> Sessione {
+    leggi_file_sessione(&cartella_base(&app).join("libreria.json"))
 }
 
 #[tauri::command]
-fn salva_libreria(app: tauri::AppHandle, percorsi: Vec<String>, progetto: Option<String>) -> Result<(), String> {
-    let s = Sessione { progetto: progetto.unwrap_or_default(), percorsi };
-    scrivi_json(&cartella_base(&app).join("libreria.json"), &serde_json::to_value(&s).unwrap_or_default())
-        .map_err(|_| "Non riesco a ricordare la libreria per il prossimo avvio.".to_string())
+fn salva_sessione(app: tauri::AppHandle, stato: serde_json::Value, progetto: Option<String>) -> Result<(), String> {
+    let dati = serde_json::json!({ "progetto": progetto.unwrap_or_default(), "stato": stato });
+    scrivi_json(&cartella_base(&app).join("libreria.json"), &dati).map_err(|_| "Non riesco a ricordare il lavoro per il prossimo avvio.".to_string())
 }
 
 /// Scrive prima in un file accanto e poi lo mette al posto giusto: un file a metà non resta mai.
@@ -643,29 +683,33 @@ fn scrivi_json(file: &Path, dati: &serde_json::Value) -> std::io::Result<()> {
     std::fs::rename(&provvisorio, file)
 }
 
-// ---- il file di progetto «….pecia» (tipo «progetto»): la libreria del libro e il file scelto.
-// I file dentro la cartella del progetto (anche in sottocartelle) sono scritti relativi, così la cartella
-// si può spostare o passare a qualcuno; gli altri con il percorso completo.
+// ---- il file di progetto «….pecia» (tipo «progetto»): lo stato del lavoro.
+// Ogni percorso dentro la cartella del progetto (anche in sottocartelle) è scritto «./relativo», così la cartella
+// si può spostare o passare a qualcuno; gli altri restano completi.
 
-#[derive(serde::Serialize, Debug, PartialEq)]
-struct Progetto {
-    /// il file del progetto, percorso completo
-    percorso: String,
-    percorsi: Vec<String>,
-    scelto: String,
-    /// i file del progetto che non si trovano più
-    mancanti: Vec<String>,
-}
+const QUI: &str = "./";
 
-fn nel_progetto(cartella: &Path, p: &str) -> String {
-    match Path::new(p).strip_prefix(cartella) {
-        Ok(r) if !r.as_os_str().is_empty() => r.to_string_lossy().into_owned(),
-        _ => p.to_string(),
+fn relativi(v: &serde_json::Value, cartella: &Path) -> serde_json::Value {
+    use serde_json::Value as V;
+    match v {
+        V::String(s) if s.starts_with('/') => match Path::new(s).strip_prefix(cartella) {
+            Ok(r) if !r.as_os_str().is_empty() => V::String(format!("{QUI}{}", r.to_string_lossy())),
+            _ => v.clone(),
+        },
+        V::Array(a) => V::Array(a.iter().map(|x| relativi(x, cartella)).collect()),
+        V::Object(o) => V::Object(o.iter().map(|(k, x)| (k.clone(), relativi(x, cartella))).collect()),
+        _ => v.clone(),
     }
 }
 
-fn dal_progetto(cartella: &Path, p: &str) -> String {
-    if p.is_empty() || Path::new(p).is_absolute() { p.to_string() } else { cartella.join(p).to_string_lossy().into_owned() }
+fn completi(v: &serde_json::Value, cartella: &Path) -> serde_json::Value {
+    use serde_json::Value as V;
+    match v {
+        V::String(s) if s.starts_with(QUI) => V::String(cartella.join(&s[QUI.len()..]).to_string_lossy().into_owned()),
+        V::Array(a) => V::Array(a.iter().map(|x| completi(x, cartella)).collect()),
+        V::Object(o) => V::Object(o.iter().map(|(k, x)| (k.clone(), completi(x, cartella))).collect()),
+        _ => v.clone(),
+    }
 }
 
 fn con_estensione_pecia(percorso: &str) -> PathBuf {
@@ -673,19 +717,32 @@ fn con_estensione_pecia(percorso: &str) -> PathBuf {
     if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pecia")) { p } else { PathBuf::from(format!("{percorso}.pecia")) }
 }
 
-fn scrivi_progetto(file: &Path, percorsi: &[String], scelto: &str) -> Result<(), String> {
+fn scrivi_progetto(file: &Path, stato: &serde_json::Value) -> Result<(), String> {
     let cartella = file.parent().unwrap_or(Path::new(""));
-    let libreria: Vec<serde_json::Value> = percorsi.iter().map(|p| serde_json::json!({"percorso": nel_progetto(cartella, p)})).collect();
+    let st = relativi(stato, cartella);
+    let libreria: Vec<serde_json::Value> = st["libreria"].as_array().into_iter().flatten().map(|p| serde_json::json!({ "percorso": p })).collect();
     let dati = serde_json::json!({
         "pecia": 1,
         "tipo": "progetto",
         "versione_app": env!("CARGO_PKG_VERSION"),
         "libreria": libreria,
-        "scelto": nel_progetto(cartella, scelto),
+        "scelto": st["scelto"],
+        "aperto": st["aperto"],
+        "scelte": st["scelte"],
+        "esiti": st["esiti"],
     });
     scrivi_json(file, &dati).map_err(|_| {
         "Non riesco a salvare il progetto qui. Controlla che il disco non sia pieno o protetto, oppure scegli «Salva con nome…» e un\u{2019}altra cartella.".to_string()
     })
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Progetto {
+    /// il file del progetto, percorso completo
+    percorso: String,
+    stato: serde_json::Value,
+    /// i file del progetto che non si trovano più
+    mancanti: Vec<String>,
 }
 
 fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
@@ -703,18 +760,18 @@ fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
         return Err("Questo progetto è stato salvato con una versione più nuova di Pecia: aggiorna l\u{2019}app per aprirlo.".into());
     }
     let cartella = file.parent().unwrap_or(Path::new(""));
-    let mut percorsi = Vec::new();
-    let mut mancanti = Vec::new();
-    for v in dati["libreria"].as_array().into_iter().flatten() {
-        let p = dal_progetto(cartella, v["percorso"].as_str().unwrap_or_default());
-        if p.is_empty() || percorsi.contains(&p) {
-            continue;
-        }
-        if Path::new(&p).exists() { percorsi.push(p) } else { mancanti.push(p) }
-    }
-    let scelto = dal_progetto(cartella, dati["scelto"].as_str().unwrap_or_default());
-    let scelto = if percorsi.contains(&scelto) { scelto } else { percorsi.first().cloned().unwrap_or_default() };
-    Ok(Progetto { percorso: file.to_string_lossy().into_owned(), percorsi, scelto, mancanti })
+    let d = completi(&dati, cartella);
+    // nella libreria si accetta anche un percorso relativo senza «./»
+    let libreria: Vec<String> = d["libreria"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v["percorso"].as_str())
+        .map(|p| if p.is_empty() || Path::new(p).is_absolute() { p.to_string() } else { cartella.join(p).to_string_lossy().into_owned() })
+        .collect();
+    let st = serde_json::json!({ "libreria": libreria, "scelto": d["scelto"], "aperto": d["aperto"], "scelte": d["scelte"], "esiti": d["esiti"] });
+    let p = pulisci_stato(st);
+    Ok(Progetto { percorso: file.to_string_lossy().into_owned(), stato: p.stato, mancanti: p.mancanti })
 }
 
 #[tauri::command]
@@ -726,9 +783,9 @@ fn apri_progetto(app: tauri::AppHandle, percorso: String) -> Result<Progetto, St
 
 /// Salva il progetto e restituisce dove l\u{2019}ha salvato (con l\u{2019}estensione «.pecia» aggiunta se mancava).
 #[tauri::command]
-fn salva_progetto(app: tauri::AppHandle, percorso: String, percorsi: Vec<String>, scelto: Option<String>) -> Result<String, String> {
+fn salva_progetto(app: tauri::AppHandle, percorso: String, stato: serde_json::Value) -> Result<String, String> {
     let file = con_estensione_pecia(&percorso);
-    scrivi_progetto(&file, &percorsi, scelto.as_deref().unwrap_or(""))?;
+    scrivi_progetto(&file, &stato)?;
     let f = file.to_string_lossy().into_owned();
     ricorda_recente(&app, &f);
     Ok(f)
@@ -1381,7 +1438,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -1951,23 +2008,28 @@ if len(sys.argv) > 2:
     }
 
     #[test]
-    fn la_libreria_si_ricorda_e_toglie_i_file_spariti() {
+    fn la_sessione_si_ricorda_e_toglie_i_file_spariti() {
         let d = cartella_nuova("lib");
         let c = copia_di_lavoro("libro_esempio.pdf");
         let f = d.join("libreria.json");
+        // il formato di prima della 0.3: solo l'elenco
         std::fs::write(&f, serde_json::to_string(&vec![c.clone(), "/non/esiste.pdf".to_string()]).unwrap()).unwrap();
-        let l = leggi_file_libreria(&f);
-        assert_eq!(l.percorsi, vec![c.clone()]);
+        let l = leggi_file_sessione(&f);
+        assert_eq!(l.stato["libreria"], serde_json::json!([c.clone()]));
         assert_eq!(l.mancanti, 1);
         std::fs::write(&f, b"rovinato").unwrap();
-        assert!(leggi_file_libreria(&f).percorsi.is_empty());
-        // la sessione nuova ricorda anche il progetto aperto
+        assert_eq!(leggi_file_sessione(&f).stato["libreria"], serde_json::json!([]));
+        // quello del passo 3: {progetto, percorsi}
+        std::fs::write(&f, serde_json::json!({"progetto": "", "percorsi": [c.clone()]}).to_string()).unwrap();
+        assert_eq!(leggi_file_sessione(&f).stato["libreria"], serde_json::json!([c.clone()]));
+        // quello di adesso: anche il progetto aperto e lo stato degli strumenti
         let pr = d.join("Libro.pecia");
-        scrivi_progetto(&pr, &[c.clone()], &c).unwrap();
-        let s = Sessione { progetto: pr.to_string_lossy().into_owned(), percorsi: vec![c.clone()] };
-        scrivi_json(&f, &serde_json::to_value(&s).unwrap()).unwrap();
-        let l = leggi_file_libreria(&f);
-        assert_eq!((l.percorsi, l.progetto), (vec![c], pr.to_string_lossy().into_owned()));
+        scrivi_progetto(&pr, &serde_json::json!({"libreria": [c.clone()]})).unwrap();
+        let st = serde_json::json!({"libreria": [c.clone()], "scelto": c, "aperto": "pulisci", "scelte": [{"strumento": "pulisci", "file": "", "scelte": {"profilo": "Italiano"}}], "esiti": []});
+        scrivi_json(&f, &serde_json::json!({"progetto": pr.to_string_lossy(), "stato": st})).unwrap();
+        let l = leggi_file_sessione(&f);
+        assert_eq!(l.progetto, pr.to_string_lossy());
+        assert_eq!(l.stato, st);
     }
 
     #[test]
@@ -1976,29 +2038,71 @@ if len(sys.argv) > 2:
         std::fs::create_dir_all(d.join("testi")).unwrap();
         let dentro = d.join("testi/manoscritto.docx");
         std::fs::copy(esempio("manoscritto_esempio.docx"), &dentro).unwrap();
-        let fuori = copia_di_lavoro("libro_esempio.pdf");
         let dentro = dentro.to_string_lossy().into_owned();
+        let uscita = d.join("testi/manoscritto_preventivo.txt");
+        std::fs::write(&uscita, "Parole: 1000").unwrap();
+        let uscita = uscita.to_string_lossy().into_owned();
+        let fuori = copia_di_lavoro("libro_esempio.pdf");
+        let stato = serde_json::json!({
+            "libreria": [dentro, fuori],
+            "scelto": fuori,
+            "aperto": "conta_parole",
+            "scelte": [
+                {"strumento": "conta_parole", "file": "", "scelte": {"tariffa": "12"}},
+                {"strumento": "copertina", "file": dentro, "scelte": {"titolo": "Il mio libro", "extra1": dentro}}
+            ],
+            "esiti": [
+                {"file": dentro, "strumento": "conta_parole", "nome": "Conta parole", "uscita": uscita, "cartella": d.join("testi").to_string_lossy(), "rapporto": "Parole: 1000", "anteprima": ""},
+                {"file": fuori, "strumento": "controlla_pdf", "nome": "Controlla PDF", "uscita": "/non/esiste/più.txt", "cartella": "", "rapporto": "", "anteprima": ""}
+            ]
+        });
         let file = con_estensione_pecia(&d.join("Il mio libro").to_string_lossy());
         assert!(file.to_string_lossy().ends_with("Il mio libro.pecia"));
-        scrivi_progetto(&file, &[dentro.clone(), fuori.clone()], &fuori).unwrap();
-        // dentro il file: relativo per quello nella cartella, completo per l'altro
+        scrivi_progetto(&file, &stato).unwrap();
+        // dentro il file: relativo per quello nella cartella (anche nelle scelte e nei risultati), completo per l'altro
         let testo = std::fs::read_to_string(&file).unwrap();
-        assert!(testo.contains("\"testi/manoscritto.docx\"") && testo.contains("\"tipo\": \"progetto\""));
+        assert!(testo.contains("\"./testi/manoscritto.docx\"") && testo.contains("\"tipo\": \"progetto\""));
+        assert!(testo.contains("\"extra1\": \"./testi/manoscritto.docx\"") && testo.contains("\"uscita\": \"./testi/manoscritto_preventivo.txt\""));
+        assert!(!testo.contains(&d.to_string_lossy().into_owned()));
         let p = leggi_progetto_da(&file).unwrap();
-        assert_eq!((p.percorsi.clone(), p.scelto.clone()), (vec![dentro, fuori.clone()], fuori.clone()));
-        // la cartella spostata: il file dentro si ritrova
+        assert_eq!(p.stato["libreria"], serde_json::json!([dentro, fuori]));
+        assert_eq!(p.stato["scelto"], serde_json::json!(fuori));
+        assert_eq!(p.stato["aperto"], "conta_parole");
+        assert_eq!(p.stato["scelte"], stato["scelte"]);
+        // il risultato con l'uscita sparita non torna
+        assert_eq!(p.stato["esiti"].as_array().unwrap().len(), 1);
+        assert_eq!(p.stato["esiti"][0]["rapporto"], "Parole: 1000");
+        // la cartella spostata: i file dentro si ritrovano, anche nelle scelte e nei risultati
         let nuova = d.with_file_name(format!("{}-spostata", d.file_name().unwrap().to_string_lossy()));
         let _ = std::fs::remove_dir_all(&nuova);
         std::fs::rename(&d, &nuova).unwrap();
         let p = leggi_progetto_da(&nuova.join("Il mio libro.pecia")).unwrap();
-        assert_eq!(p.percorsi[0], nuova.join("testi/manoscritto.docx").to_string_lossy());
+        let nd = nuova.join("testi/manoscritto.docx").to_string_lossy().into_owned();
+        assert_eq!(p.stato["libreria"][0], serde_json::json!(nd));
+        assert_eq!(p.stato["scelte"][1]["file"], serde_json::json!(nd));
+        assert_eq!(p.stato["scelte"][1]["scelte"]["extra1"], serde_json::json!(nd));
+        assert_eq!(p.stato["esiti"][0]["file"], serde_json::json!(nd));
         assert!(p.mancanti.is_empty());
-        // un file sparito si segnala, e il file scelto torna al primo
+        // un file sparito si segnala, il file scelto torna al primo e i suoi risultati spariscono
         std::fs::remove_file(&fuori).unwrap();
         let p = leggi_progetto_da(&nuova.join("Il mio libro.pecia")).unwrap();
-        assert_eq!((p.percorsi.len(), p.mancanti, p.scelto.clone()), (1, vec![fuori], p.percorsi[0].clone()));
+        assert_eq!(p.mancanti, vec![fuori]);
+        assert_eq!(p.stato["scelto"], serde_json::json!(nd));
         // nessun file provvisorio lasciato in giro
         assert!(!nuova.join(".Il mio libro.pecia.salvo").exists());
+    }
+
+    #[test]
+    fn un_progetto_del_passo_3_si_apre_ancora() {
+        let d = cartella_nuova("passo3");
+        std::fs::copy(esempio("libro_esempio.pdf"), d.join("libro.pdf")).unwrap();
+        let f = d.join("vecchio.pecia");
+        std::fs::write(&f, r#"{"pecia":1,"tipo":"progetto","libreria":[{"percorso":"libro.pdf"}],"scelto":"libro.pdf"}"#).unwrap();
+        let p = leggi_progetto_da(&f).unwrap();
+        let l = d.join("libro.pdf").to_string_lossy().into_owned();
+        assert_eq!(p.stato["libreria"], serde_json::json!([l.clone()]));
+        assert_eq!(p.stato["scelto"], serde_json::json!(l));
+        assert_eq!(p.stato["aperto"], "");
     }
 
     #[test]

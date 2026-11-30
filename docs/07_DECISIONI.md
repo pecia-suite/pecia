@@ -110,3 +110,11 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - Recenti: gli ultimi 10 in `recenti.json`, senza doppioni né file spariti.
 - Nome del progetto al centro della barra in alto (il titolo del Mac è nascosto dalla barra a tutta larghezza) e anche nel titolo della finestra, per il menu Finestra e Mission Control.
 - Limite noto: chiudere l'app da Dock › Esci potrebbe saltare la domanda; il lavoro non si perde comunque grazie alla sessione. Aprire un `.pecia` con doppio clic dal Finder (associazione del tipo di file) non c'è ancora.
+
+## 2026-11-30 · Il lavoro dentro il progetto (tappa 0.3, passo 4)
+- Il progetto e la sessione contengono lo stesso «stato del lavoro»: libreria, file scelto, strumento aperto, scelte ricordate di ogni strumento (`scelte`: `{strumento, file, scelte}`) e risultati (`esiti`: `{file, strumento, nome, uscita, cartella, rapporto, anteprima}`; i controlli di Controlla PDF sono risultati come gli altri). La sessione `libreria.json` diventa `{progetto, stato}`; i due formati di prima si leggono ancora.
+- Percorsi: nel file di progetto ogni testo che è un percorso dentro la cartella del progetto diventa `./relativo`, ovunque sia (libreria, scelte come le immagini della copertina, risultati); alla lettura `./…` torna completo. Così non serve sapere quali campi sono percorsi. I progetti del passo 3 (percorsi relativi senza `./` nella libreria) si aprono ancora.
+- Scelte ricordate per strumento; per gli strumenti che propongono le opzioni dal file (Crea copertina) per strumento e file, così il titolo di un libro non finisce sulla copertina di un altro. Si ricorda una scelta solo se è stata cambiata: aprire uno strumento non segna il progetto come modificato. Modifica copertina continua a leggere le sue scelte dal `.pecia` della copertina.
+- Un risultato torna solo se il suo file d'uscita c'è ancora; un file sparito dalla libreria porta via i suoi risultati.
+- Il confronto «Modificato» non guarda l'ordine delle chiavi delle scelte (il nucleo le restituisce in ordine alfabetico).
+- Il rapporto di ogni risultato è copiato nel progetto (testo): un progetto con molti risultati pesa qualche decina di KB in più, accettabile.

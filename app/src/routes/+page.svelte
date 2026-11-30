@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -127,6 +127,7 @@
       const r = await invoke<{ file: string; scelte: Record<string, string> }>('riapri_copertina', { percorso: scelto });
       const f = r.file || null;
       const sp = await invoke<Spec>('leggi_opzioni', { strumento: 'copertina', file: f });
+      chiaveAperta = null;
       inModifica = { file: f };
       scelte = r.scelte;
       spec = { ...sp, bottone: t.modifica_bottone };
@@ -147,8 +148,10 @@
     scelte = {};
     carico = true;
     try {
-      spec = await invoke<Spec>('leggi_opzioni', { strumento: s.id, file: scelto });
-      specDi = scelto;
+      const f = scelto;
+      const sp = await invoke<Spec>('leggi_opzioni', { strumento: s.id, file: f });
+      specDi = f;
+      await mostra(s.id, sp, f, {});
     } catch (e) {
       errore = String(e);
     } finally {
@@ -156,12 +159,42 @@
     }
   }
 
+  // ---- le scelte di ogni strumento restano nel progetto: riaprendo lo strumento si ritrovano.
+  // Per gli strumenti che propongono le opzioni dal file (Crea copertina) le scelte sono per file.
+  // Si ricorda solo quello che è stato cambiato: aprire uno strumento non modifica il progetto.
+  let memoria = $state<Record<string, Record<string, string>>>({});
+  let chiaveAperta: string | null = null;
+  let iniziali: string | null = null;
+  let cambiate = false;
+  const chiaveDi = (id: string, sp: Spec, file: string | null) => id + '\n' + (sp.dipende_dal_file ? (file ?? '') : '');
+  async function mostra(id: string, sp: Spec, file: string | null, base: Record<string, string>) {
+    const k = chiaveDi(id, sp, file);
+    chiaveAperta = null;
+    const ricordate = untrack(() => memoria[k]);
+    scelte = ricordate ? { ...$state.snapshot(ricordate) } : base;
+    spec = sp;
+    await tick(); // il pannello mette i valori di partenza che mancano
+    iniziali = JSON.stringify($state.snapshot(scelte));
+    cambiate = false;
+    chiaveAperta = k;
+  }
+  $effect(() => {
+    const j = JSON.stringify(scelte);
+    const k = chiaveAperta;
+    if (!k || inModifica || iniziali === null) return;
+    untrack(() => {
+      if (j === iniziali && !cambiate) return;
+      cambiate = true;
+      memoria[k] = JSON.parse(j);
+    });
+  });
+
   // ---- libreria
   const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt', 'idml', 'pecia'];
   type Voce = { percorso: string; nome: string };
   type Esito =
     | { stato: 'lavoro' }
-    | { stato: 'ok'; uscita: string; cartella: string; rapporto: string; anteprima: string }
+    | { stato: 'ok'; uscita: string; cartella: string; rapporto: string; anteprima: string; strumento: string; nome: string }
     | { stato: 'errore'; messaggio: string };
   let libreria = $state<Voce[]>([]);
   let scelto = $state<string | null>(null);
@@ -186,42 +219,86 @@
   // ---- progetto («….pecia»): la libreria del libro. Senza progetto la finestra è «Senza titolo».
   // Modificato = la libreria non è più quella dell'ultimo salvataggio (per «Senza titolo»: non è vuota).
   let progetto = $state<string | null>(null);
-  const VUOTA = '[]';
-  let salvato = $state(VUOTA);
-  const firma = $derived(JSON.stringify(libreria.map((v) => v.percorso)));
-  const modificato = $derived(firma !== salvato);
+  type StatoLavoro = {
+    libreria: string[];
+    scelto: string;
+    aperto: string;
+    scelte: { strumento: string; file: string; scelte: Record<string, string> }[];
+    esiti: { file: string; strumento: string; nome: string; uscita: string; cartella: string; rapporto: string; anteprima: string }[];
+  };
+  const VUOTO: StatoLavoro = { libreria: [], scelto: '', aperto: '', scelte: [], esiti: [] };
+  // quello che c'è adesso: libreria, file scelto, strumento aperto, scelte ricordate, risultati
+  const statoAttuale = $derived.by<StatoLavoro>(() => ({
+    libreria: libreria.map((v) => v.percorso),
+    scelto: scelto ?? '',
+    aperto: aperto && !inModifica ? aperto.id : '',
+    scelte: Object.entries(memoria).map(([k, v]) => {
+      const i = k.indexOf('\n');
+      return { strumento: k.slice(0, i), file: k.slice(i + 1), scelte: { ...v } };
+    }),
+    esiti: Object.entries(esiti).flatMap(([file, e]) =>
+      e.stato === 'ok'
+        ? [{ file, strumento: e.strumento, nome: e.nome, uscita: e.uscita, cartella: e.cartella, rapporto: e.rapporto, anteprima: e.anteprima }]
+        : [],
+    ),
+  }));
+  // il file scelto e lo strumento aperto non contano come modifiche, come la selezione in Photoshop
+  // (in ordine fisso: il nucleo restituisce le chiavi delle scelte in ordine alfabetico)
+  const firmaDi = (st: StatoLavoro) =>
+    JSON.stringify([
+      st.libreria,
+      st.scelte.map((x) => [x.strumento, x.file, Object.keys(x.scelte).sort().map((k) => [k, x.scelte[k]])]),
+      st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima]),
+    ]);
+  let salvatoStato: StatoLavoro = VUOTO;
+  let salvato = $state(firmaDi(VUOTO));
+  const modificato = $derived(firmaDi(statoAttuale) !== salvato);
+  function segnaSalvato(st: StatoLavoro) {
+    salvatoStato = st;
+    salvato = firmaDi(st);
+  }
   const nomeProgetto = $derived(progetto ? (progetto.split('/').pop() ?? '').replace(/\.pecia$/i, '') : t.senza_titolo);
   const voci = (percorsi: string[]) => percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p }));
+  const tuttiGliStrumenti = $derived(moduli.flatMap((m) => m.strumenti));
 
-  // la sessione (libreria e progetto aperto) si ricorda tra un avvio e l'altro, anche se l'app si chiude male:
+  /** Rimette il lavoro com'era: libreria, file scelto, scelte, risultati e lo strumento che era aperto. */
+  async function applica(st: StatoLavoro) {
+    chiudi();
+    libreria = voci(st.libreria);
+    scelto = st.scelto || libreria[0]?.percorso || null;
+    memoria = Object.fromEntries(st.scelte.map((x) => [x.strumento + '\n' + x.file, { ...x.scelte }]));
+    esiti = Object.fromEntries(st.esiti.map(({ file, ...e }) => [file, { stato: 'ok' as const, ...e }]));
+    senzaFileDi = st.esiti.find((e) => !e.file)?.nome ?? '';
+    const s = tuttiGliStrumenti.find((x) => x.id === st.aperto);
+    if (s) await apri(s);
+  }
+
+  // la sessione (tutto il lavoro e il progetto aperto) si ricorda a ogni cambio, anche se l'app si chiude male:
   // il lavoro non salvato si ritrova, con il segno «Modificato»
-  let libreriaLetta = false;
+  let sessioneLetta = false;
   $effect(() => {
-    const percorsi = libreria.map((v) => v.percorso);
+    const stato = statoAttuale;
     const pr = progetto;
-    if (libreriaLetta) invoke('salva_libreria', { percorsi, progetto: pr }).catch(() => {});
+    if (sessioneLetta) invoke('salva_sessione', { stato, progetto: pr }).catch(() => {});
   });
-  async function leggiLibreria() {
+  async function leggiSessione() {
     try {
-      const l = await invoke<{ percorsi: string[]; mancanti: number; progetto: string }>('leggi_libreria');
+      const l = await invoke<{ stato: StatoLavoro; mancanti: number; progetto: string }>('leggi_sessione');
       if (l.progetto) {
         try {
-          const pr = await invoke<{ percorso: string; percorsi: string[] }>('apri_progetto', { percorso: l.progetto });
+          const pr = await invoke<{ percorso: string; stato: StatoLavoro }>('apri_progetto', { percorso: l.progetto });
           progetto = pr.percorso;
-          salvato = JSON.stringify(pr.percorsi);
+          segnaSalvato(pr.stato);
         } catch {
-          // il progetto non si apre più: si riparte senza titolo, con la libreria com'era
+          // il progetto non si apre più: si riparte senza titolo, con il lavoro com'era
         }
       }
-      libreriaLetta = true;
-      if (l.percorsi.length) {
-        libreria = voci(l.percorsi);
-        scelto = scelto ?? libreria[0].percorso;
-      }
+      await applica(l.stato);
       if (l.mancanti) avviso = t.libreria_mancanti.replace('{n}', String(l.mancanti));
     } catch {
-      libreriaLetta = true;
+      // senza sessione si parte da vuoto
     }
+    sessioneLetta = true;
   }
 
   // la domanda «Salvare le modifiche?»: risponde true se si può andare avanti
@@ -253,9 +330,9 @@
       dove = r;
     }
     try {
-      const percorsi = libreria.map((v) => v.percorso);
-      progetto = await invoke<string>('salva_progetto', { percorso: dove, percorsi, scelto });
-      salvato = JSON.stringify(percorsi);
+      const stato = $state.snapshot(statoAttuale) as StatoLavoro;
+      progetto = await invoke<string>('salva_progetto', { percorso: dove, stato });
+      segnaSalvato(stato);
       aggiornaMenu();
       return true;
     } catch (e) {
@@ -263,18 +340,12 @@
       return false;
     }
   }
-  function svuota() {
-    chiudi();
-    esiti = {};
-    libreria = [];
-    scelto = null;
-    avviso = '';
-  }
   async function nuovo() {
     if (!(await chiediSeSalvare())) return;
-    svuota();
+    avviso = '';
     progetto = null;
-    salvato = VUOTA;
+    segnaSalvato(VUOTO);
+    await applica(VUOTO);
   }
   async function apriProgetto(percorso?: string) {
     if (!percorso) {
@@ -285,12 +356,11 @@
     if (percorso === progetto && !modificato) return;
     if (!(await chiediSeSalvare())) return;
     try {
-      const pr = await invoke<{ percorso: string; percorsi: string[]; scelto: string; mancanti: string[] }>('apri_progetto', { percorso });
-      svuota();
+      const pr = await invoke<{ percorso: string; stato: StatoLavoro; mancanti: string[] }>('apri_progetto', { percorso });
+      avviso = '';
       progetto = pr.percorso;
-      libreria = voci(pr.percorsi);
-      scelto = pr.scelto || null;
-      salvato = JSON.stringify(pr.percorsi);
+      segnaSalvato(pr.stato);
+      await applica(pr.stato);
       if (pr.mancanti.length) avviso = t.progetto_mancanti.replace('{n}', String(pr.mancanti.length));
     } catch (e) {
       avviso = String(e);
@@ -353,7 +423,7 @@
   }
   onMount(() => {
     caricaImpostazioni();
-    leggiLibreria();
+    leggiSessione();
     let annulla: (() => void) | undefined;
     const via: (() => void)[] = [];
     listen<string>('menu', (e) => daMenu(e.payload)).then((f) => via.push(f));
@@ -365,8 +435,8 @@
         const prima = salvato;
         if (!(await chiediSeSalvare())) return e.preventDefault();
         // «Non salvare»: la prossima volta si riparte dall'ultimo salvataggio
-        if (salvato === prima) await invoke('salva_libreria', { percorsi: JSON.parse(prima), progetto }).catch(() => {});
-        libreriaLetta = false;
+        sessioneLetta = false;
+        if (salvato === prima) await invoke('salva_sessione', { stato: salvatoStato, progetto }).catch(() => {});
       })
       .then((f) => via.push(f));
     getCurrentWebview()
@@ -393,6 +463,7 @@
   const inLavoro = $derived(esiti[scelto ?? SENZA]?.stato === 'lavoro');
   async function avvia() {
     if (!aperto || (!fileInUso && !spec?.senza_file)) return;
+    const quale = aperto;
     const file = scelto ?? SENZA;
     if (!scelto) senzaFileDi = aperto.nome;
     esiti[file] = { stato: 'lavoro' };
@@ -402,7 +473,7 @@
         file: fileInUso ?? null,
         scelte: $state.snapshot(scelte),
       });
-      esiti[file] = { stato: 'ok', ...r };
+      esiti[file] = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome };
     } catch (e) {
       esiti[file] = { stato: 'errore', messaggio: String(e) };
     }
@@ -425,9 +496,8 @@
     specDi = f;
     try {
       const nuova = await invoke<Spec>('leggi_opzioni', { strumento: aperto.id, file: f });
-      if (f !== scelto) return;
-      scelte = tieni;
-      spec = nuova;
+      if (f !== scelto || !aperto) return;
+      await mostra(aperto.id, nuova, f, tieni);
     } catch (e) {
       errore = String(e);
     }
@@ -586,6 +656,8 @@
   const voceScelta = $derived(libreria.find((v) => v.percorso === scelto));
 
   function chiudi() {
+    chiaveAperta = null;
+    iniziali = null;
     inModifica = null;
     aperto = null;
     spec = null;
