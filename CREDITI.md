@@ -23,6 +23,7 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | pypdfium2 (con PDFium) | Apache-2.0 o BSD-3-Clause; PDFium BSD-3-Clause | https://github.com/pypdfium2-team/pypdfium2 | Immagini delle pagine PDF (mockup, anteprime, copertine 3D) |
 | Pillow | MIT-CMU (HPND) | https://python-pillow.org | Immagini: conversioni, ridimensionamenti, grigi |
 | ReportLab | BSD-3-Clause | https://www.reportlab.com | Creazione di PDF (gabarit, copertine) |
+| fontTools | MIT | https://github.com/fonttools/fonttools | Peso preciso dei font variabili nell'anteprima della copertina (solo le parti che servono) |
 | NumPy | BSD-3-Clause | https://numpy.org | Calcoli sulle immagini (colori della copertina) |
 | cryptography | Apache-2.0 o BSD-3-Clause | https://github.com/pyca/cryptography | Richiesta da pdfminer.six (PDF cifrati) |
 | cffi, pycparser | MIT; BSD-3-Clause | https://cffi.readthedocs.io | Richieste da cryptography |

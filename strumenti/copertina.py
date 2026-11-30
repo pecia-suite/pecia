@@ -129,7 +129,8 @@ def profilo_da_scelte(scelte, stampa):
     for k, voci in validi.items():
         if scelte.get(k) in [v for v, _ in voci]:
             p[k] = scelte[k]
-    nome = '; '.join('%s: %s' % (t, dict(validi[k])[p[k]].lower()) for k, t in (
+    minuscola = lambda x: x[:1].lower() + x[1:]
+    nome = '; '.join('%s: %s' % (t, minuscola(dict(validi[k])[p[k]])) for k, t in (
         ('codice_barre', 'codice'), ('editore_dorso', 'editore sul dorso'), ('prezzo_dove', 'prezzo')))
     return {'nome': nome, 'dorso_editore': {'logo': 'logo', 'nome': 'testo', 'no': 'no'}[p['editore_dorso']],
             'prezzo': p['prezzo_dove'], 'codice': None, 'barcode': p['codice_barre'], 'logo_retro': True}
@@ -680,7 +681,7 @@ def font_index():
             sig.append('%s:%d' % (d, int(os.stat(d).st_mtime)))
         except OSError:
             pass
-    cache = os.path.expanduser('~/Library/Caches/Pecia/caratteri.json')
+    cache = os.path.expanduser('~/Library/Caches/Pecia/caratteri.json')  # accanto alla cartella cartella_cache()
     if not os.path.isdir(os.path.expanduser('~/Library')):
         cache = os.path.expanduser('~/.cache/pecia_caratteri.json')
     try:
@@ -2373,6 +2374,49 @@ def write_barcode_idml(d, layer, a):
 
 
 # ---------------------------------------------------------------- anteprima PDF
+def cartella_cache():
+    d = os.path.expanduser('~/Library/Caches/Pecia') if os.path.isdir(os.path.expanduser('~/Library')) \
+        else os.path.expanduser('~/.cache/pecia')
+    return d
+
+
+def font_statico(f, i, vn):
+    """Un font variabile (un solo file con tutti i pesi) ha bisogno di una copia «ferma» sullo stile scelto: il
+    motore del PDF d'anteprima ne leggerebbe solo il peso di base. La copia si fa una volta e resta nella cache.
+    None se non si riesce (l'anteprima userà il peso di base, l'IDML resta giusto comunque)."""
+    try:
+        import hashlib
+        from fontTools.ttLib import TTFont as FT
+        from fontTools.varLib import instancer
+        chiave = hashlib.sha1(('v2|%s|%d|%s|%d' % (f, i, vn, int(os.stat(f).st_mtime))).encode()).hexdigest()[:16]
+        dest = os.path.join(cartella_cache(), 'caratteri', chiave + '.ttf')
+        if os.path.isfile(dest):
+            return dest
+        font = FT(f, fontNumber=i)
+        nomi = font['name']
+        inst = next((x for x in font['fvar'].instances
+                     if _norm(nomi.getDebugName(x.subfamilyNameID) or '') == _norm(vn)), None)
+        if inst is None:
+            return None
+        fermo = instancer.instantiateVariableFont(font, dict(inst.coordinates))
+        # un nome tutto suo: con il nome del peso di base, nel PDF verrebbe scambiato con quello
+        fam = nomi.getDebugName(16) or nomi.getDebugName(1) or 'Font'
+        ps = re.sub(r'[^A-Za-z0-9-]', '', '%s-%s' % (fam, vn))[:60] or 'PeciaFont'
+        for rec in list(fermo['name'].names):
+            if rec.nameID in (1, 2, 3, 4, 6, 16, 17):
+                fermo['name'].removeNames(nameID=rec.nameID)
+        for nid, val in ((1, '%s %s' % (fam, vn)), (2, 'Regular'), (3, ps), (4, '%s %s' % (fam, vn)), (6, ps),
+                         (16, fam), (17, vn)):
+            fermo['name'].setName(val, nid, 3, 1, 0x409)
+            fermo['name'].setName(val, nid, 1, 0, 0)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        fermo.save(dest + '.tmp')
+        os.replace(dest + '.tmp', dest)
+        return dest
+    except Exception:
+        return None
+
+
 @functools.lru_cache(maxsize=None)
 def rl_font(family, style):
     """Nome reportlab del carattere (registrato al primo uso); Times se il file non si può usare (es. .otf CFF)."""
@@ -2384,6 +2428,10 @@ def rl_font(family, style):
     if r:
         f, i, vn, st = r
         name = 'Cov-%s-%s' % (re.sub(r'\W', '', family), re.sub(r'\W', '', st))
+        if vn:                      # stile dentro un font variabile: la sua copia ferma
+            fermo = font_statico(f, i, vn)
+            if fermo:
+                f, i = fermo, 0
         try:
             if f.lower().endswith(('.ttc', '.otc')):
                 pdfmetrics.registerFont(TTFont(name, f, subfontIndex=i))

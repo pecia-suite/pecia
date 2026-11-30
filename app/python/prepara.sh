@@ -28,11 +28,16 @@ rm -rf "$L"/test "$L"/idlelib "$L"/tkinter "$L"/turtledemo "$L"/ensurepip "$L"/l
        "$L"/lib-dynload/_tkinter* "$DEST"/lib/libtcl* "$DEST"/lib/libtk* "$DEST"/lib/tcl* "$DEST"/lib/tk* \
        "$DEST"/lib/itcl* "$DEST"/lib/thread* "$DEST"/lib/libpython* "$DEST"/lib/pkgconfig \
        "$DEST"/share "$DEST"/include "$L"/site-packages/pip "$L"/site-packages/pip-*
+# fontTools: serve solo a ricavare un peso preciso da un font variabile (anteprima della copertina);
+# le sue parti per disegnare, convertire o unire font non servono
+F="$L"/site-packages/fontTools
+rm -rf "$F"/cu2qu "$F"/qu2cu "$F"/diff "$F"/merge "$F"/mtiLib "$F"/svgLib "$F"/t1Lib "$F"/ufoLib "$F"/voltLib \
+       "$F"/afmLib.py "$F"/tfmLib.py "$F"/ttx.py "$F"/help.py "$F"/__main__.py "$L"/site-packages/fonttools-*/entry_points.txt
 find "$DEST" \( -name __pycache__ -o -name tests -o -name testing \) -type d -prune -exec rm -rf {} +
 find "$DEST" \( -name "*.a" -o -name "*.h" -o -name "*.pyi" \) -delete
 
 PY=$(ls "$DEST"/bin/python3.*)
 echo "4/4 Precompilo (così l'app non scrive mai dentro se stessa)"
 "$PY" -m compileall -q -j0 "$L" >/dev/null || true
-"$PY" -B -c "import lxml, PIL, pdfplumber, pypdf, pypdfium2, reportlab, numpy; print('   ok: Python', __import__('sys').version.split()[0])"
+"$PY" -B -c "import lxml, PIL, pdfplumber, pypdf, pypdfium2, reportlab, numpy, fontTools.varLib.instancer; print('   ok: Python', __import__('sys').version.split()[0])"
 du -sh "$DEST" | awk '{print "   dimensione:", $1}'

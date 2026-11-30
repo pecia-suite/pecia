@@ -75,3 +75,8 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - «Lo aggiunge lo stampatore»: sulla copertina non si stampa nulla in quell'area, c'è solo una guida non stampabile della misura dello stampatore.
 - Lo script di Crea copertina è stato modificato (riordino previsto dalla roadmap, non una riscrittura); una copia di prima non serve: è nella cronologia di git.
 
+## 2026-11-30 · Font variabili nell'anteprima della copertina
+- ReportLab (il motore del PDF d'anteprima) legge di un font variabile solo il peso di base. Si ricava una copia «ferma» sul peso scelto con fontTools (`varLib.instancer`), con un nome PostScript suo (con lo stesso nome del Regular il PDF li scambierebbe), salvata in `~/Library/Caches/Pecia/caratteri` e riusata. L'IDML non cambia: nomina il font e lo stile, e il programma di impaginazione usa il font installato.
+- fontTools (MIT) entra nel Python incluso senza le parti che non servono (conversioni, unioni, UFO, ecc.): +19 MB con i file precompilati, da ridurre alla tappa 0.3 insieme al resto.
+- Controllo di non regressione del riordino: script prima/dopo con le stesse scelte, anteprime confrontate pixel per pixel e IDML confrontati file per file (script in sessione, non nel repository: era una verifica una tantum).
+
