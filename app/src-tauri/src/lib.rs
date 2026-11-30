@@ -134,6 +134,15 @@ fn strumento(nome: &str) -> Option<Strumento> {
             anteprima: "_vetrina.png",
             ..base
         },
+        "esporta_social" => Strumento {
+            // crea da sé la cartella «<nome> – Social»: con una copertina di Pecia legge le misure accanto al file
+            script: "esporta_social.py",
+            estensioni: &["jpg", "jpeg", "png", "tif", "tiff", "webp", "pdf", "idml"],
+            rapporto: &["_social.txt"],
+            tipo_sbagliato: "Esporta per social lavora su un\u{2019}immagine o un PDF: scegli l\u{2019}immagine nella libreria.",
+            anteprima: "_provino.png",
+            ..base
+        },
         _ => return None,
     })
 }
@@ -1076,6 +1085,11 @@ mod prove {
         assert!(r.cartella.ends_with("copertina_esempio \u{2013} Miniatura"), "{}", r.cartella);
         assert!(r.rapporto.contains("CONTROLLI"));
         assert!(esegui_prova(&m(), "miniatura", &f.replace(".pdf", ".docx"), &HashMap::new()).is_err());
+        let sc = HashMap::from([("formati".into(), "storia,quadrato".into()), ("sfondo".into(), "sfocato".into())]);
+        let r = esegui_prova(&m(), "esporta_social", &f, &sc).unwrap();
+        assert!(r.anteprima.ends_with("_provino.png"), "{}", r.anteprima);
+        assert!(Path::new(&r.cartella).join("copertina_esempio_storia_1080x1920.jpg").is_file());
+        assert!(r.rapporto.contains("ESPORTA PER SOCIAL"));
     }
 
     #[test]

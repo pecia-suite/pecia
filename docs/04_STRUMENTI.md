@@ -99,6 +99,7 @@ Ingressi: manoscritto (DOCX, PDF), la cartella immagini di Pulisci, oppure una c
 
 ### Esporta per social e negozi
 Qualsiasi immagine nei formati delle piattaforme: social, gallerie come Fiverr e Reedsy, negozi online (gli stessi 8 di Copertina 3D), con ritaglio guidato e margini di sicurezza per le storie (circa un sesto sopra e sotto coperto dall'app).
+**Fatto (passo 9 della 0.2)**, `strumenti/esporta_social.py`: gli 8 formati a spunte (feed 4:5, griglia 3:4, quadrato, storie 9:16, Pinterest 2:3, anteprima dei link 1,91:1, orizzontale 16:9, gallerie Fiverr e Reedsy 1,66:1). «Intera, su un fondo» (colore preso dall'immagine e smorzato, l'immagine sfocata, bianco o nero; ombra morbida; nelle storie dentro la zona sicura, fasce di 270 e 380 px) oppure «riempie il formato» con la parte da tenere. Con una copertina di Pecia prende il fronte esatto. JPG sRGB con profilo, peso sotto i 5 MB per le gallerie; provino con tutti i formati e le fasce coperte in rosso; rapporto con quanto si taglia. Cartella «<nome> – Social» accanto al file.
 
 ### Miniatura in negozio
 Mostra la copertina a 150 px e alle misure dei negozi, accanto a copertine finte dello stesso genere: il titolo si legge? Dice se il contrasto o il corpo del titolo sono a rischio.

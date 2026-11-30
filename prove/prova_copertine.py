@@ -58,7 +58,8 @@ for fam, nome_fam, varianti in copertina.FAMIGLIE:
 for cart in ('foto_vivo_kdp', 'illustrazione_vignetta_kdp'):
     prev = os.path.join(U, cart, 'fronte_copertina_anteprima.pdf')
     for script, uscita in (('palette.py', 'fronte_copertina_anteprima_palette.png'),
-                           ('miniatura.py', os.path.join('fronte – Miniatura', 'fronte_vetrina.png'))):
+                           ('miniatura.py', os.path.join('fronte – Miniatura', 'fronte_vetrina.png')),
+                           ('esporta_social.py', os.path.join('fronte – Social', 'fronte_provino.png'))):
         r = subprocess.run(PY + [os.path.join(R, 'strumenti', script), prev, '--scelte', 'colori=6'],
                            capture_output=True, text=True)
         atteso = os.path.join(U, cart, uscita)
@@ -70,7 +71,16 @@ for cart in ('foto_vivo_kdp', 'illustrazione_vignetta_kdp'):
     ase = os.path.join(U, cart, 'fronte_copertina_anteprima_palette_rgb.ase')
     if os.path.isfile(ase) and open(ase, 'rb').read(4) != b'ASEF':
         errori.append('palette.py su %s: il file dei campioni non è un .ase' % cart)
-print('  Palette e Miniatura: provate su 2 copertine')
+    soc = os.path.join(U, cart, 'fronte – Social')
+    for f in ('fronte_verticale_1080x1350.jpg', 'fronte_storia_1080x1920.jpg', 'fronte_link_1200x630.jpg'):
+        if os.path.isdir(soc) and not os.path.isfile(os.path.join(soc, f)):
+            errori.append('esporta_social.py su %s: manca %s' % (cart, f))
+        elif os.path.isfile(os.path.join(soc, f)):
+            from PIL import Image as _I
+            w, h = _I.open(os.path.join(soc, f)).size
+            if '%dx%d' % (w, h) not in f:
+                errori.append('esporta_social.py su %s: %s è %dx%d' % (cart, f, w, h))
+print('  Palette, Miniatura ed Esporta per social: provati su 2 copertine')
 
 # il provino: la prima pagina di ogni anteprima, con il nome sopra, in un solo PDF da sfogliare
 from pypdf import PdfReader, PdfWriter  # noqa: E402

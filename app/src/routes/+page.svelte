@@ -87,7 +87,10 @@
     },
     {
       titolo: t.modulo_immagini,
-      strumenti: [{ id: 'prepara_immagini', nome: t.s_immagini, aiuto: t.s_immagini_aiuto, per: tutti }],
+      strumenti: [
+        { id: 'prepara_immagini', nome: t.s_immagini, aiuto: t.s_immagini_aiuto, per: tutti },
+        { id: 'esporta_social', nome: t.s_social, aiuto: t.s_social_aiuto, per: tutti },
+      ],
     },
   ]);
   const visibile = (s: VoceStrumento) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo);
