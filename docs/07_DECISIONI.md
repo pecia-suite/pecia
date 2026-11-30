@@ -63,3 +63,9 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - I testi lunghi viaggiano con gli a capo scritti come `\n` (il formato che lo script si aspetta); per gli altri strumenti gli a capo restano spazi.
 - I testi del pannello che citano Finder o Affinity li rende neutri il nucleo, senza toccare lo script.
 
+## 2026-11-30 · Modifica copertina e libreria ricordata
+- Ogni copertina creata salva accanto all'IDML un file `<nome>_copertina.pecia` (JSON: tipo, file di partenza, scelte). I file nella stessa cartella sono scritti con il solo nome, così la cartella si può spostare. È il primo pezzo del futuro file di progetto (tappa 0.6 proposta).
+- Rifare una copertina riscrive i file nella sua cartella (sono uscite di Pecia), ma prima ogni IDML presente si copia in «Versioni precedenti» con un numero: un ritocco fatto a mano non si perde mai. Le immagini già nella cartella non si copiano di nuovo, perché copiare un file su se stesso lo svuoterebbe.
+- La libreria si salva in `~/Library/Application Support/Pecia/libreria.json` (solo i percorsi). All'avvio si tolgono i file che non esistono più e lo si dice.
+- `*.pecia` è escluso da git ovunque tranne in `/esempi`: conterrà dati dei lavori.
+

@@ -432,6 +432,143 @@ fn anteprime_di(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
     serde_json::from_slice(&uscita.stdout).unwrap_or_default()
 }
 
+// ---- Modifica copertina: le scelte salvate accanto alla copertina
+
+/// Il file delle scelte, accanto all\u{2019}IDML: «<nome>_copertina.idml» → «<nome>_copertina.pecia».
+/// Dentro: il file di partenza e le immagini con il solo nome (la cartella si può spostare), e tutte le scelte.
+fn salva_scelte_copertina(idml: &Path, primo: Option<&Path>, scelte: &HashMap<String, String>) {
+    let Some(cartella) = idml.parent() else { return };
+    let relativo = |p: &str| {
+        let pp = Path::new(p);
+        if pp.parent() == Some(cartella) { pp.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default() } else { p.to_string() }
+    };
+    let mut sc: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
+    for (k, v) in scelte {
+        if k.starts_with('_') {
+            continue;
+        }
+        let v = if k.starts_with("extra") { relativo(v) } else { v.clone() };
+        sc.insert(k.clone(), serde_json::Value::String(v));
+    }
+    let file = primo.map(|p| relativo(&p.to_string_lossy())).unwrap_or_default();
+    let dati = serde_json::json!({"pecia": 1, "tipo": "copertina", "file": file, "scelte": sc});
+    let _ = std::fs::write(idml.with_extension("pecia"), serde_json::to_string_pretty(&dati).unwrap_or_default());
+}
+
+/// Il primo file «….pecia» di una copertina nella cartella, se c\u{2019}è.
+fn scelte_salvate_in(cartella: &Path) -> Option<PathBuf> {
+    let mut v: Vec<PathBuf> = std::fs::read_dir(cartella)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|f| f.extension().is_some_and(|e| e == "pecia"))
+        .collect();
+    v.sort();
+    v.into_iter().next()
+}
+
+/// Prima di rifare una copertina, l\u{2019}IDML di prima (magari ritoccato a mano) va in «Versioni precedenti».
+fn conserva_versioni(cartella: &Path) {
+    let Ok(d) = std::fs::read_dir(cartella) else { return };
+    let vecchi: Vec<PathBuf> = d.flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|e| e == "idml")).collect();
+    if vecchi.is_empty() {
+        return;
+    }
+    let dove = cartella.join("Versioni precedenti");
+    if std::fs::create_dir_all(&dove).is_err() {
+        return;
+    }
+    for f in vecchi {
+        let stem = f.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let mut n = 1;
+        let mut a = dove.join(format!("{stem} {n}.idml"));
+        while a.exists() {
+            n += 1;
+            a = dove.join(format!("{stem} {n}.idml"));
+        }
+        let _ = std::fs::copy(&f, &a);
+    }
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Riapertura {
+    /// il file di partenza della copertina (dentro la sua cartella), vuoto se era fatta senza file
+    file: String,
+    /// le scelte di allora, con le immagini già come percorsi completi e la cartella dove rifarla
+    scelte: HashMap<String, String>,
+}
+
+/// Riapre una copertina fatta con Pecia: dal file «….pecia», dall\u{2019}IDML, dal PDF d\u{2019}anteprima o da un
+/// qualsiasi file della sua cartella.
+#[tauri::command]
+fn riapri_copertina(percorso: String) -> Result<Riapertura, String> {
+    riapri(Path::new(&percorso))
+}
+
+fn riapri(percorso: &Path) -> Result<Riapertura, String> {
+    let non_pecia = || {
+        "Non trovo le scelte di questa copertina: Modifica copertina riapre le copertine fatte con Pecia \
+         (scegli nella libreria l\u{2019}IDML, il PDF d\u{2019}anteprima o il file «….pecia» della sua cartella)."
+            .to_string()
+    };
+    let cartella = if percorso.is_dir() { percorso.to_path_buf() } else { percorso.parent().ok_or_else(non_pecia)?.to_path_buf() };
+    let stem = percorso.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = stem.strip_suffix("_anteprima").unwrap_or(&stem).to_string();
+    let vicino = cartella.join(format!("{stem}.pecia"));
+    let file_scelte = if vicino.is_file() { vicino } else { scelte_salvate_in(&cartella).ok_or_else(non_pecia)? };
+    let dati: serde_json::Value = std::fs::read(&file_scelte)
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .filter(|d: &serde_json::Value| d["tipo"] == "copertina")
+        .ok_or_else(non_pecia)?;
+    let assoluto = |nome: &str| {
+        if nome.is_empty() || Path::new(nome).is_absolute() { nome.to_string() } else { cartella.join(nome).to_string_lossy().into_owned() }
+    };
+    let mut scelte: HashMap<String, String> = HashMap::new();
+    if let Some(m) = dati["scelte"].as_object() {
+        for (k, v) in m {
+            let v = v.as_str().unwrap_or_default();
+            scelte.insert(k.clone(), if k.starts_with("extra") { assoluto(v) } else { v.to_string() });
+        }
+    }
+    let file = assoluto(dati["file"].as_str().unwrap_or_default());
+    if !file.is_empty() && !Path::new(&file).is_file() {
+        return Err("Manca il file di partenza della copertina nella sua cartella: è stato spostato o cancellato?".into());
+    }
+    scelte.insert("_rifai_in".into(), cartella.to_string_lossy().into_owned());
+    Ok(Riapertura { file, scelte })
+}
+
+// ---- la libreria si ricorda i file tra un avvio e l\u{2019}altro
+
+#[derive(serde::Serialize, Debug)]
+struct Libreria {
+    percorsi: Vec<String>,
+    /// quanti file non si trovano più (spostati o cancellati) e sono stati tolti
+    mancanti: usize,
+}
+
+fn leggi_file_libreria(file: &Path) -> Libreria {
+    let tutti: Vec<String> = std::fs::read(file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let (percorsi, via): (Vec<String>, Vec<String>) = tutti.into_iter().partition(|p| Path::new(p).exists());
+    Libreria { percorsi, mancanti: via.len() }
+}
+
+#[tauri::command]
+fn leggi_libreria(app: tauri::AppHandle) -> Libreria {
+    leggi_file_libreria(&cartella_base(&app).join("libreria.json"))
+}
+
+#[tauri::command]
+fn salva_libreria(app: tauri::AppHandle, percorsi: Vec<String>) -> Result<(), String> {
+    let file = cartella_base(&app).join("libreria.json");
+    let errore = || "Non riesco a ricordare la libreria per il prossimo avvio.".to_string();
+    if let Some(d) = file.parent() {
+        std::fs::create_dir_all(d).map_err(|_| errore())?;
+    }
+    std::fs::write(&file, serde_json::to_string_pretty(&percorsi).map_err(|_| errore())?).map_err(|_| errore())
+}
+
 #[derive(serde::Serialize, Debug)]
 struct DalVivo {
     /// la copertina com\u{2019}è venuta, come immagine pronta per l\u{2019}interfaccia
@@ -466,6 +603,11 @@ fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<Pat
     let da = Path::new(originale);
     if !da.is_file() {
         return Err("Non trovo più il file: è stato spostato o cancellato?".into());
+    }
+    // già dentro la cartella dei risultati (una copertina che si rifà): niente copia su se stesso
+    let stessa = |a: &Path, b: &Path| a.canonicalize().ok().is_some_and(|x| b.canonicalize().ok() == Some(x));
+    if da.parent().is_some_and(|p| stessa(p, cartella)) {
+        return Ok(da.to_path_buf());
     }
     let mut nome = da.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     if Some(nome.as_str()) == evita {
@@ -514,6 +656,17 @@ fn esegui_in(
 ) -> Result<Risultato, String> {
     let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
     let mut scelte = scelte.clone();
+    // Modifica copertina: si rifà nella cartella della copertina di prima (quella con il file «….pecia»)
+    let rifai_in = scelte
+        .remove("_rifai_in")
+        .filter(|_| nome == "copertina" && prova.is_none())
+        .map(PathBuf::from)
+        .filter(|c| c.is_dir());
+    if let Some(c) = &rifai_in {
+        if scelte_salvate_in(c).is_none() {
+            return Err("Questa cartella non contiene una copertina fatta con Pecia.".into());
+        }
+    }
     // il file scelto vale solo se è del tipo giusto; gli strumenti che ne fanno a meno lo ignorano
     let mut file = file.trim();
     if !file.is_empty() && !s.estensioni.is_empty() && !s.estensioni.contains(&estensione(file).as_str()) {
@@ -539,6 +692,9 @@ fn esegui_in(
         let stem = primo.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().into_owned());
         scelte.insert("_uscita".into(), c.join(stem.unwrap_or_else(|| "copertina".into())).to_string_lossy().into_owned());
         lavoro = Some(c.to_path_buf());
+    } else if let Some(c) = &rifai_in {
+        conserva_versioni(c);
+        lavoro = Some(c.clone());
     } else if let Some(etichetta) = s.cartella {
         if let Some(originale) = primo.clone() {
             let radice = originale.parent().unwrap_or(Path::new(".")).to_path_buf();
@@ -606,7 +762,7 @@ fn esegui_in(
         }
         comando.arg("--scelte").arg(&testo_scelte);
     } else {
-        let primo = primo.ok_or_else(|| "Scegli prima un file nella libreria.".to_string())?;
+        let primo = primo.clone().ok_or_else(|| "Scegli prima un file nella libreria.".to_string())?;
         let cartella = lavoro.clone().unwrap_or_else(|| primo.parent().unwrap_or(Path::new(".")).to_path_buf());
         let nome_primo = primo.file_name().map(|n| n.to_string_lossy().into_owned());
         // gli altri file scelti nel pannello: solo quelli che servono con le scelte fatte
@@ -658,6 +814,8 @@ fn esegui_in(
         });
     }
     let out = String::from_utf8_lossy(&uscita.stdout);
+    // la copertina vera si porta dietro le sue scelte, per poterla riaprire e rifare (Modifica copertina)
+    let salva_scelte = nome == "copertina" && prova.is_none();
     let ultima = out.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
     let mut p = PathBuf::from(&ultima);
     if p.is_relative() {
@@ -684,6 +842,9 @@ fn esegui_in(
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
+    if salva_scelte {
+        salva_scelte_copertina(&p, primo.as_deref(), &scelte);
+    }
     Ok(Risultato {
         uscita: p.to_string_lossy().into_owned(),
         rapporto: leggi_rapporto(&s, &p, &cartella),
@@ -818,7 +979,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, anteprima_copertina, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, anteprima_copertina, riapri_copertina, leggi_libreria, salva_libreria, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -1232,5 +1393,54 @@ if len(sys.argv) > 2:
         let sc2 = scelte(&[("extra1", "/non/esiste.jpg")]);
         let e = dal_vivo(&m(), &img, &sc2, &tmp).unwrap_err();
         assert!(e.contains("spostata"), "{e}");
+    }
+
+    #[test]
+    fn modifica_copertina_riapre_le_scelte_e_rifà_nella_stessa_cartella() {
+        let d = cartella_nuova("mod");
+        let img = immagine_di_prova(&d, "fronte.jpg");
+        let doc = cartella_nuova("mod-doc");
+        let sc = scelte(&[
+            ("stampa", "kdp"), ("formato", "6x9"), ("pagine", "200"), ("titolo", "Il porto"),
+            ("img1", "copertina"), ("quarta", "Uno.\n\nDue."),
+        ]);
+        let r = esegui(&m(), "copertina", &img, &sc, &doc).unwrap();
+        let cartella = PathBuf::from(&r.cartella);
+        assert!(Path::new(&r.uscita).with_extension("pecia").is_file());
+        let misure_prima = r.rapporto.clone();
+        // si riapre dal PDF d'anteprima: scelte di allora, file di partenza nella cartella
+        let ri = riapri(Path::new(&r.anteprima)).unwrap();
+        assert_eq!(ri.scelte.get("pagine").map(String::as_str), Some("200"));
+        assert_eq!(ri.scelte.get("titolo").map(String::as_str), Some("Il porto"));
+        assert!(ri.file.ends_with("fronte.jpg") && Path::new(&ri.file).parent() == Some(cartella.as_path()));
+        // si cambiano le pagine e si rifà: stessa cartella, dorso nuovo, IDML di prima conservato
+        let mut nuove = ri.scelte.clone();
+        nuove.insert("pagine".into(), "320".into());
+        let r2 = esegui(&m(), "copertina", &ri.file, &nuove, &doc).unwrap();
+        assert_eq!(r2.cartella, r.cartella);
+        assert_ne!(r2.rapporto, misure_prima);
+        assert!(r2.rapporto.contains("320 pagine"), "{}", r2.rapporto);
+        assert!(cartella.join("Versioni precedenti").read_dir().unwrap().count() >= 1);
+        assert!(!cartella.join("fronte – Copertina").exists(), "niente cartelle dentro la cartella");
+        assert!(riapri(&d.join("fronte.jpg")).is_err(), "un file qualsiasi non è una copertina di Pecia");
+        // anche una copertina fatta senza file si riapre
+        let r3 = esegui(&m(), "copertina", "", &scelte(&[("formato", "6x9"), ("pagine", "100")]), &doc).unwrap();
+        let ri3 = riapri(Path::new(&r3.uscita)).unwrap();
+        assert!(ri3.file.is_empty());
+        let r4 = esegui(&m(), "copertina", "", &ri3.scelte, &doc).unwrap();
+        assert_eq!(r4.cartella, r3.cartella);
+    }
+
+    #[test]
+    fn la_libreria_si_ricorda_e_toglie_i_file_spariti() {
+        let d = cartella_nuova("lib");
+        let c = copia_di_lavoro("libro_esempio.pdf");
+        let f = d.join("libreria.json");
+        std::fs::write(&f, serde_json::to_string(&vec![c.clone(), "/non/esiste.pdf".to_string()]).unwrap()).unwrap();
+        let l = leggi_file_libreria(&f);
+        assert_eq!(l.percorsi, vec![c]);
+        assert_eq!(l.mancanti, 1);
+        std::fs::write(&f, b"rovinato").unwrap();
+        assert!(leggi_file_libreria(&f).percorsi.is_empty());
     }
 }

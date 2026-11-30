@@ -77,7 +77,10 @@
     },
     {
       titolo: t.modulo_copertina,
-      strumenti: [{ id: 'copertina', nome: t.s_copertina, aiuto: t.s_copertina_aiuto, per: tutti }],
+      strumenti: [
+        { id: 'copertina', nome: t.s_copertina, aiuto: t.s_copertina_aiuto, per: tutti },
+        { id: 'modifica_copertina', nome: t.s_modifica_copertina, aiuto: t.s_modifica_copertina_aiuto, per: tutti },
+      ],
     },
     {
       titolo: t.modulo_immagini,
@@ -98,8 +101,38 @@
   // per gli strumenti che propongono le opzioni dal file (titolo, formato, immagini): di quale file sono
   let specDi: string | null = null;
 
+  // Modifica copertina: lo stesso pannello di Crea copertina, con le scelte salvate accanto alla copertina
+  // di prima; il file di partenza è quello della sua cartella, non quello scelto nella libreria
+  let inModifica = $state<{ file: string | null } | null>(null);
+  async function apriModifica(nome: string) {
+    aperto = { id: 'copertina', nome };
+    spec = null;
+    errore = '';
+    scelte = {};
+    inModifica = null;
+    if (!scelto) {
+      errore = t.modifica_scegli;
+      return;
+    }
+    carico = true;
+    try {
+      const r = await invoke<{ file: string; scelte: Record<string, string> }>('riapri_copertina', { percorso: scelto });
+      const f = r.file || null;
+      const sp = await invoke<Spec>('leggi_opzioni', { strumento: 'copertina', file: f });
+      inModifica = { file: f };
+      scelte = r.scelte;
+      spec = { ...sp, bottone: t.modifica_bottone };
+    } catch (e) {
+      errore = String(e);
+    } finally {
+      carico = false;
+    }
+  }
+
   async function apri(s: { id?: string; nome: string }) {
     if (!s.id) return;
+    if (s.id === 'modifica_copertina') return apriModifica(s.nome);
+    inModifica = null;
     aperto = { id: s.id, nome: s.nome };
     spec = null;
     errore = '';
@@ -116,7 +149,7 @@
   }
 
   // ---- libreria
-  const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt'];
+  const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt', 'idml', 'pecia'];
   type Voce = { percorso: string; nome: string };
   type Esito =
     | { stato: 'lavoro' }
@@ -124,6 +157,7 @@
     | { stato: 'errore'; messaggio: string };
   let libreria = $state<Voce[]>([]);
   let scelto = $state<string | null>(null);
+  const fileInUso = $derived(inModifica ? inModifica.file : scelto);
   let esiti = $state<Record<string, Esito>>({});
   let trascino = $state(false);
   let avviso = $state('');
@@ -141,6 +175,25 @@
       scelto = p;
     }
   }
+  // la libreria si ricorda i file tra un avvio e l'altro (quelli spariti si tolgono, con un avviso)
+  let libreriaLetta = false;
+  $effect(() => {
+    const percorsi = libreria.map((v) => v.percorso);
+    if (libreriaLetta) invoke('salva_libreria', { percorsi }).catch(() => {});
+  });
+  async function leggiLibreria() {
+    try {
+      const l = await invoke<{ percorsi: string[]; mancanti: number }>('leggi_libreria');
+      libreriaLetta = true;
+      if (l.percorsi.length) {
+        libreria = l.percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p }));
+        scelto = scelto ?? libreria[0].percorso;
+      }
+      if (l.mancanti) avviso = t.libreria_mancanti.replace('{n}', String(l.mancanti));
+    } catch {
+      libreriaLetta = true;
+    }
+  }
   function togli(p: string) {
     libreria = libreria.filter((v) => v.percorso !== p);
     delete esiti[p];
@@ -152,6 +205,7 @@
   }
   onMount(() => {
     caricaImpostazioni();
+    leggiLibreria();
     let annulla: (() => void) | undefined;
     getCurrentWebview()
       .onDragDropEvent((e) => {
@@ -173,14 +227,14 @@
   let senzaFileDi = $state('');
   const inLavoro = $derived(esiti[scelto ?? SENZA]?.stato === 'lavoro');
   async function avvia() {
-    if (!aperto || (!scelto && !spec?.senza_file)) return;
+    if (!aperto || (!fileInUso && !spec?.senza_file)) return;
     const file = scelto ?? SENZA;
     if (!scelto) senzaFileDi = aperto.nome;
     esiti[file] = { stato: 'lavoro' };
     try {
       const r = await invoke<{ uscita: string; cartella: string; rapporto: string; anteprima: string }>('esegui_strumento', {
         strumento: aperto.id,
-        file: scelto ?? null,
+        file: fileInUso ?? null,
         scelte: $state.snapshot(scelte),
       });
       esiti[file] = { stato: 'ok', ...r };
@@ -215,7 +269,7 @@
   }
   $effect(() => {
     const f = scelto;
-    if (aperto && spec?.dipende_dal_file && f !== specDi && !carico) riapri();
+    if (aperto && spec?.dipende_dal_file && !inModifica && f !== specDi && !carico) riapri();
   });
 
   // ---- anteprima dal vivo (Crea copertina): a ogni cambio, dopo una breve pausa, la copertina si rifà
@@ -235,7 +289,7 @@
     vivoInCorso = true;
     try {
       vivo = await invoke<{ img: string; rapporto: string }>('anteprima_copertina', {
-        file: scelto ?? null,
+        file: fileInUso ?? null,
         scelte: $state.snapshot(scelte),
       });
       vivoErrore = '';
@@ -293,6 +347,7 @@
   const voceScelta = $derived(libreria.find((v) => v.percorso === scelto));
 
   function chiudi() {
+    inModifica = null;
     aperto = null;
     spec = null;
     errore = '';
@@ -397,7 +452,7 @@
           <h2 class="nome-file">{aperto.nome}</h2>
           <span class="aiuto">{vivoInCorso ? t.vivo_aggiorno : t.vivo_aiuto}</span>
         </div>
-        <p class="aiuto percorso">{voceScelta ? voceScelta.percorso : t.senza_file_dove}</p>
+        <p class="aiuto percorso">{inModifica ? t.modifica_dove : voceScelta ? voceScelta.percorso : t.senza_file_dove}</p>
         {#if esito?.stato === 'lavoro'}
           <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p></div></div>
         {:else if esito?.stato === 'errore'}
@@ -413,7 +468,13 @@
         {:else if !vivoErrore}
           <div class="lavoro"><span class="rotella"></span><p class="aiuto">{t.vivo_prima}</p></div>
         {/if}
-        {#if vivoErrore}<p class="errore">{vivoErrore}</p>{/if}
+        {#if vivoErrore && /pagine/i.test(vivoErrore)}
+          <div class="chiedi">
+            <p class="vuoto-titolo">{t.vivo_pagine_titolo}</p>
+            <p class="aiuto">{t.vivo_pagine_aiuto}</p>
+            <input type="text" inputmode="numeric" placeholder="240" aria-label={t.vivo_pagine_titolo} bind:value={scelte.pagine} />
+          </div>
+        {:else if vivoErrore}<p class="errore">{vivoErrore}</p>{/if}
         {#if vivo?.rapporto}
           <details class="misure">
             <summary>{t.vivo_misure}</summary>
@@ -985,6 +1046,31 @@
   }
   .copertina-vivo.sbiadita {
     opacity: 0.75;
+  }
+  .chiedi {
+    max-width: 320px;
+    margin: 40px auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
+  }
+  .chiedi input {
+    font: inherit;
+    font-size: 18px;
+    text-align: center;
+    color: var(--testo);
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    padding: 8px;
+    margin-top: 6px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .chiedi input:focus {
+    outline: 1px solid var(--accento);
+    border-color: var(--accento);
   }
   .misure summary {
     font-size: 12px;

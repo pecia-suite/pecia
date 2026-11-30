@@ -26,6 +26,7 @@ Icon?
 *.psd
 *.tif
 *.tiff
+*.pecia
 !/esempi/**/*.docx
 !/esempi/**/*.pdf
 !/risorse/**/*.pdf

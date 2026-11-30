@@ -1,6 +1,6 @@
 # Roadmap fino alla prima release pubblica
 
-*Ultimo aggiornamento: 29 novembre 2026*
+*Ultimo aggiornamento: 30 novembre 2026*
 
 Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla successiva solo quando la precedente funziona. Prima Mac, poi gli altri sistemi.
 
@@ -14,10 +14,11 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 | **0.3 · Mockup** | Blender scaricato dall'app con un clic; Copertina 3D e Mockup 2D; anteprima Lampo nel pannello; coda dei lavori (la resa finale gira mentre si lavora) | Una persona poco tecnica arriva da sola dalla copertina al set completo di immagini | 2–3 settimane |
 | **0.4 · IDML e stili** | Pulisci → IDML (formato, margini, griglia di base, stili, pagine mastro, sezioni, testo scorso, note vere, campioni colore, segnaposti dell'indice, stile del sommario); libreria di stili con importazione da IDML, creazione automatica e anteprima dal vivo; **font**: l'app usa i font già installati sul Mac, segnala quelli che mancano a uno stile o a un IDML e li cerca e installa con un clic da un catalogo di font liberi (vedi docs/06_RISORSE_E_LICENZE.md) | L'IDML di un libro vero si apre in InDesign e in Affinity; si sa per iscritto cosa arriva in Affinity e cosa no; un font mancante si installa senza uscire dall'app | 5–7 settimane |
 | **0.5 · Lingua e autori** | LanguageTool integrato (un clic, in locale); **altre lingue** oltre a italiano e inglese US/UK (almeno francese, tedesco, spagnolo, portoghese): convenzioni tipografiche di base per ciascuna (virgolette, lineette, spazi), dizionari Hunspell di LibreOffice e liste di frequenza FrequencyWords, grammatica da LanguageTool; EPUBCheck in Crea ebook; strumenti per autori: Scheda per l'editore, Calcolatore di stampa e royalty, Requisiti KDP e IngramSpark, Pagine iniziali e finali; cartelle da 1800 battute in Conta parole | Un autore prepara il pacchetto per l'editore e il file per KDP senza aiuto; un manoscritto francese o tedesco esce pulito con le virgolette giuste | 4–5 settimane |
+| **0.6 · Libreria e progetti** *(proposta dal curatore il 30/11/2026, posizione da confermare)* | Libreria più potente: file **sempre disponibili** (fissati, per tutti i lavori) e file **del progetto** in corso; **cartelle** e sottocartelle per ordinarli; **file di progetto Pecia** (`.pecia`, sulla falsa riga di .psd o .indd) che tiene insieme file, scelte di ogni strumento e risultati, così un libro si riprende giorni dopo senza perdere pezzi e si fanno più lavori prima di esportare. Base già pronta: la libreria si ricorda i file tra un avvio e l'altro; ogni copertina salva le sue scelte in un `.pecia` (Modifica copertina) | Un libro si chiude, si riapre il giorno dopo con tutti i file e le scelte, e si consegna senza aver perso nulla | 2–3 settimane |
 | **0.9 · Beta privata** | 3–5 colleghi la provano; correzioni; prova automatica di ogni strumento su file d'esempio; decisione sulla firma Apple; README in italiano e inglese con video breve | Nessun tester ha bisogno di chiedere come si installa o come si usa uno strumento | 2–3 settimane |
 | **1.0 · Release pubblica** | Pacchetto per Mac su GitHub, pagina del progetto, annuncio | — | — |
 
-**Totale stimato: 19–26 settimane, cioè 4½–6 mesi.**
+**Totale stimato: 21–29 settimane, cioè 5–7 mesi** (con la tappa 0.6 proposta).
 
 ### Su cosa si basa la stima
 
@@ -40,6 +41,7 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 10. Unità di misura doppie: i formati restano come nello standard (per esempio 6 × 9 in), con tra parentesi l'equivalente nel sistema preferito dall'utente (mm o pollici), e viceversa; impostazione nelle preferenze.
 11. Migliorare l'esperienza d'uso della scelta dei file negli strumenti (secondo documento, elenco voci): oggi un menu con i file della libreria, da rendere più immediato (idea del curatore, 30/11/2026).
 12. Testi delle opzioni degli strumenti anche in inglese (oggi vengono dagli script, in italiano).
+13. Modifica copertina anche su un IDML ritoccato a mano in InDesign o Affinity: cambiate le pagine, allargare il dorso e spostare quarta, alette e oggetti senza perdere i ritocchi (oggi Modifica copertina rifà la copertina dalle scelte salvate e conserva l'IDML di prima in «Versioni precedenti»; idea del curatore, 30/11/2026).
 
 ## Rischi principali
 
