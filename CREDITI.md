@@ -24,6 +24,8 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | Pillow | MIT-CMU (HPND) | https://python-pillow.org | Immagini: conversioni, ridimensionamenti, grigi |
 | ReportLab | BSD-3-Clause | https://www.reportlab.com | Creazione di PDF (gabarit, copertine) |
 | fontTools | MIT | https://github.com/fonttools/fonttools | Peso preciso dei font variabili nell'anteprima della copertina (solo le parti che servono) |
+| LittleCMS (dentro Pillow, `ImageCms`) | MIT | https://www.littlecms.com | Conversioni di colore con i profili ICC (Prepara immagini) |
+| Profili colore basICColor: ISO Coated v2 300%, PSO Uncoated ISO12647, ISO Coated v2 Grey 1c (`strumenti/colore/`) | Zlib (basICColor GmbH / Color Solutions, rilasciati tramite OpenICC; pacchetto Debian `icc-profiles-free` 2.4, sezione main) | https://wiki.freedesktop.org/www/OpenIcc/ProfilePackages/ | CMYK per carta patinata e uso mano, grigi per la stampa. File non modificati |
 | NumPy | BSD-3-Clause | https://numpy.org | Calcoli sulle immagini (colori della copertina) |
 | cryptography | Apache-2.0 o BSD-3-Clause | https://github.com/pyca/cryptography | Richiesta da pdfminer.six (PDF cifrati) |
 | cffi, pycparser | MIT; BSD-3-Clause | https://cffi.readthedocs.io | Richieste da cryptography |

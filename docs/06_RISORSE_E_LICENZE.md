@@ -12,6 +12,7 @@
 | Materiali, luci, rocce e legni di Poly Haven | CC0 | Si possono includere e redistribuire; elenco nei CREDITI |
 | Ricerca materiali via API Poly Haven (dopo la 1.0) | Termini dell'API | Gratuita anche per uso commerciale; scritta «Powered by Poly Haven» accanto alla ricerca; User-Agent con il nome dell'app; avvisarli prima di pubblicare; leggere i termini completi (github.com/Poly-Haven/Public-API, ToS.md) |
 | Librerie Python (pypdf, pdfplumber, pypdfium2, reportlab, lxml, numpy, Pillow) | Permissive (BSD, MIT, Apache e simili) | Compatibili con la GPL-3; elenco nei CREDITI |
+| Profili colore ICC per la stampa | basICColor (ISO Coated v2 300%, PSO Uncoated, ISO Coated v2 Grey): Zlib, verificata il 30/11/2026 sul pacchetto Debian `icc-profiles-free` (main). I profili ECI originali (FOGRA39, PSO Coated v3) **no**: licenza non libera, includerli nell'app richiede un permesso scritto di ECI. Quelli Adobe (SWOP, Coated FOGRA39) no | Inclusi in `strumenti/colore/` (circa 3 MB), non modificati |
 | Dizionari Hunspell italiano, inglese, spagnolo | Varie (GPL, LGPL, MPL) | Verificare ciascuno e citarlo |
 | Lista di frequenza dell'italiano (`it_frequenze`) | CC BY-SA 4.0 (FrequencyWords, OpenSubtitles 2018): provenienza verificata il 29/11/2026 | Inclusa, con credito in CREDITI.md e `strumenti/dizionari/FONTI.md`. Le stesse liste esistono per decine di lingue |
 | Trigrammi dell'italiano (`it_trigrammi`) | GPL-3.0, ricavati dal dizionario `it_IT` | Inclusi |

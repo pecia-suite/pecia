@@ -35,6 +35,12 @@ controlla "$U/libro_esempio_ebook.txt" "rapporto dell'ebook"
 echo "Prepara immagini"
 "${P[@]}" strumenti/prepara_immagini.py "$U/manoscritto_esempio.docx" --scelte "colore=grigio" >/dev/null 2>&1
 controlla "$U/manoscritto_esempio – immagini stampa/immagini_rapporto.txt" "rapporto delle immagini"
+controlla "$U/manoscritto_esempio – immagini stampa/didascalie.txt" "didascalie nell'ordine del testo"
+grep -q "Il faro di Punta Sbarra" "$U/manoscritto_esempio – immagini stampa/didascalie.txt" && echo "  ok  didascalia della prima immagine" || { echo "  NO  didascalia della prima immagine"; exit 1; }
+"${P[@]}" strumenti/prepara_immagini.py "$U/manoscritto_esempio.docx" --scelte "colore=cmyk_patinata	formato=jpg" >/dev/null 2>&1
+"${P[@]}" -c "import sys,io; from PIL import Image,ImageCms; im=Image.open(sys.argv[1]); sys.exit(not (im.mode=='CMYK' and 'ISO Coated' in ImageCms.getProfileDescription(ImageCms.ImageCmsProfile(io.BytesIO(im.info['icc_profile'])))))" "$U/manoscritto_esempio – immagini stampa/IMG_01.jpg" && echo "  ok  CMYK con il profilo ISO Coated v2 dentro" || { echo "  NO  CMYK con il profilo"; exit 1; }
+"${P[@]}" strumenti/prepara_immagini.py "$U/manoscritto_esempio.docx" --scelte "uscita=web	lato=1200" >/dev/null 2>&1
+controlla "$U/manoscritto_esempio – immagini web/IMG_01.webp" "immagini per il web (WebP)"
 echo "Crea copertina (dal PDF interno, senza immagini)"
 R="$PWD"; ( cd "$U" && "$R/$PY" -B -E -s -X utf8 "$R/strumenti/copertina.py" "$R/$U/libro_esempio.pdf" --scelte "stampa=kdp	formato=dal-pdf	pagine=160	titolo=Prova" >/dev/null 2>&1 )
 controlla "$U/libro_esempio_copertina.idml" "copertina IDML"

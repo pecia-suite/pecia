@@ -12,22 +12,75 @@ Uso:  prepara_immagini.py CARTELLA | IMMAGINI… | MANOSCRITTO(.docx .doc .odt .
 
 - da un manoscritto estrae le immagini nell'ordine del testo, con gli stessi numeri dei segnaposto
   [IMG nn] di Pulisci;
-- colore: scala di grigi per la stampa in bianco e nero, oppure a colori come sono;
+- per la stampa: grigi con la compensazione dell'allargamento del punto (profilo ISO Coated v2 Grey), a colori
+  come sono (RGB con il loro profilo, li converte lo stampatore) oppure in CMYK con un profilo standard
+  (ISO Coated v2 300% per la carta patinata, PSO Uncoated per la carta uso mano), sempre dal profilo
+  dell'immagine; TIFF senza perdita o JPG di alta qualità, con i dpi impostati in modo che nel programma
+  d'impaginazione entrino già nella gabbia;
+- per il web: sRGB, ridotte al lato scelto, in WebP o JPG;
 - toglie la trasparenza (fondo bianco); a scelta livelli automatici leggeri;
 - a scelta porta a 300 dpi a piena gabbia quelle più piccole (ingrandimento con nitidezza leggera:
   non aggiunge dettaglio, il rapporto lo dice);
-- salva in TIFF senza perdita, con i dpi impostati in modo che in Affinity entrino già nella gabbia.
+- dal manoscritto: l'elenco delle immagini nell'ordine del testo con le didascalie trovate (didascalie.txt).
+Profili colore in strumenti/colore (basICColor, licenza Zlib: vedi CREDITI.md).
 L'ultima riga stampata è il percorso della cartella creata.
 """
-import sys, os, io, json, glob, tempfile, shutil
-from PIL import Image, ImageOps, ImageFilter
+import sys, os, io, re, json, glob, tempfile, shutil
+from PIL import Image, ImageOps, ImageFilter, ImageCms
 
-VERSIONE = '2.0'
+VERSIONE = '2.1'
 EXT = ('.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.gif', '.webp', '.heic')
 DOCS = ('.docx', '.doc', '.odt', '.rtf', '.pdf')
 MM = 25.4
 MAX_UPSCALE = 4.0
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+COLORE = os.path.join(HERE, 'colore')
+# destinazione → (nome per il rapporto, file del profilo o None, modo dell'immagine)
+DESTINAZIONI = {
+    'grigio': ('grigi per la stampa (ISO Coated v2 Grey, con la compensazione dell’allargamento del punto)',
+               'ISOcoated_v2_grey1c_bas.ICC', 'L'),
+    'colori': ('a colori come sono (RGB con il loro profilo: li converte lo stampatore)', None, 'RGB'),
+    'cmyk_patinata': ('CMYK per carta patinata (ISO Coated v2 300%, FOGRA39)', 'ISOcoated_v2_300_bas.ICC', 'CMYK'),
+    'cmyk_usomano': ('CMYK per carta uso mano (PSO Uncoated, FOGRA47)', 'PSO_Uncoated_ISO12647_bas.ICC', 'CMYK'),
+}
+SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB'))
+FLAG_BPC = ImageCms.Flags.BLACKPOINTCOMPENSATION
+
+
+def profilo(nome):
+    return ImageCms.ImageCmsProfile(os.path.join(COLORE, nome))
+
+
+def profilo_di(im):
+    """Il profilo colore dell'immagine, se ne ha uno leggibile; altrimenti quello standard del suo modo."""
+    icc = im.info.get('icc_profile')
+    if icc:
+        try:
+            pr = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+            spazio = pr.profile.xcolor_space.strip()
+            atteso = {'CMYK': 'CMYK', 'L': 'GRAY', 'LA': 'GRAY'}.get(im.mode, 'RGB')
+            if spazio == atteso:                    # un profilo che non è del tipo dell'immagine non vale
+                return pr, True
+        except Exception:
+            pass
+    if im.mode == 'CMYK':
+        return profilo(DESTINAZIONI['cmyk_patinata'][1]), False
+    return SRGB, False
+
+
+def converti(im, src, dest_prof, modo, intento):
+    """Conversione con LittleCMS e compensazione del punto nero, come Photoshop e Affinity."""
+    if im.mode not in ('RGB', 'CMYK', 'L'):
+        im = im.convert('RGB')
+    try:
+        return ImageCms.profileToProfile(im, src, dest_prof, renderingIntent=intento, outputMode=modo, flags=FLAG_BPC)
+    except Exception:
+        # profilo dell'immagine illeggibile per LittleCMS: si riparte dai colori trattati come sRGB
+        if im.mode != 'RGB':
+            im = im.convert('RGB')
+        return ImageCms.profileToProfile(im, SRGB, dest_prof, renderingIntent=intento, outputMode=modo, flags=FLAG_BPC)
 
 
 def profiles_dir():
@@ -53,12 +106,33 @@ def window_spec():
                 {'tipo': 'sezione', 'etichetta': 'Libro'},
                 {'etichetta': 'Template (gabbia)', 'tipo': 'popup', 'chiave': 'profilo', 'voci': [[p, p] for p in profs],
                  'aiuto': 'Dalla gabbia del template viene la larghezza massima delle immagini'},
-                {'tipo': 'sezione', 'etichetta': 'Immagini'},
-                {'etichetta': 'Colore', 'tipo': 'popup', 'chiave': 'colore',
-                 'voci': [['grigio', 'Scala di grigi, per la stampa in b/n'], ['colori', 'A colori, come sono']]},
+                {'tipo': 'sezione', 'etichetta': 'Destinazione'},
+                {'etichetta': 'Per', 'tipo': 'popup', 'chiave': 'uscita', 'predefinito': 'stampa',
+                 'voci': [['stampa', 'La stampa del libro'], ['web', 'Il web (sito, ebook, social)']]},
+                {'tipo': 'sezione', 'etichetta': 'Stampa', 'mostra_se': {'chiave': 'uscita', 'valori': ['stampa']}},
+                {'etichetta': 'Colore', 'tipo': 'popup', 'chiave': 'colore', 'predefinito': 'grigio',
+                 'voci': [['grigio', 'Grigi, per gli interni in bianco e nero'],
+                          ['colori', 'A colori, come sono (RGB)'],
+                          ['cmyk_patinata', 'CMYK, carta patinata (FOGRA39)'],
+                          ['cmyk_usomano', 'CMYK, carta uso mano (FOGRA47)']],
+                 'aiuto': 'Stampa su richiesta (KDP, IngramSpark): grigi o RGB, converte lo stampatore. '
+                          'Tipografia: chiedi quale profilo CMYK usa',
+                 'mostra_se': {'chiave': 'uscita', 'valori': ['stampa']}},
+                {'etichetta': 'File', 'tipo': 'popup', 'chiave': 'formato', 'predefinito': 'tiff',
+                 'voci': [['tiff', 'TIFF, senza perdita'], ['jpg', 'JPG, qualità massima (più leggero)']],
+                 'mostra_se': {'chiave': 'uscita', 'valori': ['stampa']}},
                 {'etichetta': 'Immagini piccole', 'tipo': 'popup', 'chiave': 'ingrandisci',
                  'voci': [['no', 'Lasciale come sono (segnalate nel rapporto)'],
-                          ['si', 'Portale a 300 dpi a piena gabbia']]},
+                          ['si', 'Portale a 300 dpi a piena gabbia']],
+                 'mostra_se': {'chiave': 'uscita', 'valori': ['stampa']}},
+                {'tipo': 'sezione', 'etichetta': 'Web', 'mostra_se': {'chiave': 'uscita', 'valori': ['web']}},
+                {'etichetta': 'Lato lungo', 'tipo': 'popup', 'chiave': 'lato', 'predefinito': '1600',
+                 'voci': [['1200', '1200 px (leggere)'], ['1600', '1600 px'], ['2400', '2400 px (schermi grandi)']],
+                 'mostra_se': {'chiave': 'uscita', 'valori': ['web']}},
+                {'etichetta': 'File', 'tipo': 'popup', 'chiave': 'formato_web', 'predefinito': 'webp',
+                 'voci': [['webp', 'WebP (più leggero)'], ['jpg', 'JPG (va ovunque)']],
+                 'mostra_se': {'chiave': 'uscita', 'valori': ['web']}},
+                {'tipo': 'sezione', 'etichetta': 'Ritocco'},
                 {'etichetta': 'Ritocco', 'tipo': 'popup', 'chiave': 'ritocco',
                  'voci': [['no', 'Nessuno'], ['livelli', 'Livelli automatici leggeri (scansioni spente)']]},
             ]}
@@ -85,15 +159,18 @@ def extract_from_document(path, work):
         docx, _ = pulisci.convert_if_needed(path, work)
         rd = pulisci.Reader(docx)
     paras, _ = rd.body_paragraphs()
-    out, missing = [], []
+    out, missing, didascalie = [], [], {}
     n = 0
-    for p in paras:
+    for k, p in enumerate(paras):
         for c in p.cells:
             if c.ch != pulisci.TOK_IMG:
                 continue
             n += 1
             data, ext = rd.media(c.data)
             name = 'IMG_%02d' % n
+            dida = didascalia(p, paras[k + 1] if k + 1 < len(paras) else None, pulisci)
+            if dida:
+                didascalie[name] = dida
             if not data:
                 missing.append(name)
                 continue
@@ -103,7 +180,27 @@ def extract_from_document(path, work):
             f = os.path.join(work, name + (ext or '.img'))
             open(f, 'wb').write(data)
             out.append(f)
-    return out, missing
+    return out, missing, didascalie
+
+
+TITOLO = re.compile(r'(?i)^(capitolo|parte|chapter|part|prologo|epilogo|appendice)\b|^[\dIVXLC]+\.?$')
+
+
+def didascalia(p, dopo, pulisci):
+    """La didascalia di un'immagine: il testo che segue l'immagine nello stesso paragrafo, oppure il paragrafo
+    dopo se è corto e centrato o in corsivo (come si impagina una didascalia) e non è un titolo."""
+    stesso = ''.join(c.ch for c in p.cells if isinstance(c.ch, str) and c.ch != pulisci.TOK_IMG
+                     and len(c.ch) == 1 and ord(c.ch) < 0xE000).strip()
+    if stesso:
+        return stesso
+    if dopo is None:
+        return ''
+    t = dopo.plain().strip()
+    if not t or len(t) > 260 or TITOLO.match(t) or any(c.ch == pulisci.TOK_IMG for c in dopo.cells):
+        return ''
+    lettere = [c for c in dopo.cells if isinstance(c.ch, str) and c.ch.strip()]
+    corsivo = lettere and sum(1 for c in lettere if c.props.get('i')) > 0.8 * len(lettere)
+    return t if (dopo.jc == 'C' or corsivo) else ''
 
 
 def image_from_pdf(path, work):
@@ -127,7 +224,7 @@ def image_from_pdf(path, work):
 
 
 def collect(args, work):
-    files, missing, sources = [], [], []
+    files, missing, sources, didascalie = [], [], [], {}
     for a in args:
         if os.path.isdir(a):
             for f in sorted(os.listdir(a)):
@@ -144,11 +241,12 @@ def collect(args, work):
         elif a.lower().endswith(EXT):
             files.append(a)
         elif a.lower().endswith(DOCS):
-            got, miss = extract_from_document(a, work)
+            got, miss, dida = extract_from_document(a, work)
             files += got
             missing += miss
+            didascalie.update(dida)
             sources.append(a)
-    return files, missing, sources
+    return files, missing, sources, didascalie
 
 
 # ---------------------------------------------------------------- lavorazione
@@ -169,61 +267,109 @@ def main(args, profile, scelte=None):
     scelte = scelte or {}
     cfg = {'colore': 'grigio', 'gabbia_mm': [101, 159], 'dpi': 300, 'dpi_minimo': 200}
     cfg.update(profile.get('immagini', {}))
+    web = scelte.get('uscita') == 'web'
     colore = scelte.get('colore') or ('grigio' if cfg['colore'] == 'grigio' else 'colori')
-    upscale = scelte.get('ingrandisci') == 'si'
+    if colore not in DESTINAZIONI:
+        colore = 'grigio'
+    jpg = scelte.get('formato') == 'jpg'
+    upscale = scelte.get('ingrandisci') == 'si' and not web
     livelli = scelte.get('ritocco') == 'livelli'
+    try:
+        lato = max(300, min(6000, int(str(scelte.get('lato', '1600')).strip())))
+    except ValueError:
+        lato = 1600
+    webp = scelte.get('formato_web', 'webp') != 'jpg'
+    nome_dest, file_prof, modo = DESTINAZIONI[colore]
+    dest_prof = profilo(file_prof) if file_prof else None
     work = tempfile.mkdtemp(prefix='immagini_')
     try:
-        files, missing, sources = collect(args, work)
+        files, missing, sources, didascalie = collect(args, work)
         if not files and not missing:
-            sys.exit('Nessuna immagine trovata: seleziona la cartella «immagini», delle immagini o il manoscritto.')
+            sys.exit('Nessuna immagine trovata: scegli la cartella delle immagini, delle immagini o il manoscritto.')
         first = os.path.abspath(args[0]).rstrip('/')
         if first.lower().endswith(DOCS):
-            out_dir = os.path.splitext(first)[0] + ' – immagini stampa'
+            out_dir = os.path.splitext(first)[0] + (' – immagini web' if web else ' – immagini stampa')
             label = os.path.basename(first)
         else:
             base_dir = first if os.path.isdir(first) else os.path.dirname(first)
-            out_dir = base_dir.rstrip('/') + ' – stampa'
+            out_dir = base_dir.rstrip('/') + (' – web' if web else ' – stampa')
             label = base_dir
         os.makedirs(out_dir, exist_ok=True)
         gw, gh = cfg['gabbia_mm']
         target, minimum = cfg['dpi'], cfg['dpi_minimo']
         rows, small, enlarged, problems = [], [], [], [m if '(PDF' in m else '%s: non trovata nel documento' % m for m in missing]
+        nomi, coperture, senza_profilo = [], [], []
         for f in files:
             name = os.path.splitext(os.path.basename(f))[0]
             try:
                 im = Image.open(f)
                 im = ImageOps.exif_transpose(im)
                 im.load()
-            except Exception as e:
-                problems.append('%s: non riesco ad aprirla (%s)' % (os.path.basename(f), e))
+            except Exception:
+                problems.append('%s: non riesco ad aprirla (file danneggiato o di un tipo che non conosco)'
+                                % os.path.basename(f))
                 continue
             orig_mode, (w0, h0) = im.mode, im.size
+            src, dichiarato = profilo_di(im)
+            if not dichiarato and im.mode in ('RGB', 'RGBA', 'P', 'CMYK'):
+                senza_profilo.append(name)
             im = flatten(im)
-            if colore == 'grigio' and im.mode != 'L':
-                im = im.convert('RGB').convert('L')
             if livelli and im.mode == 'L':
                 im = ImageOps.autocontrast(im, cutoff=0.5)
             elif livelli and im.mode == 'RGB':
                 im = ImageOps.autocontrast(im, cutoff=0.5, preserve_tone=True)   # senza cambiare i colori
+            nomi.append(name)
+            if web:
+                # sRGB, lato lungo al massimo come scelto (mai ingrandite), con il profilo dentro
+                if im.mode == 'L':
+                    im = im.convert('RGB')
+                elif not (im.mode == 'RGB' and not dichiarato):
+                    im = converti(im, src, SRGB, 'RGB', ImageCms.Intent.PERCEPTUAL)
+                if max(im.size) > lato:
+                    k = lato / max(im.size)
+                    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+                out = os.path.join(out_dir, name + ('.webp' if webp else '.jpg'))
+                if webp:
+                    im.save(out, 'WEBP', quality=84, method=6, icc_profile=SRGB.tobytes())
+                else:
+                    im.save(out, 'JPEG', quality=86, optimize=True, progressive=True, icc_profile=SRGB.tobytes())
+                rows.append('%-8s %5d×%-5d px → %5d×%-5d px  %5d KB' % (name, w0, h0, im.width, im.height,
+                                                                         round(os.path.getsize(out) / 1024)))
+                continue
+            # stampa: dal profilo dell'immagine a quello scelto
+            if colore == 'grigio' and im.mode != 'L':
+                im = converti(im, src, dest_prof, 'L', ImageCms.Intent.RELATIVE_COLORIMETRIC)
+            elif colore.startswith('cmyk') and im.mode != 'CMYK':
+                if im.mode == 'L':
+                    im = im.convert('RGB')
+                im = converti(im, src, dest_prof, 'CMYK', ImageCms.Intent.PERCEPTUAL)
+            elif colore.startswith('cmyk') and dichiarato:
+                im = converti(im, src, dest_prof, 'CMYK', ImageCms.Intent.RELATIVE_COLORIMETRIC)
+            icc = dest_prof.tobytes() if dest_prof and im.mode == modo and im.mode != 'RGB' else \
+                (src.tobytes() if im.mode == 'RGB' else None)
+            if im.mode == 'L' and colore != 'grigio':
+                icc = None                                   # grigi già grigi lasciati come sono
             w, h = im.size
             fit_dpi = max(w / (gw / MM), h / (gh / MM))     # dpi alla misura più grande che entra nella gabbia
             note = ''
             if upscale and fit_dpi < target:
                 factor = min(target / fit_dpi, MAX_UPSCALE)
                 nw, nh = round(w * factor), round(h * factor)
-                big = im.convert('RGB') if im.mode == 'CMYK' else im
-                big = big.resize((nw, nh), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
-                im = big.convert('CMYK') if orig_mode == 'CMYK' and colore != 'grigio' else big
+                im = im.resize((nw, nh), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
                 note = 'ingrandita ×%.1f (da %d×%d px)' % (factor, w, h)
                 enlarged.append((name, factor, fit_dpi))
                 w, h = im.size
                 fit_dpi = max(w / (gw / MM), h / (gh / MM))
             dpi = max(fit_dpi, target)
             out_w, out_h = w / dpi * MM, h / dpi * MM
-            fit_mm = (w / fit_dpi * MM, h / fit_dpi * MM)
-            out = os.path.join(out_dir, name + '.tif')
-            im.save(out, 'TIFF', compression='tiff_lzw', dpi=(dpi, dpi))
+            out = os.path.join(out_dir, name + ('.jpg' if jpg else '.tif'))
+            extra = {'icc_profile': icc} if icc else {}
+            if jpg:
+                im.save(out, 'JPEG', quality=95, subsampling=0, dpi=(dpi, dpi), **extra)
+            else:
+                im.save(out, 'TIFF', compression='tiff_lzw', dpi=(dpi, dpi), **extra)
+            if im.mode == 'CMYK':
+                coperture.append((name, _tac(im)))
             real_dpi = fit_dpi if not note else enlarged[-1][2]   # la risoluzione vera, prima dell'ingrandimento
             if real_dpi >= target - 0.5:
                 verdict = 'ok anche a piena gabbia'
@@ -237,13 +383,19 @@ def main(args, profile, scelte=None):
                 verdict += ' · ' + note
             rows.append('%-8s %5d×%-5d px %-5s → %-7s si piazza a %3d×%-3d mm  %s'
                         % (name, w0, h0, orig_mode, 'grigio' if im.mode == 'L' else im.mode, out_w, out_h, verdict))
-        R = ['PREPARA IMMAGINI – rapporto', 'Da: %s' % label,
-             'Gabbia del testo: %d×%d mm, stampa a %d dpi (minimo accettabile %d).' % (gw, gh, target, minimum),
-             'Scelte: %s; %s; %s.' % ('scala di grigi' if colore == 'grigio' else 'a colori come sono',
-                                     'piccole portate a 300 dpi' if upscale else 'nessun ingrandimento',
-                                     'livelli automatici leggeri' if livelli else 'nessun ritocco'), '']
+        if web:
+            R = ['PREPARA IMMAGINI – rapporto (per il web)', 'Da: %s' % label,
+                 'Scelte: sRGB, lato lungo al massimo %d px (mai ingrandite), %s; %s.' % (
+                     lato, 'WebP' if webp else 'JPG', 'livelli automatici leggeri' if livelli else 'nessun ritocco'), '']
+        else:
+            R = ['PREPARA IMMAGINI – rapporto', 'Da: %s' % label,
+                 'Gabbia del testo: %d×%d mm, stampa a %d dpi (minimo accettabile %d).' % (gw, gh, target, minimum),
+                 'Scelte: %s; %s; %s; %s.' % (nome_dest, 'JPG qualità massima' if jpg else 'TIFF senza perdita',
+                                             'piccole portate a 300 dpi' if upscale else 'nessun ingrandimento',
+                                             'livelli automatici leggeri' if livelli else 'nessun ritocco'), '']
         brief = '%d immagini preparate' % len(rows)
-        brief += '; %d troppo piccole' % len(small) if small else ', nessuna troppo piccola'
+        if not web:
+            brief += ('; %d troppo piccol%s' % (len(small), 'a' if len(small) == 1 else 'e')) if small else ', nessuna troppo piccola'
         if enlarged:
             brief += '; %d ingrandite' % len(enlarged)
         if problems:
@@ -263,15 +415,47 @@ def main(args, profile, scelte=None):
                          % (name, factor, real, '  – MOLTO ingrandita: meglio un originale' if factor >= 2 else ''))
             if any(f >= MAX_UPSCALE for _, f, _ in enlarged):
                 R.append('   (ingrandimento fermato a ×%g: oltre peggiora soltanto)' % MAX_UPSCALE)
-        if colore == 'colori':
-            R += ['', 'A colori: Affinity le converte in CMYK all’esportazione del PDF di stampa (PDF/X).']
-        R += ['', 'Le immagini sono in TIFF senza perdita, senza trasparenza. In Affinity entrano già nella gabbia:',
-              'se le ingrandisci oltre quella misura scendono sotto i %d dpi.' % target, '',
-              'Prepara immagini %s' % VERSIONE]
+        R += ['', '== COLORE']
+        if senza_profilo:
+            R.append('   Senza profilo colore, trattate come sRGB: %s.' % ', '.join(senza_profilo))
+        if web:
+            R.append('   Convertite in sRGB con il profilo dentro: i colori si vedono uguali su ogni schermo.')
+        elif colore == 'grigio':
+            R.append('   Convertite in grigi con il profilo ISO Coated v2 Grey, che tiene conto dell’allargamento del punto:')
+            R.append('   in stampa i grigi escono come li vedi sullo schermo, non slavati come con una conversione semplice.')
+        elif colore == 'colori':
+            R.append('   Lasciate in RGB con il loro profilo: le converte in CMYK lo stampatore o il programma')
+            R.append('   d’impaginazione quando esporta il PDF di stampa (PDF/X).')
+        else:
+            R.append('   Convertite con %s, compensazione del punto nero, intento percettivo.' % nome_dest)
+            for name, tac in coperture:
+                R.append('   %-8s copertura d’inchiostro massima %d%%%s' % (
+                    name, tac, '  – sopra il 300%: chiedi allo stampatore' if tac > 305 else ''))
+            R.append('   Chiedi sempre allo stampatore quale profilo usa: se è un altro, converti da RGB con quello.')
+        if nomi and (sources or didascalie):
+            R += ['', '== ELENCO NELL’ORDINE DEL TESTO (le didascalie sono quelle trovate sotto le immagini)']
+            for name in nomi:
+                R.append('   %-8s %s' % (name, didascalie.get(name, '—')))
+            with open(os.path.join(out_dir, 'didascalie.txt'), 'w', encoding='utf-8') as fh:
+                fh.write('\n'.join('%s\t%s' % (n, didascalie.get(n, '')) for n in nomi) + '\n')
+            R.append('   Lo stesso elenco è in didascalie.txt (nome, tabulazione, didascalia), da incollare.')
+        if web:
+            R += ['', 'Pronte per il sito, l’ebook o i social. Per la stampa rifalle con «Per: la stampa del libro».']
+        else:
+            R += ['', 'Le immagini sono senza trasparenza. Nel programma d’impaginazione entrano già nella gabbia:',
+                  'se le ingrandisci oltre quella misura scendono sotto i %d dpi.' % target]
+        R += ['', 'Prepara immagini %s' % VERSIONE]
         open(os.path.join(out_dir, 'immagini_rapporto.txt'), 'w', encoding='utf-8').write('\n'.join(R) + '\n')
         return out_dir
     finally:
         shutil.rmtree(work, ignore_errors=True)
+
+
+def _tac(im):
+    """Copertura d'inchiostro massima (somma dei quattro canali, ignorando lo 0,1% dei pixel più carichi)."""
+    import numpy as np
+    a = np.asarray(im, dtype=np.uint16).sum(axis=2) / 2.55
+    return round(float(np.percentile(a, 99.9)))
 
 
 if __name__ == '__main__':

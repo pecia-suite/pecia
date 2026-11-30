@@ -44,7 +44,8 @@
       "../python/incluso/": "python/",
       "../../strumenti/*.py": "strumenti/",
       "../../strumenti/profili/*.json": "strumenti/profili/",
-      "../../strumenti/dizionari/*": "strumenti/dizionari/"
+      "../../strumenti/dizionari/*": "strumenti/dizionari/",
+      "../../strumenti/colore/*": "strumenti/colore/"
     },
     "macOS": {
       "minimumSystemVersion": "11.0",

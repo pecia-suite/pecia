@@ -93,6 +93,8 @@ Ingressi: manoscritto (DOCX, PDF), la cartella immagini di Pulisci, oppure una c
 - Uscita per il web: ridimensionata e compressa, anche WebP.
 - Nomi e numeri nell'ordine del testo, con l'elenco delle didascalie.
 
+**Fatto (passo 7 della 0.2)**: «Per» la stampa o il web. Stampa: grigi (profilo ISO Coated v2 Grey), RGB come sono (con il loro profilo), CMYK patinata (ISO Coated v2 300%) o uso mano (PSO Uncoated), sempre dal profilo dell'immagine (sRGB se non ne ha); TIFF senza perdita o JPG qualità massima, profilo dentro il file; copertura d'inchiostro massima nel rapporto. Web: sRGB, lato lungo 1200/1600/2400 px, WebP o JPG. Dal manoscritto: elenco nell'ordine del testo con le didascalie (il testo dopo l'immagine nello stesso paragrafo, o il paragrafo dopo se corto, centrato o in corsivo e non un titolo) e `didascalie.txt`. Prova in `prove/prova_testo.sh`.
+
 ## Strumenti nuovi
 
 ### Esporta per social e negozi
