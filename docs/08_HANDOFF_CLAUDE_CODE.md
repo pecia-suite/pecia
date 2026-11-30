@@ -30,7 +30,7 @@ Leggi CLAUDE.md, STATO.md e tutti i file in docs/. Poi:
    - crea in /esempi un manoscritto .docx e una copertina PDF inventati per le prove.
 3. Aggiorna STATO.md e dimmi cosa devo controllare io.
 Non pubblicare niente su GitHub senza chiedermelo.
-L'organizzazione GitHub è pecia-project.
+L'organizzazione GitHub è pecia-suite (fino al 30/11/2026 si chiamava pecia-project).
 ```
 
 Il nome dell'app è **Pecia** (vedi docs/01_VISIONE.md). Su GitHub l'account «pecia» e l'organizzazione `pecia-app` sono occupati (quest'ultima dall'app spagnola Pecia.app): si usa l'organizzazione **`pecia-project`**, con nome visualizzato «Pecia». Il dominio pecia.app è già usato dalla stessa app spagnola: si sceglie tra pecia.dev e getpecia.org.

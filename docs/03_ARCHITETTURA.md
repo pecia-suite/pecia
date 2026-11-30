@@ -52,7 +52,13 @@ Dove va oggi (pacchetto di prova del 30/11/2026, 165 MB):
 | Librerie aggiunte | 94 | ~26 di doppioni compilati (`__pycache__` accanto ai sorgenti: ne basta uno); 4 librerie PDF con compiti simili (pdfminer, pdfplumber, pypdf, pypdfium2): ridurle a una o due; numpy (16) e cryptography (11) da verificare se servono davvero |
 | Script di Pecia | 5 | — |
 
-Strada: (1) pulizia senza riscrivere nulla, stima 60–70 MB; (2) togliere le librerie doppie, adattando gli script dove serve (è manutenzione, non riscrittura); (3) per scendere sotto i 50, portare in Rust le parti più pesanti, cominciando da quelle che fanno risparmiare di più (lettura di .docx e PDF, immagini). Una prova automatica misura il pacchetto e avvisa se supera l'obiettivo.
+**Fatto il 30/11/2026 (tappa 0.3, passo 1)**: versione definitiva **94 MB** su disco, **43 MB** compressa (il download), con lo stesso Python e le stesse librerie di prima, nessuna riscrittura. `app/python/dimagrisci.sh` (lanciato da `prepara.sh`, si può rilanciare): parti mai usate tolte (tabelle dei caratteri CJK di pdfminer, objectify e HTML di lxml, AVIF di Pillow, documentazione e riga di comando interattiva di Python, sorgenti C e Cython), solo codice compilato `.pyc` al posto dei sorgenti delle librerie, libreria standard compressa in `lib/python313.zip`, simboli di debug tolti e firma rifatta; il programma Rust in versione definitiva pesa 4 MB. Il Python incluso passa da 152 a 82 MB; l'avvio degli strumenti resta di circa 0,1 s. La prova del pacchetto ora **fallisce** se la versione definitiva supera i 100 MB.
+
+Dove va oggi (versione definitiva, 94 MB): interprete Python 15, fontTools 14 (serve solo al peso preciso dei font variabili nell'anteprima), numpy 11 (analisi delle immagini: colori, scontorno), lxml 10, cryptography 9 (solo per i PDF cifrati, la vuole pdfminer), Pillow 8, script di Pecia e profili colore 8, PDFium 6, ReportLab 6, libreria standard compressa 4, programma Rust 4.
+
+Strada da qui verso i 50: (a) cryptography facoltativa (−9: i PDF cifrati si aprono con pypdf o si chiede di toglierne la password); (b) fontTools scaricato solo quando serve un font variabile (−14); (c) numpy sostituita da Pillow dove basta (−11, è riscrittura di parti di script: dopo la 1.0). Con (a) e (b) si arriva intorno ai 70; sotto i 50 serve (c) e portare in Rust le parti più pesanti.
+
+Strada originale: (1) pulizia senza riscrivere nulla, stima 60–70 MB; (2) togliere le librerie doppie, adattando gli script dove serve (è manutenzione, non riscrittura); (3) per scendere sotto i 50, portare in Rust le parti più pesanti, cominciando da quelle che fanno risparmiare di più (lettura di .docx e PDF, immagini). Una prova automatica misura il pacchetto e avvisa se supera l'obiettivo.
 
 ## File di progetto `.pecia` (tappa 0.3)
 

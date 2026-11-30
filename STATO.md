@@ -5,13 +5,16 @@
 ## Adesso
 
 - **Tappa**: 0.2 · Stampa e immagini **fatta in automatico (10 passi su 10), da chiudere con la tua prova a mano**. Prossima: 0.3 · Progetti e leggerezza. Provati da te e a posto: Controlla PDF, Gabarit, Crea ebook, Prepara immagini (prima versione), anteprime, Crea copertina con l'anteprima dal vivo, libreria ricordata, famiglia Illustrazione neutra; Palette e Miniatura (ti fidi del risultato). La prova di chiusura della 0.1 da Pecia.app resta da segnare come fatta, se l'hai fatta
-- **Ultimo passo fatto** (30/11/2026): passo 10, **prova di chiusura della 0.2**: una prova automatica nuova (`giro_completo_della_0_2_sul_libro_d_esempio`, nel nucleo dell'app) fa fare al libro d'esempio tutto il giro come lo faresti tu dall'app, con i file in una sola cartella: Controlla PDF → Gabarit → Crea copertina dal PDF interno con un'immagine e un fondo scelto dal selettore → Crea ebook con quella copertina → Prepara immagini dal manoscritto (CMYK con didascalie, poi web) → Palette, Miniatura ed Esporta per social dalla copertina. Controlla anche che i file di partenza non siano stati toccati. Passa
+- **Ultimo passo fatto** (30/11/2026): tappa 0.3, passo 1, **dimagrimento**: Pecia.app nella versione definitiva pesa **94 MB** (prima 194), **43 MB** compressa (il download). Nessuna riscrittura: stesso Python e stesse librerie, ma distribuiti come codice compilato, con la libreria standard compressa, senza parti mai usate e senza simboli di debug (`app/python/dimagrisci.sh`, lanciato da `prepara.sh`); il programma in versione definitiva pesa 4 MB invece di 33. L'avvio degli strumenti non rallenta (0,1 s). La prova del pacchetto ora fallisce se si superano i 100 MB. La strada verso i 50 è scritta in `docs/03_ARCHITETTURA.md` («Peso dell'app»)
+- **Nome GitHub** (30/11/2026, chiesto da te): nel progetto ogni riferimento è già passato a **pecia-suite** (istruzioni, configurazione, identificativo dell'app `io.github.pecia-suite.pecia`, decisione nuova; il diario resta com'era). **Manca il clic su GitHub**, che da terminale non si può fare: vedi «Da fare per te» qui sotto. Dopo, alla prossima sessione, aggiorno il collegamento del repository (`git remote set-url origin https://github.com/pecia-suite/pecia.git`)
+- Prova di chiusura della 0.2 (passo 10): automatica, il libro d'esempio fa tutto il giro nel nucleo dell'app. Passa
 - Passo 9, fatto prima nella stessa giornata: **Esporta per social e negozi** (modulo Immagini): 8 formati a spunte, immagine intera su un fondo (colore preso dall'immagine, sfocata, bianco o nero) o che riempie il formato, zona sicura delle storie, provino con le fasce coperte in rosso
 - Passo 8, fatto prima nella stessa giornata: **selettore colore professionale** in Crea copertina (RGB, HSB, CMYK, Lab, HEX, contagocce, profilo di stampa, avviso fuori gamma e inchiostro) con l'anteprima che cambia all'istante mentre trascini; il CMYK scelto finisce nell'IDML
 - **Prove**: `prove/prova_tutto.sh` passa (Esporta provato su due copertine, nel nucleo e nel pacchetto; misure dei JPG controllate). Pecia.app ricostruita. Ho guardato io i provini. Non provati da te: passi 7, 8 e 9. Il selettore colore (passo 8) non l'ho potuto usare a mano nell'app
 - **Problemi aperti**: (1) solo Apple Silicon (secondo Python prima della beta); (2) l'app pesa ~191 MB: obiettivo ≤ 100 MB, ideale < 50, alla tappa 0.3; (3) il vecchio `dizionari/parole.txt` dentro l'app resta letto; (4) alcuni testi degli script citano ancora Finder, Affinity o tec-it (Prepara immagini, rapporto della copertina): da rendere neutri quando si toccano; (5) UX della scelta dei file («Dopo la 1.0», n. 11); (6) nomi di stile neutri alla 0.5; altre lingue alla 0.6; (7) `libro_esempio.pdf` ha 16 pagine; (8) Prepara immagini lavora su un file per volta; (9) le copertine fatte prima di oggi non hanno il file .pecia; (10) KDP non pubblica rimbocco e cartoni della copertina rigida: valori da confrontare col template; (13) nella scelta del colore del titolo c'è ancora la voce «Blu di Genova»: nome legato a un gusto locale, da rendere neutro o togliere (principio 8); (11) le copertine salvate prima del passo 5 con «Colore del disegno: Automatico» lo tengono quando le modifichi; (12) Letteraria (biblioteca) e Titolo verticale scelgono ancora il pastello dalla tavolozza in base al titolo: è il loro carattere, ma da rivedere se non ti convince
 - **Decisioni del curatore (30/11/2026)**: tappa «Progetti e leggerezza» confermata come **0.3** (Mockup 0.4, IDML 0.5, Lingua 0.6); dentro anche l'importazione di cartelle intere. Peso: massimo 100 MB per l'app di base, ideale sotto i 50. Il `.pecia` diventa un vero file di progetto come in Photoshop o Premiere. Pecia leggera e scattante, anche su un portatile vecchio con Linux da chiavetta, ma con l'aspetto di un programma professionale (principi 5 e 9 di `docs/01_VISIONE.md`). Ricolorazione automatica del disegno: come spunta, spenta di partenza
-- **Prossimo passo**: tappa 0.3, passo 1: **dimagrimento** (dove vanno i 194 MB, cosa si toglie, una prova che avvisa se il peso cresce; obiettivo ≤ 100 MB, ideale < 50). Vedi il piano della 0.3 qui sotto
+- **Da fare per te**: rinomina l'organizzazione su GitHub. Vai su https://github.com/organizations/pecia-project/settings/profile, in fondo («Danger zone») premi **Rename organization**, scrivi `pecia-suite` e conferma. Poi dimmelo (o lo vedo io alla prossima sessione: se l'indirizzo nuovo risponde, aggiorno il collegamento)
+- **Prossimo passo**: tappa 0.3, passo 2: **anteprima scattante** (il motore Python resta acceso tra un cambio e l'altro)
 - **Modello per la prossima sessione**: Opus, effort medio (`/model opus`, `/effort medium`): misure e scelte tecniche, niente gusto
 - **Richiesta del curatore (30/11/2026)**: selettore colore come in Affinity o Photoshop (slider, RGB o CMYK, profilo colore) e anteprima che non fa aspettare. Deciso: selettore al passo 8 (dopo la gestione dei profili del passo 7); anteprima più veloce in generale alla 0.3 (motore Python tenuto acceso)
 - **Modello per la prossima sessione**: Opus, effort medio (`/model opus`, `/effort medium`)
@@ -19,7 +22,7 @@
 
 ### Piano della tappa 0.3 · Progetti e leggerezza (un passo per sessione)
 Si chiude quando l'app di base pesa meno di 100 MB e un libro si chiude, si riapre il giorno dopo con tutti i file e le scelte, e si consegna senza aver perso nulla.
-1. Dimagrimento: misura di dove va il peso (Python e librerie, interfaccia, risorse), tagli, prova che avvisa se il peso cresce
+1. ✅ Dimagrimento: 194 → 94 MB (43 MB compressa) senza riscrivere nulla; la prova del pacchetto fallisce oltre i 100 MB
 2. Anteprima scattante: il motore Python resta acceso tra un cambio e l'altro (anteprima della copertina e selettore)
 3. File di progetto `.pecia`: menu File (Nuovo, Apri, Apri recenti, Salva ⌘S, Salva con nome ⇧⌘S, Chiudi), nome del progetto nella finestra con il segno delle modifiche, domanda prima di chiudere senza salvare
 4. Dentro il progetto: libreria, scelte e stato di ogni strumento, controlli fatti e risultati; riaperto resta com'era
@@ -60,7 +63,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 | 0 · Preparazione | fatta (29/11/2026) |
 | 0.1 · Il guscio | fatta, da provare a mano |
 | 0.2 · Stampa e immagini | fatta in automatico (30/11/2026), da provare a mano |
-| 0.3 · Progetti e leggerezza | da fare |
+| 0.3 · Progetti e leggerezza | in corso (passo 1 di 8) |
 | 0.4 · Mockup | da fare |
 | 0.5 · IDML e stili | da fare |
 | 0.6 · Lingua e autori | da fare |
@@ -70,6 +73,7 @@ Sorgente: la cartella di lavoro di Pulisci 5.7, fuori dal repository e non modif
 ## Diario
 
 <!-- Una riga per sessione, la più recente in alto: data · cosa è stato fatto · cosa provare -->
+- 2026-11-30 · Tappa 0.3 passo 1: dimagrimento 194 → 94 MB (43 compressa), peso come regola della prova; riferimenti a GitHub passati a pecia-suite · rinominare l'organizzazione su GitHub
 - 2026-11-30 · Tappa 0.2 passo 10: prova di chiusura automatica (giro completo del libro d'esempio nel nucleo); piano della 0.3 · prova a mano di chiusura della 0.2 (vedi «Da provare»)
 - 2026-11-30 · Tappa 0.2 passo 9: Esporta per social e negozi (8 formati, intera su fondo o riempi, zona sicura delle storie, provino) · seguire «Da provare» (b)
 - 2026-11-30 · Tappa 0.2 passo 8: selettore colore professionale (RGB, HSB, CMYK, Lab, profilo di stampa, fuori gamma, inchiostro, contagocce) con anteprima istantanea; CMYK scelto dritto nell'IDML · seguire «Da provare» (a)–(e)
