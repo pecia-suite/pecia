@@ -98,6 +98,7 @@ Quattro livelli, dal più piccolo al più grande:
 
 ### Principi
 
+- **Sono potenziamenti, non requisiti** (curatore, 02/12/2026): il pacchetto base deve fare da solo almeno il 90% del lavoro, senza scaricare niente. LanguageTool potenzia il controllo di grammatica e stile (le regole e i dizionari di Pecia funzionano già senza); Blender serve solo ai mockup 3D fotorealistici (Mockup 2D e l'anteprima 3D dal vivo non ne hanno bisogno). Le schede lo dicono chiaramente: «facoltativo, per…».
 - **Cercare sul Mac è automatico; andare in rete è sempre un clic.** Trovare un programma già installato è locale e istantaneo, quindi si fa da solo (all'apertura di uno strumento che lo usa e nelle Impostazioni). Scaricare, o anche solo chiedere qual è l'ultima versione, usa la rete: solo quando premi un pulsante.
 - **Mai bloccare il resto.** Senza Blender o LanguageTool tutto il resto funziona; lo strumento che li usa mostra una scheda che spiega e offre di installarli.
 - **Mai toccare le installazioni dell'utente.** Un Blender già sul Mac si usa, non si sposta né si aggiorna. Quello scaricato da Pecia sta nella sua cartella (`Application Support/Pecia/Componenti`) e si toglie dalle Impostazioni (finisce nel Cestino).
