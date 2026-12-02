@@ -44,6 +44,10 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 11. Migliorare l'esperienza d'uso della scelta dei file negli strumenti (secondo documento, elenco voci): oggi un menu con i file della libreria, da rendere più immediato (idea del curatore, 30/11/2026).
 12. Testi delle opzioni degli strumenti anche in inglese (oggi vengono dagli script, in italiano).
 13. Modifica copertina anche su un IDML ritoccato a mano in InDesign o Affinity: cambiate le pagine, allargare il dorso e spostare quarta, alette e oggetti senza perdere i ritocchi (oggi Modifica copertina rifà la copertina dalle scelte salvate e conserva l'IDML di prima in «Versioni precedenti»; idea del curatore, 30/11/2026).
+14. Cycles staccato da Blender e chiamato da Rust al posto di Blender intero (100-200 MB invece di 1 GB): mesi di lavoro e manutenzione continua, solo se il peso di Blender diventa un problema per molti (vedi `10_PROPOSTA_STRUTTURA.md`).
+15. Mockup di collana con le copertine di più progetti; catalogo delle novità di un editore; card con una citazione dal libro per i social.
+16. Piccoli stampati del libro, ognuno con file per la tipografia e mockup: segnalibro, fascetta, cartolina e volantino di presentazione.
+17. Dati n-grammi di LanguageTool (controlli più fini, molti GB) come download facoltativo.
 
 ## Rischi principali
 
@@ -52,7 +56,7 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 | Perfezionismo | La 1.0 non esce mai | Si pubblica quando le tappe sono raggiunte; le idee nuove vanno in «Dopo la 1.0» |
 | App non firmata da Apple | macOS dice «danneggiata» o «sviluppatore non identificato» e molti si fermano | Abbonamento Apple Developer (a pagamento, annuale) oppure pagina di istruzioni illustrata: si decide alla 0.9 |
 | macOS cambia qualcosa | Uno strumento smette di funzionare in silenzio | Prova automatica di ogni strumento prima di ogni release |
-| Blender o LanguageTool cambiano | I mockup o il controllo si rompono | Versioni fisse e provate, aggiornate solo con l'app |
+| Blender o LanguageTool cambiano | I mockup o il controllo si rompono | Si scarica l'ultima versione stabile (scelta del curatore, 02/12/2026) con tre protezioni: versione minima, prova automatica al primo uso, ripiego sulla LTS di Blender se la nuova rompe qualcosa |
 | Troppe richieste | La manutenzione diventa un lavoro | README chiaro sul progetto volontario; segnalazioni con un modulo guidato |
 | Limiti d'uso dell'IA | Le sessioni si fermano a metà | Un passo per sessione, STATO.md sempre aggiornato |
 | Dati dei clienti nel repository | Un manoscritto finisce pubblico | Cartelle di prova fuori dal repository (.gitignore), controllo prima di ogni pubblicazione |

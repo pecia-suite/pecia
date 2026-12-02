@@ -18,7 +18,7 @@ Il curatore del progetto, grafico editoriale. Basi di programmazione rudimentali
 - **Un passo per sessione**: finisci un pezzo piccolo che si può provare, poi aggiorna `STATO.md` (cosa è fatto, cosa provare, cosa viene dopo). I limiti del piano possono fermare la sessione: lo stato deve permettere di riprendere da zero.
 - **Niente perfezionismo**: segui la roadmap. Le idee nuove vanno in «Dopo la 1.0» di `docs/02_ROADMAP.md`, non nel codice.
 - **Chiedi solo quando la scelta è davvero sua** (gusto, priorità, nomi). Le scelte tecniche con un'opzione standard le fai tu e le scrivi in `docs/07_DECISIONI.md`.
-- **Non riscrivere gli script Python esistenti** prima della 1.0, salvo bug. L'app li avvia con il loro protocollo (`--spec` → JSON delle opzioni; poi esecuzione con le scelte).
+- **Gli script Python si possono riscrivere e dividere** (decisione del curatore, 02/12/2026): vanno resi neutri, brevi e «uno strumento, una cosa» ben prima della 1.0. Ogni riscrittura ha una prova che confronta i risultati prima e dopo sui file di `/esempi`. L'app li avvia con il loro protocollo (`--spec` → JSON delle opzioni; poi esecuzione con le scelte); le novità del protocollo sono in `docs/10_PROPOSTA_STRUTTURA.md`.
 - **GitHub**: a fine sessione fai il commit e invialo a `pecia-suite/pecia` senza chiedere, dopo aver controllato `git status` e che non ci siano dati di clienti o personali. Chiedi prima solo per le operazioni che cambiano il repository su GitHub (impostazioni, release, cancellazioni, riscrittura della cronologia).
 - **Prova prima di dire «fatto»**: ogni strumento ha una prova in `/prove` sui file di `/esempi`. Se non hai potuto provare qualcosa (per esempio la resa con Blender), dillo chiaramente.
 
