@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 use tauri::{Emitter, Manager};
 
 mod componenti;
@@ -463,7 +463,84 @@ async fn esegui_strumento(
     if strumento == "copertina_3d" {
         motore.blender = componenti::blender_in_uso(&luoghi(&app));
     }
-    esegui(&motore, &strumento, file.as_deref().unwrap_or(""), &scelte, &documenti.join("Pecia"))
+    let file = file.unwrap_or_default();
+    // ogni riga di avanzamento dello script diventa subito un evento «strumento» per l\u{2019}interfaccia
+    let avanza = |p: Passo| {
+        let _ = app.emit(
+            "strumento",
+            serde_json::json!({"strumento": strumento, "file": file, "fatto": p.fatto, "totale": p.totale, "testo": p.testo}),
+        );
+    };
+    esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, &avanza)
+}
+
+/// A che punto è uno script: una riga `PECIA_AVANZAMENTO {"fatto": 3, "totale": 12, "testo": "…"}` su stderr
+/// (vedi `strumenti/condivisi/avanzamento.py`). `totale` 0: non si sa quanto manca.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+struct Passo {
+    fatto: u64,
+    totale: u64,
+    testo: String,
+}
+
+const PREFISSO_AVANZAMENTO: &str = "PECIA_AVANZAMENTO ";
+
+/// Il JSON di un passo. Ogni valore si converte esplicitamente (un numero può arrivare come testo).
+fn passo_da(v: &serde_json::Value) -> Option<Passo> {
+    let numero = |x: &serde_json::Value| -> u64 {
+        x.as_f64()
+            .or_else(|| x.as_str().and_then(|t| t.trim().parse::<f64>().ok()))
+            .filter(|n| n.is_finite() && *n > 0.0)
+            .map(|n| n as u64)
+            .unwrap_or(0)
+    };
+    let o = v.as_object()?;
+    let testo = match &o.get("testo") {
+        Some(serde_json::Value::String(t)) => t.trim().to_string(),
+        Some(serde_json::Value::Null) | None => String::new(),
+        Some(altro) => altro.to_string(),
+    };
+    Some(Passo { fatto: numero(&v["fatto"]), totale: numero(&v["totale"]), testo })
+}
+
+/// Una riga di stderr: Some se è una riga di avanzamento.
+fn passo_dalla_riga(riga: &str) -> Option<Passo> {
+    let json = riga.trim_end_matches(['\r', '\n']).strip_prefix(PREFISSO_AVANZAMENTO)?;
+    passo_da(&serde_json::from_str(json).ok()?)
+}
+
+/// Avvia il comando e ne legge lo stderr riga per riga mentre gira: le righe di avanzamento vanno ad `avanza`,
+/// subito; le altre restano per i messaggi d\u{2019}errore, come con `Command::output`.
+fn avvia_e_ascolta(comando: &mut Command, avanza: &dyn Fn(Passo)) -> std::io::Result<Output> {
+    use std::io::{BufRead, Read};
+    comando.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut figlio = comando.spawn()?;
+    let mut out = figlio.stdout.take().ok_or_else(|| std::io::Error::other("stdout"))?;
+    // l\u{2019}uscita si legge a parte, così uno script che scrive molto non si blocca mai
+    let lettore = std::thread::spawn(move || {
+        let mut v = Vec::new();
+        let _ = out.read_to_end(&mut v);
+        v
+    });
+    let mut resto = Vec::new();
+    if let Some(err) = figlio.stderr.take() {
+        let mut r = std::io::BufReader::new(err);
+        let mut riga = Vec::new();
+        loop {
+            riga.clear();
+            match r.read_until(b'\n', &mut riga) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {}
+            }
+            match passo_dalla_riga(&String::from_utf8_lossy(&riga)) {
+                Some(p) => avanza(p),
+                None => resto.extend_from_slice(&riga),
+            }
+        }
+    }
+    let status = figlio.wait()?;
+    let stdout = lettore.join().unwrap_or_default();
+    Ok(Output { status, stdout, stderr: resto })
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
@@ -1182,7 +1259,7 @@ async fn anteprima_copertina(
 fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: &Path) -> Result<DalVivo, String> {
     let mut scelte = scelte.clone();
     scelte.insert("_vivo".into(), "1".into());
-    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir))?;
+    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir), &|_| {})?;
     // l\u{2019}immagine la fa già Crea copertina (un processo solo); se manca, come prima
     let pronta = std::fs::read_dir(dir).ok().and_then(|d| {
         d.flatten().map(|e| e.path()).find(|p| p.to_string_lossy().ends_with("_anteprima_vivo.txt"))
@@ -1256,7 +1333,8 @@ mod acceso {
 
     /// Esegue con il motore acceso il comando preparato da `Motore::comando`.
     /// None: il motore non c\u{2019}è o non risponde, e il comando va avviato come sempre.
-    pub fn esegui(motore: &Motore, comando: &Command) -> Option<Output> {
+    /// Le righe di avanzamento arrivano prima della risposta, una per riga, e vanno subito ad `avanza`.
+    pub fn esegui(motore: &Motore, comando: &Command, avanza: &dyn Fn(super::Passo)) -> Option<Output> {
         let mut argomenti = comando.get_args().map(|a| a.to_string_lossy().into_owned());
         // prima le opzioni di Python messe da `Motore::comando`, poi lo script e i suoi argomenti
         let opzioni: Vec<String> = argomenti.by_ref().take(5).collect();
@@ -1282,11 +1360,28 @@ mod acceso {
             *g = avvia(motore);
         }
         let a = g.as_mut()?;
-        let mut riga = String::new();
-        let ok = writeln!(a.scrivi, "{richiesta}").is_ok()
-            && a.scrivi.flush().is_ok()
-            && a.leggi.read_line(&mut riga).is_ok_and(|n| n > 0);
-        let Some(r) = ok.then(|| serde_json::from_str::<serde_json::Value>(&riga).ok()).flatten() else {
+        let mut risposta = None;
+        if writeln!(a.scrivi, "{richiesta}").is_ok() && a.scrivi.flush().is_ok() {
+            loop {
+                let mut riga = String::new();
+                if !a.leggi.read_line(&mut riga).is_ok_and(|n| n > 0) {
+                    break;
+                }
+                let Ok(r) = serde_json::from_str::<serde_json::Value>(&riga) else { break };
+                match r.get("avanzamento") {
+                    Some(p) => {
+                        if let Some(p) = super::passo_da(p) {
+                            avanza(p);
+                        }
+                    }
+                    None => {
+                        risposta = Some(r);
+                        break;
+                    }
+                }
+            }
+        }
+        let Some(r) = risposta else {
             *g = None; // la prossima volta si riaccende
             return None;
         };
@@ -1303,7 +1398,7 @@ mod acceso {
 mod acceso {
     use super::Motore;
     pub fn prepara(_: &Motore) {}
-    pub fn esegui(_: &Motore, _: &std::process::Command) -> Option<std::process::Output> {
+    pub fn esegui(_: &Motore, _: &std::process::Command, _: &dyn Fn(super::Passo)) -> Option<std::process::Output> {
         None
     }
 }
@@ -1351,7 +1446,7 @@ fn esegui(
     scelte: &HashMap<String, String>,
     senza_file_in: &Path,
 ) -> Result<Risultato, String> {
-    esegui_in(motore, nome, file, scelte, senza_file_in, None)
+    esegui_in(motore, nome, file, scelte, senza_file_in, None, &|_| {})
 }
 
 /// `prova`: una cartella provvisoria dove fare una prova (l\u{2019}anteprima dal vivo della copertina): niente copie,
@@ -1363,6 +1458,7 @@ fn esegui_in(
     scelte: &HashMap<String, String>,
     senza_file_in: &Path,
     prova: Option<&Path>,
+    avanza: &dyn Fn(Passo),
 ) -> Result<Risultato, String> {
     let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
     let mut scelte = scelte.clone();
@@ -1508,10 +1604,10 @@ fn esegui_in(
         comando.arg(&primo).args(&altri);
     }
     // l\u{2019}anteprima dal vivo passa dal motore sempre acceso; tutto il resto si avvia come sempre
-    let veloce = if prova.is_some() { acceso::esegui(motore, &comando) } else { None };
+    let veloce = if prova.is_some() { acceso::esegui(motore, &comando, avanza) } else { None };
     let uscita = match veloce {
         Some(u) => Ok(u),
-        None => comando.output(),
+        None => avvia_e_ascolta(&mut comando, avanza),
     };
     if let Some(c) = &provvisoria {
         let _ = std::fs::remove_dir_all(c);
@@ -2460,17 +2556,80 @@ if len(sys.argv) > 2:
         assert!(e.contains("spostata"), "{e}");
     }
 
+    /// Uno script finto che racconta tre passi (con una pausa tra l\u{2019}uno e l\u{2019}altro) e scrive anche un
+    /// messaggio normale su stderr: il Command pronto per avviarlo, con il Python incluso.
+    fn script_che_avanza() -> Command {
+        let d = cartella_nuova("avanza");
+        let f = d.join("finto.py");
+        let strumenti = m().strumenti.to_string_lossy().into_owned();
+        std::fs::write(
+            &f,
+            format!(
+                "import sys, time\nsys.path.insert(0, {strumenti:?})\nfrom condivisi import avanzamento\n\
+                 for i in range(1, 4):\n    avanzamento.passo(i, 3, f'Pagina {{i}} di 3')\n    time.sleep(0.15)\n\
+                 avanzamento.passo('2', None, None)\nprint('un avviso', file=sys.stderr)\nprint('fatto.txt')\n"
+            ),
+        )
+        .unwrap();
+        let mut c = Command::new(&m().python);
+        c.args(["-B", "-E", "-s", "-X", "utf8"]).arg(&f).current_dir(&d);
+        c
+    }
+
+    /// I passi arrivano nell\u{2019}ordine e mentre lo script gira (non tutti insieme alla fine).
+    fn controlla_passi(arrivati: &[(Passo, std::time::Instant)], fine: std::time::Instant) {
+        let testi: Vec<_> = arrivati.iter().map(|(p, _)| (p.fatto, p.totale, p.testo.as_str())).collect();
+        assert_eq!(testi, [(1, 3, "Pagina 1 di 3"), (2, 3, "Pagina 2 di 3"), (3, 3, "Pagina 3 di 3"), (2, 0, "")]);
+        assert!(fine.duration_since(arrivati[0].1) >= std::time::Duration::from_millis(300), "il primo passo è arrivato solo alla fine");
+    }
+
+    #[test]
+    fn l_avanzamento_arriva_riga_per_riga_mentre_lo_script_gira() {
+        let arrivati = std::sync::Mutex::new(vec![]);
+        let u = avvia_e_ascolta(&mut script_che_avanza(), &|p| arrivati.lock().unwrap().push((p, std::time::Instant::now()))).unwrap();
+        let fine = std::time::Instant::now();
+        assert!(u.status.success());
+        assert_eq!(String::from_utf8_lossy(&u.stdout).trim(), "fatto.txt");
+        // le righe di avanzamento non finiscono tra i messaggi d\u{2019}errore
+        assert_eq!(String::from_utf8_lossy(&u.stderr).trim(), "un avviso");
+        controlla_passi(&arrivati.lock().unwrap(), fine);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn l_avanzamento_arriva_anche_dal_motore_acceso() {
+        let arrivati = std::sync::Mutex::new(vec![]);
+        let u = acceso::esegui(&m(), &script_che_avanza(), &|p| arrivati.lock().unwrap().push((p, std::time::Instant::now())))
+            .expect("il motore acceso non risponde");
+        let fine = std::time::Instant::now();
+        assert!(u.status.success());
+        assert_eq!(String::from_utf8_lossy(&u.stdout).trim(), "fatto.txt");
+        assert_eq!(String::from_utf8_lossy(&u.stderr).trim(), "un avviso");
+        controlla_passi(&arrivati.lock().unwrap(), fine);
+    }
+
+    #[test]
+    fn le_righe_di_avanzamento_si_leggono_con_prudenza() {
+        let p = |s: &str| passo_dalla_riga(s);
+        assert_eq!(p("PECIA_AVANZAMENTO {\"fatto\": \"3\", \"totale\": 12.0, \"testo\": \" Pagina \"}\n"),
+            Some(Passo { fatto: 3, totale: 12, testo: "Pagina".into() }));
+        assert_eq!(p("PECIA_AVANZAMENTO {\"fatto\": -1}").map(|x| (x.fatto, x.totale)), Some((0, 0)));
+        assert_eq!(p("PECIA_AVANZAMENTO non json"), None);
+        assert_eq!(p("Traceback PECIA_AVANZAMENTO {}"), None);
+        assert_eq!(p("PECIA_AVANZAMENTO [1, 2]"), None);
+    }
+
     #[test]
     #[cfg(unix)]
     fn il_motore_acceso_risponde_e_non_tiene_lo_stato() {
         // risponde davvero (non è la strada di riserva) e passa gli errori degli script
         let mut c = m().comando("copertina.py").unwrap();
         c.arg("--verifica");
-        let u = acceso::esegui(&m(), &c).expect("il motore acceso non risponde");
+        let u = acceso::esegui(&m(), &c, &|_| {}).expect("il motore acceso non risponde");
         assert!(u.status.success() && String::from_utf8_lossy(&u.stdout).contains("Crea copertina"));
         let mut c = m().comando("copertina.py").unwrap();
         c.args(["--scelte", "stampa=kdp"]);
-        let u = acceso::esegui(&m(), &c).unwrap();
+        let u = acceso::esegui(&m(), &c, &|_| {}).unwrap();
         assert!(!u.status.success() && String::from_utf8_lossy(&u.stderr).contains("formato"));
         // una copertina per la tipografia cambia le regole; quella dopo deve partire pulita
         let d = cartella_nuova("acceso");

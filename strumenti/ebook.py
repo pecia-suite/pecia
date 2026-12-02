@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pulisci
 import da_pdf
 import controlla_pdf as cp
+from condivisi import avanzamento
 
 VERSIONE = '1.1'
 LINGUE = {'it': ('it', 'Italiano'), 'en-US': ('en-US', 'Inglese (US)'), 'en-GB': ('en-GB', 'Inglese (UK)'),
@@ -451,10 +452,12 @@ def main(pdf_path, cover_path=None, scelte=None):
         import atexit
         atexit.register(lambda p=pdf_path: os.path.exists(p) and os.remove(p))
     lang = LINGUE.get(scelte.get('lingua') or 'it', LINGUE['it'])[0]
+    avanzamento.passo(0, 5, 'Leggo il libro')
     m = LibroPdf(pdf_path, pulisci, known=dizionario(lang))
     paras, _ = m.body_paragraphs()
     notes = m.note_list()
     base = m.base_size
+    avanzamento.passo(1, 5, 'Riconosco capitoli e note')
     items = classify(paras, base, m.block)
     secs = sections(items)
     tolti = []
@@ -533,6 +536,7 @@ def main(pdf_path, cover_path=None, scelte=None):
         return None
 
     # file dei capitoli
+    avanzamento.passo(2, 5, 'Scrivo i capitoli')
     files = []            # (id, nome file, titolo per l'indice, html)
     images = []           # (nome file, bytes, media-type)
     img_names = {}
@@ -693,6 +697,7 @@ def main(pdf_path, cover_path=None, scelte=None):
     orphan_notes = [n for i, (n, _, _) in enumerate(notes) if not used[i]]
     missing_refs = [d.partition('@')[0] for d, v in ref_map.items() if v is None]
 
+    avanzamento.passo(3, 5, 'Preparo copertina e indice')
     # copertina: il fronte, anche se arriva la copertina aperta (quarta + dorso + fronte)
     cover = None
     cover_note = ''
@@ -796,6 +801,7 @@ def main(pdf_path, cover_path=None, scelte=None):
         for name, data, _ in images:
             zw('img/' + name, data)
 
+    avanzamento.passo(4, 5, 'Controllo l’ebook')
     # controllo: ogni pagina XHTML deve essere XML valido
     from lxml import etree
     bad = []

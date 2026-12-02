@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageChops
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import controlla_pdf as cp
+from condivisi import avanzamento
 
 VERSIONE = '1.9'
 FORMATI = {  # immagine grande (PNG) e piccola (JPG)
@@ -452,6 +453,7 @@ def build(pdf_path, pairs, color, size, paper, shadow, tilt, cover):
         canvas.alpha_composite(layer, (max(0, pos[0]), max(0, pos[1])),
                                (max(0, -pos[0]), max(0, -pos[1])))
     for k, pair in enumerate(pairs):
+        avanzamento.passo(k, n + 1, 'Doppia pagina %d di %d' % (k + 1, n))
         spread = make_spread(pdf, pair, int(sp_h), paper, cover)
         if angles[k]:
             spread = spread.rotate(angles[k], resample=Image.BICUBIC, expand=True)
@@ -477,6 +479,7 @@ def build(pdf_path, pairs, color, size, paper, shadow, tilt, cover):
 def main(pdf_path, pages=None, color_name='sabbia', count=4, fmt='fiverr', paper='avorio', shadow='morbida',
          tilt=False, cover='grigio'):
     orig = pdf_path
+    avanzamento.passo(0, 0, 'Scelgo le doppie pagine')
     pdf_path, doppi = cp.pagine_singole(pdf_path)
     if doppi:
         print('il PDF è a doppie pagine (%d fogli doppi): le divido' % doppi, file=sys.stderr)
@@ -504,6 +507,7 @@ def main(pdf_path, pages=None, color_name='sabbia', count=4, fmt='fiverr', paper
             os.remove(pdf_path)
         except OSError:
             pass
+    avanzamento.passo(len(pairs), len(pairs) + 1, 'Salvo l’immagine')
     base = os.path.splitext(os.path.abspath(orig))[0] + '_mockup_%d_%s' % (count, fmt)
     if rgb is None:
         base += '_trasparente'

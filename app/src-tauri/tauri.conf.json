@@ -43,6 +43,7 @@
     "resources": {
       "../python/incluso/": "python/",
       "../../strumenti/*.py": "strumenti/",
+      "../../strumenti/condivisi/*.py": "strumenti/condivisi/",
       "../../strumenti/profili/*.json": "strumenti/profili/",
       "../../strumenti/dizionari/*": "strumenti/dizionari/",
       "../../strumenti/colore/*": "strumenti/colore/"

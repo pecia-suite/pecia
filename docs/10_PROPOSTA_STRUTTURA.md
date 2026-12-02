@@ -199,6 +199,16 @@ La regola «non riscrivere gli script prima della 1.0» cade. Al suo posto: **si
   - righe di **avanzamento** per la barra;
   - le **dipendenze** (quali dati della scheda e quali fonti usa), così Pecia sa quando un'operazione è «da rifare».
 
+### Protocollo dell'avanzamento (in uso dal 02/12/2026)
+
+- Lo script racconta a che punto è con righe su **stderr** che cominciano con `PECIA_AVANZAMENTO ` seguite da JSON: `{"fatto": 3, "totale": 12, "testo": "Pagina 3 di 12"}`. `totale` 0 (o assente) = non si sa quanto manca: la barra scorre senza percentuale.
+- Si scrive con una funzione sola, `strumenti/condivisi/avanzamento.py`: `avanzamento.passo(fatto, totale, testo)`. Scrive e svuota subito; non solleva mai errori. Testi brevi, in italiano semplice, senza la percentuale (la mette l'interfaccia).
+- Uno script che non scrive nulla funziona come prima. Le righe di avanzamento non finiscono mai nei messaggi d'errore.
+- Il nucleo legge stderr **mentre lo script gira** e manda all'interfaccia l'evento `strumento` con `{strumento, file, fatto, totale, testo}`.
+- **Motore sempre acceso** (`motore.py`): la copia sdoppiata scrive le righe direttamente sul canale delle risposte (variabile `PECIA_AVANZAMENTO_FD`), come righe JSON `{"avanzamento": {…}}` prima della risposta finale; il nucleo le distingue dalla risposta.
+- Ogni valore si converte esplicitamente (un numero può arrivare come testo).
+- Script che parlano oggi: Copertina 3D (fasi e campioni di Blender), Mockup 2D (una riga per doppia pagina), Prepara immagini (una per immagine), Pulisci ed Ebook (le fasi principali).
+
 ### Divisioni proposte (da verificare script per script)
 
 | Oggi | Domani |

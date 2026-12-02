@@ -1,6 +1,7 @@
 <script lang="ts">
   import { open as scegliFile } from '@tauri-apps/plugin-dialog';
   import SelettoreColore from './SelettoreColore.svelte';
+  import type { Snippet } from 'svelte';
   // Disegna le opzioni di uno strumento a partire dal JSON di `--spec`.
   // Righe note: sezione, popup, campo, testo_lungo, spunte, info, file, colore, font, peso, immagine.
   // Ogni riga può avere `aiuto` e `mostra_se`. Le opzioni lunghe arrivano divise in `schede`.
@@ -69,7 +70,7 @@
     contagocce: (prendi: (hex: string) => void) => void;
   };
 
-  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore }: {
+  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore, avanzamento }: {
     spec: Spec;
     scelte: Record<string, string>;
     pulsanteAttivo?: boolean;
@@ -79,6 +80,8 @@
     /** il file già in uso (non si offre come secondo) */
     escludi?: string;
     colore?: LegameColore;
+    /** mentre lo strumento lavora: l'avanzamento al posto del pulsante */
+    avanzamento?: Snippet;
   } = $props();
 
   // ---- selettore colore: uno aperto alla volta
@@ -458,7 +461,9 @@
     {/if}
   {/each}
 
+  {#if avanzamento}{@render avanzamento()}{:else}
   <button class="avvia" disabled={!pulsanteAttivo || !completo} onclick={() => onavvia?.()}>{spec.bottone}</button>
+  {/if}
 </div>
 
 <style>

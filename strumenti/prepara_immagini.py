@@ -27,6 +27,7 @@ L'ultima riga stampata è il percorso della cartella creata.
 """
 import sys, os, io, re, json, glob, tempfile, shutil
 from PIL import Image, ImageOps, ImageFilter, ImageCms
+from condivisi import avanzamento
 
 VERSIONE = '2.1'
 EXT = ('.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.gif', '.webp', '.heic')
@@ -283,6 +284,7 @@ def main(args, profile, scelte=None):
     dest_prof = profilo(file_prof) if file_prof else None
     work = tempfile.mkdtemp(prefix='immagini_')
     try:
+        avanzamento.passo(0, 0, 'Cerco le immagini')
         files, missing, sources, didascalie = collect(args, work)
         if not files and not missing:
             sys.exit('Nessuna immagine trovata: scegli la cartella delle immagini, delle immagini o il manoscritto.')
@@ -299,8 +301,9 @@ def main(args, profile, scelte=None):
         target, minimum = cfg['dpi'], cfg['dpi_minimo']
         rows, small, enlarged, problems = [], [], [], [m if '(PDF' in m else '%s: non trovata nel documento' % m for m in missing]
         nomi, coperture, senza_profilo = [], [], []
-        for f in files:
+        for k, f in enumerate(files):
             name = os.path.splitext(os.path.basename(f))[0]
+            avanzamento.passo(k, len(files), 'Immagine %d di %d' % (k + 1, len(files)))
             try:
                 im = Image.open(f)
                 im = ImageOps.exif_transpose(im)
@@ -393,6 +396,7 @@ def main(args, profile, scelte=None):
                  'Scelte: %s; %s; %s; %s.' % (nome_dest, 'JPG qualità massima' if jpg else 'TIFF senza perdita',
                                              'piccole portate a 300 dpi' if upscale else 'nessun ingrandimento',
                                              'livelli automatici leggeri' if livelli else 'nessun ritocco'), '']
+        avanzamento.passo(len(files), len(files), 'Scrivo il rapporto')
         brief = '%d immagini preparate' % len(rows)
         if not web:
             brief += ('; %d troppo piccol%s' % (len(small), 'a' if len(small) == 1 else 'e')) if small else ', nessuna troppo piccola'

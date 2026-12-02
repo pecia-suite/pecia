@@ -11,6 +11,9 @@ Protocollo: una riga JSON per richiesta sullo standard input
 («rapido»: solo per le anteprime provvisorie, non comprime i file: un po’ più grandi, fatti in metà tempo)
 e una riga JSON per risposta sullo standard output
     {"codice": 0, "uscita": "…", "errori": "…"}
+Prima della risposta possono arrivare righe di avanzamento, ognuna subito, appena lo script la scrive:
+    {"avanzamento": {"fatto": 3, "totale": 12, "testo": "Pagina 3 di 12"}}
+(la copia le scrive direttamente sul canale delle risposte, vedi condivisi/avanzamento.py)
 Funziona dove c'è fork (macOS, Linux); altrove il nucleo avvia gli script come sempre.
 """
 import sys, os, json, tempfile, traceback, zlib
@@ -60,6 +63,8 @@ def esegui_copia(richiesta, out_path, err_path):
     """Dentro la copia: prepara tutto come un avvio normale ed esegue lo script. Non ritorna mai."""
     codice = 0
     try:
+        # il canale delle risposte resta aperto per l'avanzamento, prima di essere sostituito dal file d'uscita
+        os.environ['PECIA_AVANZAMENTO_FD'] = str(os.dup(1))
         nulla = os.open(os.devnull, os.O_RDONLY)
         os.dup2(nulla, 0)
         os.dup2(os.open(out_path, os.O_WRONLY | os.O_TRUNC), 1)

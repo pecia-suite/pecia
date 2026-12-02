@@ -24,6 +24,7 @@ Cosa fa, in ordine:
 import sys, os, re, json, zipfile, shutil, subprocess, datetime, collections, tempfile
 from xml.sax.saxutils import escape
 from lxml import etree
+from condivisi import avanzamento
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import testo_check
@@ -1385,6 +1386,7 @@ def word_count(texts):
 
 
 def main(src, profile_path, outdir, scelte=None):
+    avanzamento.passo(0, 4, 'Leggo il manoscritto')
     profile = apply_convention(json.load(open(profile_path, encoding='utf-8')), scelte or {})
     # secondo livello di titolo (sezioni che raccolgono capitoli/articoli): se il profilo non lo
     # prevede si chiama «Titoli parte» e si comporta come «Titoli»
@@ -1469,6 +1471,7 @@ def main(src, profile_path, outdir, scelte=None):
     empties = len(paras) - len(content)
 
     # pulizia tipografica
+    avanzamento.passo(1, 4, 'Pulisco la tipografia')
     for p in content:
         record_highlights(p)
     for ps in notes.values():
@@ -1510,6 +1513,7 @@ def main(src, profile_path, outdir, scelte=None):
     content = joined
 
     # stili
+    avanzamento.passo(2, 4, 'Riconosco gli stili')
     styled = assign_styles(content, body_size, profile, log)
     styled = merge_lines(styled, log)
 
@@ -1569,6 +1573,7 @@ def main(src, profile_path, outdir, scelte=None):
                     q.comments = []
 
     # scrittura
+    avanzamento.passo(3, 4, 'Scrivo il documento pulito')
     wr = Writer(profile)
     body = ''.join(wr.paragraph(p, p.style) for p in styled)
     fn_parts = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="%s">' % WNS,

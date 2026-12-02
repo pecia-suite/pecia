@@ -21,7 +21,8 @@ Uso:  copertina_3d.py COPERTINA.pdf|.jpg|.png [--formato 140x210mm] [--dorso 6.7
   fronte_retro (fronte e quarta), dorso (di costa), ebook (lettore accanto al libro), formati (rigida, brossura, ebook)
 - salva in «<nome>_3d/»: <scena>.png grande e <scena>.jpg da pubblicare (1280 px di larghezza)
 """
-import sys, os, json, re, subprocess, shutil, tempfile, glob
+import sys, os, json, re, subprocess, shutil, tempfile, glob, threading
+from condivisi import avanzamento
 
 VERSIONE = '0.6'
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -550,6 +551,7 @@ def galleria(finite, ordine, fondo, dest, W=3200, H=1922):
 
 
 def main(args):
+    avanzamento.passo(0, 0, 'Leggo la copertina')
     opts = {'formato': '', 'dorso': '', 'pagine': '', 'scene': 'in_piedi,dritto,appoggiato,pila',
             'sfondo': 'auto', 'superficie': 'atmosfera', 'ombre': 'atmosfera', 'legatura': 'brossura', 'luce': '',
             'finitura': 'opaca', 'qualita': 'finale', 'uscita': '', 'immagine': 'fiverr', 'esposizione': '1',
@@ -691,13 +693,46 @@ def main(args):
         sys.exit('Non trovo Blender. In Pecia: Impostazioni › Componenti › Blender › Scarica e installa (oppure Trova… se ce l’hai già).')
     script = os.path.join(HERE, 'copertina_3d_blender.py')
 
-    def blender(j, cartella, nome_log):
+    # Blender 5 scrive i campioni («Sample 12/128») solo con --log-level info; il 4 li scrive da sé
+    try:
+        vb = subprocess.run([bl, '--version'], capture_output=True, text=True, timeout=60).stdout
+        nuovo = int(re.search(r'Blender (\d+)', vb).group(1)) >= 5
+    except Exception:
+        nuovo = False
+    CAMPIONE = re.compile(r'Sample (\d+)\s*/\s*(\d+)')
+
+    def blender(j, cartella, nome_log, fase=''):
+        """Avvia Blender e ne legge l'uscita mentre lavora, per l'avanzamento (fase: «Altre proposte…»)."""
         jp_ = os.path.join(work, nome_log + '.json')
         j = dict(j, uscita=cartella)
         json.dump(j, open(jp_, 'w'), indent=1)
-        p = subprocess.run([bl, '-b', '--factory-startup', '--python', script, '--', jp_],
-                           capture_output=True, text=True)
-        open(os.path.join(out, '_%s.log' % nome_log), 'w').write((p.stdout or '') + (p.stderr or ''))
+        p = subprocess.Popen([bl, '-b', '--factory-startup'] + (['--log-level', 'info'] if nuovo else [])
+                             + ['--python', script, '--', jp_],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors='replace')
+        errori = []
+        lettore = threading.Thread(target=lambda: errori.append(p.stderr.read()), daemon=True)
+        lettore.start()
+        righe, scene, n = [], j['scene'], 0
+        for riga in p.stdout:
+            m = CAMPIONE.search(riga)
+            if m:
+                fatti, tot = int(m.group(1)), int(m.group(2))
+                if tot:
+                    n = max(n, 1)
+                    quale = 'Scena %d di %d' % (n, len(scene)) if len(scene) > 1 else 'Disegno'
+                    avanzamento.passo((n - 1) * tot + fatti, len(scene) * tot,
+                                      '%s%s · campione %d di %d' % (fase, quale, fatti, tot))
+                continue                    # i campioni non vanno nel registro (sarebbero migliaia di righe)
+            if '| Fra:' in riga or '| Fra :' in riga:
+                continue
+            righe.append(riga)
+            if riga.startswith('[copertina3d] rendo'):
+                n += 1
+                avanzamento.passo(n - 1, len(scene), '%sDisegno la scena%s' % (
+                    fase, ' %d di %d' % (n, len(scene)) if len(scene) > 1 else ''))
+        p.wait()
+        lettore.join()
+        open(os.path.join(out, '_%s.log' % nome_log), 'w').write(''.join(righe) + ''.join(errori))
 
     from PIL import Image
 
@@ -716,7 +751,9 @@ def main(args):
     # le rese in più (sfondi, kit social) servono a scegliere o a pubblicare in piccolo: al massimo qualità Buona
     LEGGERA = opts['qualita'] if opts['qualita'] in ('lampo', 'bozza', 'buona') else 'buona'
 
+    avanzamento.passo(0, 0, 'Preparo la scena')
     blender(job, out, 'blender')
+    avanzamento.passo(0, 0, 'Salvo le immagini')
     fatte, finite = [], {}
     for s in job['scene']:
         png = os.path.join(out, s + '.png')
@@ -735,7 +772,8 @@ def main(args):
         for k, hx in enumerate(dist[:2], 2):
             tmp = os.path.join(work, 'var%d' % k)
             os.makedirs(tmp, exist_ok=True)
-            blender(dict(job, scene=[fatte[0]], sfondo=hex2rgb(hx), qualita=LEGGERA), tmp, 'blender_sfondo_%d' % k)
+            blender(dict(job, scene=[fatte[0]], sfondo=hex2rgb(hx), qualita=LEGGERA), tmp, 'blender_sfondo_%d' % k,
+                    'Altro sfondo %d di %d · ' % (k - 1, len(dist[:2])))
             png = os.path.join(tmp, fatte[0] + '.png')
             if os.path.exists(png):
                 base = os.path.join(out, '%s – sfondo %d %s' % (fatte[0], k, hx.lstrip('#')))
@@ -751,7 +789,8 @@ def main(args):
                 continue
             tmp = os.path.join(work, 'kit_' + fm)
             os.makedirs(tmp, exist_ok=True)
-            blender(dict(job, scene=[fatte[0]], risoluzione=list(IMMAGINI[fm]), qualita=LEGGERA), tmp, 'blender_kit_' + fm)
+            blender(dict(job, scene=[fatte[0]], risoluzione=list(IMMAGINI[fm]), qualita=LEGGERA), tmp, 'blender_kit_' + fm,
+                    'Kit social, %s · ' % fm)
             png = os.path.join(tmp, fatte[0] + '.png')
             if os.path.exists(png):
                 base = os.path.join(out, '%s – %s %dx%d' % ((fatte[0], fm) + PUBBLICA[fm]))

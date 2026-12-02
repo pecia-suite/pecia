@@ -11,6 +11,7 @@
   import Libreria, { type Voce, conGenitori, ordina } from '$lib/Libreria.svelte';
   import { aHex, daHex, ritocca } from '$lib/colore';
   import Componente from '$lib/Componente.svelte';
+  import Avanzamento, { type Passo } from '$lib/Avanzamento.svelte';
   import { componenti, nomi as nomiComponenti } from '$lib/componenti.svelte';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
@@ -606,22 +607,66 @@
   const SENZA = '';
   let senzaFileDi = $state('');
   const inLavoro = $derived(esiti[scelto ?? SENZA]?.stato === 'lavoro');
+  // ---- avanzamento: per ogni file al lavoro, a che punto è lo script (evento «strumento» dal nucleo).
+  // La barra resta almeno MINIMO ms e chiude con un breve «Fatto»: anche i lavori veloci non lampeggiano.
+  type Lavoro = { strumento: string; nome: string; inviato: string; inizio: number; passo?: Passo; finito?: boolean };
+  let lavori = $state<Record<string, Lavoro>>({});
+  const MINIMO = 400;
+  const FATTO_PER = 900;
+  const lavoroQui = $derived(lavori[scelto ?? SENZA]);
+  const lavoroNelPannello = $derived(lavoroQui && lavoroQui.strumento === aperto?.id ? lavoroQui : undefined);
+  const percentoDi = (l: Lavoro) => (l.passo && l.passo.totale > 0 ? Math.min(100, Math.floor((l.passo.fatto / l.passo.totale) * 100)) : null);
+  onMount(() => {
+    const via = listen<{ strumento: string; file: string; fatto: number; totale: number; testo: string }>('strumento', (e) => {
+      const p = e.payload;
+      for (const l of Object.values(lavori)) {
+        if (l.strumento === String(p.strumento) && l.inviato === String(p.file ?? '') && !l.finito) {
+          l.passo = { fatto: Number(p.fatto) || 0, totale: Number(p.totale) || 0, testo: String(p.testo ?? '') };
+        }
+      }
+    });
+    return () => {
+      via.then((f) => f());
+    };
+  });
+  // dalla pillola in alto: torna al file e allo strumento che lavora
+  async function tornaAl(file: string, l: Lavoro) {
+    scelto = file === SENZA ? null : file;
+    await tick();
+    if (aperto?.id !== l.strumento) await apri({ id: l.strumento, nome: l.nome });
+  }
   async function avvia() {
     if (!aperto || (!fileInUso && !spec?.senza_file)) return;
     const quale = aperto;
     const file = scelto ?? SENZA;
     if (!scelto) senzaFileDi = aperto.nome;
+    const inizio = performance.now();
+    lavori[file] = { strumento: quale.id, nome: quale.nome, inviato: fileInUso ?? '', inizio };
     esiti[file] = { stato: 'lavoro' };
+    let nuovo: Esito;
     try {
       const r = await invoke<{ uscita: string; cartella: string; rapporto: string; anteprima: string }>('esegui_strumento', {
-        strumento: aperto.id,
+        strumento: quale.id,
         file: fileInUso ?? null,
         scelte: $state.snapshot(scelte),
       });
-      esiti[file] = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome };
+      nuovo = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome };
     } catch (e) {
-      esiti[file] = { stato: 'errore', messaggio: String(e) };
+      nuovo = { stato: 'errore', messaggio: String(e) };
     }
+    const resta = MINIMO - (performance.now() - inizio);
+    if (resta > 0) await new Promise((r) => setTimeout(r, resta));
+    esiti[file] = nuovo;
+    const l = lavori[file];
+    if (!l || l.inizio !== inizio) return;
+    if (nuovo.stato !== 'ok') {
+      delete lavori[file];
+      return;
+    }
+    l.finito = true;
+    setTimeout(() => {
+      if (lavori[file]?.inizio === inizio) delete lavori[file];
+    }, FATTO_PER);
   }
   const esito = $derived(esiti[scelto ?? SENZA]);
 
@@ -833,6 +878,14 @@
         <span class="barra-mini"><span style:width="{l.totale ? (l.fatti / l.totale) * 100 : 0}%"></span></span>
       </button>
     {/each}
+    {#each Object.entries(lavori).filter(([, l]) => !l.finito) as [file, l] (file)}
+      {@const p = percentoDi(l)}
+      <button class="in-scarico" onclick={() => tornaAl(file, l)} title={l.passo?.testo || t.in_corso}>
+        <span class="rotella-mini" aria-hidden="true"></span>
+        {p === null ? l.nome : `${l.nome} · ${p}%`}
+        <span class="barra-mini" class:indeterminata={p === null}><span style:width={p === null ? undefined : `${p}%`}></span></span>
+      </button>
+    {/each}
     </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
     <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={t.impostazioni} aria-label={t.impostazioni}>⚙</button>
@@ -959,6 +1012,9 @@
     </div>
   </aside>
 
+  {#snippet pannelloAvanzamento()}
+    <Avanzamento {t} passo={lavoroNelPannello?.passo} finito={lavoroNelPannello?.finito} />
+  {/snippet}
   {#snippet rapporto(testo: string)}
   <!-- una riga del rapporto che va a capo continua rientrata sotto il proprio testo, così le colonne restano leggibili -->
   <div class="rapporto">
@@ -974,7 +1030,7 @@
         </div>
         <p class="aiuto percorso">{inModifica ? t.modifica_dove : voceScelta ? voceScelta.percorso : t.senza_file_dove}</p>
         {#if esito?.stato === 'lavoro'}
-          <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p></div></div>
+          <div class="lavoro"><Avanzamento {t} passo={lavoroQui?.passo} grande /></div>
         {:else if esito?.stato === 'errore'}
           <p class="errore">{esito.messaggio}</p>
         {:else if esito?.stato === 'ok'}
@@ -1028,7 +1084,7 @@
           <div class="viste"><figure><img src={viste[0].img} alt={viste[0].nome} /></figure></div>
         {/if}
         {#if esito?.stato === 'lavoro'}
-          <div class="lavoro"><span class="rotella"></span><div><p class="vuoto-titolo">{t.in_corso}</p><p class="aiuto">{t.in_corso_aiuto}</p></div></div>
+          <div class="lavoro"><Avanzamento {t} passo={lavoroQui?.passo} grande aiuto={t.in_corso_aiuto} /></div>
         {:else if esito?.stato === 'errore'}
           <p class="vuoto-titolo">{t.errore_titolo}</p>
           <p class="errore">{esito.messaggio}</p>
@@ -1063,7 +1119,7 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
       {:else if spec}
-        <Opzioni {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} />
+        <Opzioni {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} avanzamento={lavoroNelPannello ? pannelloAvanzamento : undefined} />
         {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}
       {/if}
     {:else}
@@ -1239,6 +1295,22 @@
     height: 100%;
     background: var(--accento);
     transition: width 0.3s ease-out;
+  }
+  .barra-mini.indeterminata {
+    position: relative;
+  }
+  .barra-mini.indeterminata span {
+    position: absolute;
+    width: 35%;
+    animation: scorre-mini 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  @keyframes scorre-mini {
+    from {
+      left: -35%;
+    }
+    to {
+      left: 100%;
+    }
   }
   .rotella-mini {
     display: inline-block;
