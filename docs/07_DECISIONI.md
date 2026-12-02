@@ -197,3 +197,11 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - **Come la usano gli strumenti**: i valori della scheda diventano i valori proposti dello strumento (vincono su quelli letti dal file scelto, per esempio il titolo dal frontespizio del PDF); un valore di menu non previsto dallo strumento si ignora. Quello che cambi dentro uno strumento vale solo lì.
 - **Cambiare la scheda dopo**: le scelte ricordate di uno strumento che avevano il valore di prima della scheda prendono quello nuovo; quelle cambiate a mano restano. Limite: se uno strumento era stato toccato prima di scrivere quel campo della scheda, tiene il suo valore (non si può distinguere un valore di partenza da uno scelto).
 - **Interfaccia**: modulo «Libro» in cima agli strumenti con «Scheda del libro»; stesso pannello degli strumenti (sezioni, una colonna, aiuto in grigio), senza pulsante. Etichette della scheda in italiano dal nucleo, come le altre opzioni: l'inglese arriva con i testi in due lingue degli script.
+
+## 2026-12-02 · Testi più corti, icone, termini professionali, «?» d'aiuto (richiesta del curatore, da pianificare)
+
+- **Meno parole, bilanciate**: etichette, aiuti e messaggi più corti in tutta l'app; spiegazioni lunghe solo dove servono davvero.
+- **Icone per i comandi ovvi**: dove il significato è chiaro (cartella nuova, togli, fissa, mostra nel Finder, indietro, impostazioni…) un'icona con il nome nel suggerimento al passaggio del mouse, al posto del testo. Un set di icone solo, con licenza compatibile con GPL-3 (da scegliere nel piano e scrivere in `CREDITI.md`).
+- **Termini standard del mestiere**: una sola parola per ogni cosa, quella usata dai programmi professionali e dagli stampatori (in italiano e in inglese), raccolta in un glossario che vale per interfaccia, script e documenti.
+- **«?» grigio accanto a funzioni e strumenti** dove ha senso: un clic apre una spiegazione breve. L'aiuto grigio sempre visibile sotto i campi (regola di oggi in `CLAUDE.md`) si riduce a quello indispensabile e il resto passa nel «?»; la regola di `CLAUDE.md` si aggiorna quando approvi il piano.
+- Entra nel **piano del rinnovo dell'interfaccia** (da scrivere e approvare prima di toccare il codice), con la direzione già scritta sopra («Avanzamento e interfaccia»).
