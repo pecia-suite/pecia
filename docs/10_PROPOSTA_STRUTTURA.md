@@ -211,6 +211,8 @@ La regola «non riscrivere gli script prima della 1.0» cade. Al suo posto: **si
 
 ## Ordine proposto
 
+*Confermato dal curatore il 2 dicembre 2026: prima i Componenti, poi la struttura del progetto, poi il resto dei mockup. Il resto della proposta va riletto prima di cominciare la struttura.*
+
 Le parti dipendono una dall'altra: se continuiamo il 3D sul modello di oggi, poi va rifatto. Proposta:
 
 1. **Componenti** (una sessione, indipendente): la sezione nelle Impostazioni, Blender e LanguageTool trovati, scaricati, indicati a mano.
