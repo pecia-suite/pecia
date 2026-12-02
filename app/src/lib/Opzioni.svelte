@@ -185,6 +185,45 @@
   }
   const installato = (fam: string) => fam in caratteri;
 
+  // Le voci dei menu più lunghe del pannello si vedrebbero tagliate («…il resto come revi»): quando la voce
+  // scelta non ci sta, il suo testo intero compare in grigio sotto il menu, come un aiuto. Si misura davvero
+  // (carattere e larghezza del menu), così vale per ogni strumento e per ogni lingua senza toccare gli script.
+  let tagliate = $state<Record<string, string>>({});
+  const righello = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  function voceIntera(menu: HTMLSelectElement, arg: [string, unknown]) {
+    let chiave = arg[0];
+    const misura = () => {
+      const testo = menu.selectedOptions[0]?.text ?? '';
+      let taglia = false;
+      if (righello && menu.clientWidth > 0) {
+        const st = getComputedStyle(menu);
+        righello.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+        // il posto per il testo: la larghezza meno i margini interni e la freccia del menu
+        const posto = menu.clientWidth - Number.parseFloat(st.paddingLeft) - Number.parseFloat(st.paddingRight) - 22;
+        taglia = righello.measureText(testo).width > posto;
+      }
+      const v = taglia ? testo : '';
+      if ((tagliate[chiave] ?? '') !== v) tagliate[chiave] = v;
+    };
+    const dopo = () => requestAnimationFrame(misura);
+    const osserva = new ResizeObserver(dopo);
+    osserva.observe(menu);
+    menu.addEventListener('change', dopo);
+    dopo();
+    return {
+      update(nuovo: [string, unknown]) {
+        if (nuovo[0] !== chiave) delete tagliate[chiave];
+        chiave = nuovo[0];
+        dopo();
+      },
+      destroy() {
+        osserva.disconnect();
+        menu.removeEventListener('change', dopo);
+        delete tagliate[chiave];
+      },
+    };
+  }
+
   // Una riga «file» (o il file di un posto immagine): dalla libreria o dal Mac.
   async function scegliAltroFile(chiave: string, estensioni: string[] | undefined, nome: string) {
     const f = await scegliFile({
@@ -282,15 +321,17 @@
               <span class="etichetta">{r.etichetta}</span>
               {@render sceltaFile(r.chiave_file, IMMAGINI, false, 'Immagini')}
               {#if scelte[r.chiave_file]}
-                <select aria-label={`Uso di ${r.etichetta}`} bind:value={scelte[r.chiave]}>
+                <select aria-label={`Uso di ${r.etichetta}`} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                   {#each r.voci ?? [] as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
                 </select>
+                {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
               {/if}
             {:else}
               <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta ?? nomeFile(r.percorso ?? '')}</label>
-              <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
+              <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                 {#each r.voci ?? [] as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
               </select>
+              {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
             {/if}
           {:else if r.tipo === 'colore'}
             <span class="etichetta">{r.etichetta}</span>
@@ -388,18 +429,20 @@
                 {#each r.famiglie as [k, nome] (k)}<option value={k}>{nome}</option>{/each}
               </select>
               {#if variantiDi(r).length > 1}
-                <select aria-label={r.etichetta_variante ?? 'Variante'} bind:value={scelte[r.chiave]}>
+                <select aria-label={r.etichetta_variante ?? 'Variante'} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                   {#each variantiDi(r) as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
                 </select>
+                {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
               {:else if variantiDi(r)[0]}
                 <span class="aiuto">{variantiDi(r)[0][1]}</span>
               {/if}
             {:else if r.tipo === 'popup'}
-              <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
+              <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                 {#each r.voci ?? [] as [valore, nome] (valore)}
                   <option value={valore}>{nome}</option>
                 {/each}
               </select>
+              {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
             {:else}
               <div class="con-tinta">
                 <input id={'o-' + r.chiave} type="text" placeholder={r.suggerimento ?? ''} bind:value={scelte[r.chiave]} />

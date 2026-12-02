@@ -394,6 +394,14 @@
     if (modificato) autoSalvato = '';
   });
 
+  // il rapporto (testo a larghezza fissa) riga per riga, con gli spazi iniziali come rientro
+  function righeRapporto(testo: string) {
+    return testo.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n').map((riga) => {
+      const r = riga.replace(/\t/g, '    ');
+      const rientro = r.length - r.trimStart().length;
+      return { rientro, testo: r.trimStart() || '\u00a0' };
+    });
+  }
   function cartellaDi(p: string) {
     return p.slice(0, p.lastIndexOf('/'));
   }
@@ -895,7 +903,13 @@
     </div>
   </aside>
 
-  <main class="anteprima">
+  {#snippet rapporto(testo: string)}
+  <!-- una riga del rapporto che va a capo continua rientrata sotto il proprio testo, così le colonne restano leggibili -->
+  <div class="rapporto">
+    {#each righeRapporto(testo) as r, i (i)}<div class="riga-rapporto" style:padding-left="{r.rientro + 2}ch">{r.testo}</div>{/each}
+  </div>
+{/snippet}
+<main class="anteprima">
     {#if dalVivo && aperto}
       <div class="risultato vivo">
         <div class="testa-vivo">
@@ -935,7 +949,7 @@
         {#if vivo?.rapporto}
           <details class="misure">
             <summary>{t.vivo_misure}</summary>
-            <pre class="rapporto">{vivo.rapporto}</pre>
+            {@render rapporto(vivo.rapporto)}
           </details>
         {/if}
       </div>
@@ -975,7 +989,7 @@
             </div>
           {/if}
           <h3 class="titolo-sezione">{t.rapporto}</h3>
-          {#if esito.rapporto}<pre class="rapporto">{esito.rapporto}</pre>{:else}<p class="aiuto">{t.nessun_rapporto}</p>{/if}
+          {#if esito.rapporto}{@render rapporto(esito.rapporto)}{:else}<p class="aiuto">{t.nessun_rapporto}</p>{/if}
         {/if}
       </div>
     {/if}
@@ -1576,9 +1590,15 @@
     font-family: ui-monospace, 'SF Mono', Menlo, monospace;
     font-size: 12px;
     line-height: 1.5;
-    white-space: pre-wrap;
     color: var(--testo-2);
     margin: 0;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .riga-rapporto {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-indent: -2ch;
   }
   .lavoro {
     display: flex;
