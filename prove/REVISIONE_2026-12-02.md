@@ -47,9 +47,24 @@
 4. **Nota** · Conta parole scrive `…_preventivo.txt` accanto al manoscritto (non in una cartella nuova) e lo riscrive a ogni conto. È un comportamento dello script di Pulisci: non toccato (regola «non riscrivere gli script prima della 1.0»); da decidere se va bene così.
 5. **Nota** · Con le cartelle nella libreria, i nomi dei file restano tagliati anche quando c'è posto («manoscritto_esempio…»): lo spazio dei pulsanti «⋯ puntina ×» è sempre riservato.
 
-### Resta da provare a te (non si può da qui)
-- Trascinare la cartella `esempi` nella libreria, e «Aggiungi cartella…» con la finestra del Mac (6a)
-- Rinominare una cartella col doppio clic, «⋯» › Sposta in, «Togli cartella» (6b)
-- Scrivere una tariffa in Conta parole e ritrovarla dopo la riapertura (4)
-- File › Salva su «Senza titolo» (finestra Salva) e File › Raccogli i file… (finestra di scelta della cartella) (3, 7)
-- Impostazioni (⌘,): intervallo «Ogni 1 minuti» e «Mai» (5); cambio lingua del menu
+### Seconda parte: provata col controllo dello schermo (con il permesso del curatore)
+Tutto quello che prima restava «da provare a te» ora è provato nell'app vera, sempre su una copia fuori dal repository:
+- (6a) «Aggiungi cartella alla libreria…» con la finestra del Mac: nasce la cartella «esempi» con i file nuovi; restano fuori le cartelle d'uscita degli strumenti e lo script `.py`. Trascinata dal Finder una cartella con una sottocartella: «Secondo libro › Interni» come sul disco, il file nascosto resta fuori, sul disco non si muove niente
+- (6b) Doppio clic: la cartella si rinomina («Stampa») e i file restano dentro; «⋯» › Sposta in › Stampa; «⋯» della cartella › «Togli cartella»: i file tornano nella libreria
+- (4) Tariffa 12 € ogni 1000 parole in Conta parole: nel rapporto «695 parole × 12,00 € ogni 1000 = 8,34 €» (conto giusto); la tariffa resta nel progetto salvato
+- (3) Salva con nome (⇧⌘S): propone la cartella del progetto; «Libro» diventa il primo degli Apri recenti. Su «Senza titolo» ⌘S chiede dove salvare, proponendo la cartella del primo file
+- (7) Raccogli i file…: «Ho copiato 6 file (183 KB) nella cartella «Libro – raccolta»…»; sul disco file e sottocartelle come nella libreria, due file con lo stesso nome tenuti separati, copie identiche agli originali. Spostata la raccolta e aperta con File › Apri (⌘O): libreria, cartelle, file scelto e tariffa ci sono; il risultato no (come previsto)
+- (5) Su «Senza titolo», dopo più di un minuto, niente salvataggi né finestre. «Ogni 1 minuto»: salvato da solo dopo 61 s. «Mai»: niente in 80 s
+- (3) Lingua English: menu (File, Edit, Window…) e Impostazioni in inglese; tornata in italiano
+
+**Corretto**: la voce «Ogni 1 minuti» (e «Every 1 minutes») ora è «Ogni minuto» / «Every minute».
+
+**Note nuove (piccole, non toccate)**
+- Nei menu «⋯» della libreria la prima riga è vuota con il segno ✓: è il segnaposto nascosto che il Mac mostra comunque. Si toglie solo passando ai menu nativi di Tauri (lavoro piccolo ma non urgente)
+- Dentro una cartella i file non sono in ordine alfabetico (restano nell'ordine in cui sono entrati)
+- I file già nella libreria non entrano nella cartella nuova quando si importa la loro cartella del disco (restano dove sono: scelta prudente, da confermare)
+- Il rapporto `…_preventivo.txt` di Conta parole entra nella libreria se si importa la sua cartella (è un'uscita di uno strumento, ma un file normale)
+- I file `.pecia` hanno l'icona generica del Mac (un'icona propria è lavoro da pacchetto per la beta)
+- Le opzioni degli strumenti restano in italiano anche con l'interfaccia in inglese (previsto alla 0.6)
+
+**Esito**: la 0.3 è provata tutta nell'app vera. Dal curatore resta solo il giudizio di gusto (nomi «Sempre disponibili», «– raccolta», aspetto dell'albero).

@@ -859,7 +859,7 @@
           <span class="etichetta">{t.imp_auto}</span>
           <select value={imp.autosalvataggio} onchange={(e) => salvaImp({ autosalvataggio: e.currentTarget.value })}>
             <option value="">{t.imp_auto_ogni.replace('{n}', '2')}</option>
-            <option value="1">{t.imp_auto_ogni.replace('{n}', '1')}</option>
+            <option value="1">{t.imp_auto_ogni_1}</option>
             <option value="5">{t.imp_auto_ogni.replace('{n}', '5')}</option>
             <option value="10">{t.imp_auto_ogni.replace('{n}', '10')}</option>
             <option value="0">{t.imp_auto_mai}</option>
