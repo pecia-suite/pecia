@@ -8,6 +8,7 @@
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { linguaDiSistema, testi, type Lingua } from '$lib/testi';
   import Opzioni, { type Spec, type LegameColore } from '$lib/Opzioni.svelte';
+  import Libreria, { type Voce, conGenitori, ordina } from '$lib/Libreria.svelte';
   import { aHex, daHex, ritocca } from '$lib/colore';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
@@ -191,23 +192,26 @@
 
   // ---- libreria
   const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt', 'idml', 'pecia'];
-  type Voce = { percorso: string; nome: string };
   type Esito =
     | { stato: 'lavoro' }
     | { stato: 'ok'; uscita: string; cartella: string; rapporto: string; anteprima: string; strumento: string; nome: string }
     | { stato: 'errore'; messaggio: string };
   let libreria = $state<Voce[]>([]);
+  // le cartelle della libreria (del progetto, non del disco), anche quelle vuote
+  let cartelle = $state<string[]>([]);
+  let albero = $state<ReturnType<typeof Libreria> | null>(null);
   let scelto = $state<string | null>(null);
   const fileInUso = $derived(inModifica ? inModifica.file : scelto);
   let esiti = $state<Record<string, Esito>>({});
   let trascino = $state(false);
   let avviso = $state('');
 
-  function mettiInLibreria(p: string) {
-    if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome: p.split('/').pop() ?? p });
+  function mettiInLibreria(p: string, cartella = '') {
+    if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome: p.split('/').pop() ?? p, cartella });
     scelto = p;
   }
-  // un percorso che è una cartella entra con tutti i suoi file (anche nelle sottocartelle)
+  // un percorso che è una cartella entra con tutti i suoi file (anche nelle sottocartelle); nella libreria
+  // nascono le cartelle che rispecchiano quelle del disco («esempi», «esempi/capitoli»…)
   async function aggiungi(percorsi: string[]) {
     avviso = '';
     for (const p of percorsi) {
@@ -215,7 +219,16 @@
       if (cartella) {
         if (!cartella.file.length) avviso = t.cartella_vuota;
         else if (cartella.troncata) avviso = t.cartella_grande;
-        cartella.file.forEach(mettiInLibreria);
+        const radice = p.replace(/\/+$/, '');
+        const nomeRadice = radice.split('/').pop() ?? '';
+        const nuove: string[] = [];
+        for (const f of cartella.file) {
+          const parti = f.slice(radice.length + 1).split('/').slice(0, -1);
+          const c = [nomeRadice, ...parti].filter(Boolean).join('/');
+          if (!libreria.some((v) => v.percorso === f)) nuove.push(...conGenitori(c));
+          mettiInLibreria(f, c);
+        }
+        if (nuove.length) cartelle = ordina([...cartelle, ...nuove]);
         continue;
       }
       const nome = p.split('/').pop() ?? p;
@@ -236,15 +249,19 @@
   let progetto = $state<string | null>(null);
   type StatoLavoro = {
     libreria: string[];
+    cartelle: string[];
+    cartella_di: Record<string, string>;
     scelto: string;
     aperto: string;
     scelte: { strumento: string; file: string; scelte: Record<string, string> }[];
     esiti: { file: string; strumento: string; nome: string; uscita: string; cartella: string; rapporto: string; anteprima: string }[];
   };
-  const VUOTO: StatoLavoro = { libreria: [], scelto: '', aperto: '', scelte: [], esiti: [] };
+  const VUOTO: StatoLavoro = { libreria: [], cartelle: [], cartella_di: {}, scelto: '', aperto: '', scelte: [], esiti: [] };
   // quello che c'è adesso: libreria, file scelto, strumento aperto, scelte ricordate, risultati
   const statoAttuale = $derived.by<StatoLavoro>(() => ({
     libreria: libreria.map((v) => v.percorso),
+    cartelle: [...cartelle],
+    cartella_di: Object.fromEntries(libreria.filter((v) => v.cartella).map((v) => [v.percorso, v.cartella])),
     scelto: scelto ?? '',
     aperto: aperto && !inModifica ? aperto.id : '',
     scelte: Object.entries(memoria).map(([k, v]) => {
@@ -262,6 +279,8 @@
   const firmaDi = (st: StatoLavoro) =>
     JSON.stringify([
       st.libreria,
+      st.cartelle,
+      st.libreria.map((p) => st.cartella_di[p] ?? ''),
       st.scelte.map((x) => [x.strumento, x.file, Object.keys(x.scelte).sort().map((k) => [k, x.scelte[k]])]),
       st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima]),
     ]);
@@ -273,13 +292,15 @@
     salvato = firmaDi(st);
   }
   const nomeProgetto = $derived(progetto ? (progetto.split('/').pop() ?? '').replace(/\.pecia$/i, '') : t.senza_titolo);
-  const voci = (percorsi: string[]) => percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p }));
+  const voci = (percorsi: string[], cartellaDi: Record<string, string> = {}) =>
+    percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p, cartella: cartellaDi[p] ?? '' }));
   const tuttiGliStrumenti = $derived(moduli.flatMap((m) => m.strumenti));
 
   /** Rimette il lavoro com'era: libreria, file scelto, scelte, risultati e lo strumento che era aperto. */
   async function applica(st: StatoLavoro) {
     chiudi();
-    libreria = voci(st.libreria);
+    libreria = voci(st.libreria, st.cartella_di ?? {});
+    cartelle = ordina(st.cartelle ?? []);
     scelto = st.scelto || libreria[0]?.percorso || null;
     memoria = Object.fromEntries(st.scelte.map((x) => [x.strumento + '\n' + x.file, { ...x.scelte }]));
     esiti = Object.fromEntries(st.esiti.map(({ file, ...e }) => [file, { stato: 'ok' as const, ...e }]));
@@ -803,22 +824,19 @@
   {/if}
 
   <aside class="pannello libreria" class:trascino>
-    <h2 class="titolo-sezione">{t.libreria_titolo}</h2>
-    {#if libreria.length === 0}
+    <div class="testa-libreria">
+      <h2 class="titolo-sezione">{t.libreria_titolo}</h2>
+      <button class="nuova-cartella" onclick={() => albero?.nuova()} title={`${t.cartella_nuova} · ${t.cartella_aiuto}`} aria-label={t.cartella_nuova}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6.5a1 1 0 0 0-1-1H8L6.5 3h-4a1 1 0 0 0-1 1.5z" /><path d="M8 7.5v4M6 9.5h4" /></svg>
+      </button>
+    </div>
+    <Libreria bind:this={albero} bind:voci={libreria} bind:cartelle bind:scelto {t} ontogli={togli} />
+    {#if libreria.length === 0 && cartelle.length === 0}
       <div class="vuoto-libreria">
         <p class="vuoto-titolo">{trascino ? t.rilascia_qui : t.libreria_vuota_titolo}</p>
         <p class="aiuto">{t.libreria_vuota_aiuto}</p>
         <p class="formati">{t.libreria_formati}</p>
       </div>
-    {:else}
-      <ul class="elenco-file">
-        {#each libreria as v (v.percorso)}
-          <li class:attivo={v.percorso === scelto}>
-            <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
-            <button class="togli" onclick={() => togli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}>×</button>
-          </li>
-        {/each}
-      </ul>
     {/if}
     {#if avviso}<p class="errore">{avviso}</p>{/if}
     <div class="aggiungi-due">
@@ -1333,42 +1351,29 @@
     outline: 2px dashed var(--accento);
     outline-offset: -6px;
   }
-  .elenco-file {
-    flex: 1;
-  }
-  .elenco-file li {
+  .testa-libreria {
     display: flex;
-    align-items: center;
-    border-radius: var(--raggio);
+    align-items: baseline;
+    justify-content: space-between;
   }
-  .elenco-file li.attivo {
-    background: var(--rilievo);
-  }
-  .file {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    font: inherit;
-    font-size: 13px;
-    color: inherit;
+  .nuova-cartella {
     background: none;
     border: 0;
-    padding: 7px 8px;
+    padding: 0 2px;
+    margin: -4px -2px 0 0;
     cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .togli {
-    font: inherit;
     color: var(--testo-3);
-    background: none;
-    border: 0;
-    padding: 4px 8px;
-    cursor: pointer;
   }
-  .togli:hover {
+  .nuova-cartella:hover {
     color: var(--testo);
+  }
+  .nuova-cartella svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.1;
+    stroke-linecap: round;
   }
   .aggiungi-due .aggiungi {
     margin-top: 0;

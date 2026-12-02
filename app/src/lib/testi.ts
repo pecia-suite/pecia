@@ -68,6 +68,16 @@ const it = {
   cartella_vuota: 'In questa cartella non ci sono file che Pecia sa leggere.',
   cartella_grande: 'La cartella è molto grande: ho preso i primi 500 file.',
   rimuovi: 'Togli dalla libreria',
+  cartella_nuova: 'Nuova cartella',
+  cartella_nuova_dentro: 'Nuova cartella qui dentro',
+  cartella_rinomina: 'Rinomina\u2026',
+  cartella_togli: 'Togli cartella (i file restano nella libreria)',
+  cartella_azioni: 'Azioni sulla cartella',
+  cartella_nome_doppio: 'C\u2019è già una cartella con questo nome qui.',
+  cartella_nome_barra: 'Il nome di una cartella non può contenere «/».',
+  sposta_in: 'Sposta in\u2026',
+  sposta_radice: 'Libreria (fuori dalle cartelle)',
+  cartella_aiuto: 'Le cartelle della libreria sono del progetto: non spostano i file sul disco.',
   rilascia_qui: 'Rilascia i file per aggiungerli',
   formato_non_ammesso: 'Questo tipo di file non si può aprire in Pecia (ancora).',
   in_corso: 'In lavorazione…',
@@ -156,7 +166,7 @@ const it = {
   },
 };
 
-type Testi = typeof it;
+export type Testi = typeof it;
 
 const en: Testi = {
   app_slogan: "A book maker's best friend.",
@@ -225,6 +235,16 @@ const en: Testi = {
   cartella_vuota: 'This folder has no files Pecia can read.',
   cartella_grande: 'The folder is very large: I took the first 500 files.',
   rimuovi: 'Remove from library',
+  cartella_nuova: 'New folder',
+  cartella_nuova_dentro: 'New folder inside',
+  cartella_rinomina: 'Rename\u2026',
+  cartella_togli: 'Remove folder (files stay in the library)',
+  cartella_azioni: 'Folder actions',
+  cartella_nome_doppio: 'There is already a folder with this name here.',
+  cartella_nome_barra: 'A folder name can\u2019t contain \u201c/\u201d.',
+  sposta_in: 'Move to\u2026',
+  sposta_radice: 'Library (outside folders)',
+  cartella_aiuto: 'Library folders belong to the project: they don\u2019t move files on disk.',
   rilascia_qui: 'Drop files to add them',
   formato_non_ammesso: 'This kind of file can\u2019t be opened in Pecia (yet).',
   in_corso: 'Working…',
