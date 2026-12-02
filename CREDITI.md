@@ -39,9 +39,19 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | --- | --- | --- | --- |
 | Tauri 2 (e `tauri-plugin-opener`, `tauri-plugin-dialog`) | MIT o Apache-2.0 | https://tauri.app | La finestra dell'app e il nucleo in Rust |
 | serde, serde_json | MIT o Apache-2.0 | https://serde.rs | Lettura e scrittura dei dati JSON nel nucleo |
+| sha2 (RustCrypto) | MIT o Apache-2.0 | https://github.com/RustCrypto/hashes | Controlla l'impronta (sha256) dei componenti scaricati |
+| trash | MIT | https://github.com/Byron/trash-rs | «Togli» nelle Impostazioni › Componenti: sposta nel Cestino le copie scaricate da Pecia |
 | Svelte 5 e SvelteKit | MIT | https://svelte.dev | L'interfaccia |
 | Vite | MIT | https://vite.dev | Prepara l'interfaccia per l'app (solo sviluppo) |
 | TypeScript | Apache-2.0 | https://www.typescriptlang.org | Controllo del codice dell'interfaccia (solo sviluppo) |
+
+## Componenti facoltativi (non inclusi nell'app: si scaricano solo se l'utente lo chiede, dai siti ufficiali)
+
+| Componente | Licenza | Da dove | Cosa fa |
+| --- | --- | --- | --- |
+| Blender | GPL-3.0 o successiva | https://download.blender.org/release/ (ultima versione stabile, con impronta sha256) | Rese dei mockup 3D fotorealistici (Copertina 3D). Programma separato, avviato da Pecia; quello già in Applicazioni si usa così com'è |
+| LanguageTool (server e riga di comando) | LGPL-2.1 o successiva | https://repo1.maven.org/maven2/org/languagetool/languagetool-standalone/ (pubblicazione ufficiale del progetto, con impronta sha256; pagina: https://languagetool.org/download/) | Grammatica e stile, in locale (dalla 0.6) |
+| Java: Eclipse Temurin (solo JRE), se sul Mac non c'è un Java 17 o più | GPL-2.0 con Classpath Exception | https://api.adoptium.net (ultima LTS, con impronta sha256) | Serve a far girare LanguageTool; resta nella cartella di Pecia |
 
 ## Strumenti
 

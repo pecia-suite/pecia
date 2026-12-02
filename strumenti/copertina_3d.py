@@ -456,6 +456,10 @@ def da_finestra(text):
 
 # ---------------------------------------------------------------- Blender
 def trova_blender():
+    # il Blender scelto da Pecia (Impostazioni › Componenti): ha la precedenza su tutto
+    scelto = os.environ.get('PECIA_BLENDER', '')
+    if scelto and os.path.isfile(scelto):
+        return scelto
     for p in ['/Applications/Blender.app/Contents/MacOS/Blender',
               os.path.expanduser('~/Applications/Blender.app/Contents/MacOS/Blender')]:
         if os.path.exists(p):
@@ -684,7 +688,7 @@ def main(args):
          if coppia else [])
     bl = trova_blender()
     if not bl:
-        sys.exit('Non trovo Blender in Applicazioni: scaricalo da blender.org e mettilo in Applicazioni.')
+        sys.exit('Non trovo Blender. In Pecia: Impostazioni › Componenti › Blender › Scarica e installa (oppure Trova… se ce l’hai già).')
     script = os.path.join(HERE, 'copertina_3d_blender.py')
 
     def blender(j, cartella, nome_log):

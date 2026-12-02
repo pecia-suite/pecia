@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::{Emitter, Manager};
 
+mod componenti;
+
 /// Come si avvia uno strumento e dove mette i risultati.
 struct Strumento {
     script: &'static str,
@@ -125,6 +127,15 @@ fn strumento(nome: &str) -> Option<Strumento> {
             anteprima: ".png",
             ..base
         },
+        "copertina_3d" => Strumento {
+            // mockup fotorealistici con Blender (componente facoltativo): l'interfaccia mostra la scheda se manca
+            script: "copertina_3d.py",
+            cartella: Some("Copertina 3D"),
+            estensioni: &["pdf", "jpg", "jpeg", "png"],
+            tipo_sbagliato: "Copertina 3D parte dalla copertina (PDF o immagine): scegline una nella libreria.",
+            anteprima: ".jpg",
+            ..base
+        },
         "palette" => Strumento {
             script: "palette.py",
             cartella: Some("Palette"),
@@ -170,11 +181,13 @@ struct Motore {
     strumenti: PathBuf,
     /// cartella con le parole personali dell'utente (`parole.txt`), se c'è
     parole: Option<PathBuf>,
+    /// il Blender da usare (componente facoltativo), solo per gli strumenti che lo chiedono
+    blender: Option<PathBuf>,
 }
 
 impl Motore {
     fn da_cartella(risorse: &Path) -> Motore {
-        Motore { python: risorse.join("python/bin/python3.13"), strumenti: risorse.join("strumenti"), parole: None }
+        Motore { python: risorse.join("python/bin/python3.13"), strumenti: risorse.join("strumenti"), parole: None, blender: None }
     }
     fn del_repository() -> Motore {
         let radice = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -182,6 +195,7 @@ impl Motore {
             python: radice.join("../python/incluso/bin/python3.13"),
             strumenti: radice.join("../../strumenti"),
             parole: None,
+            blender: None,
         }
     }
     fn dell_app(app: &tauri::AppHandle) -> Motore {
@@ -210,6 +224,9 @@ impl Motore {
         c.args(["-B", "-E", "-s", "-X", "utf8"]).arg(percorso);
         if let Some(p) = &self.parole {
             c.env("PECIA_PAROLE", p);
+        }
+        if let Some(b) = &self.blender {
+            c.env("PECIA_BLENDER", b);
         }
         Ok(c)
     }
@@ -442,7 +459,11 @@ async fn esegui_strumento(
     scelte: HashMap<String, String>,
 ) -> Result<Risultato, String> {
     let documenti = app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir());
-    esegui(&Motore::dell_app(&app), &strumento, file.as_deref().unwrap_or(""), &scelte, &documenti.join("Pecia"))
+    let mut motore = Motore::dell_app(&app);
+    if strumento == "copertina_3d" {
+        motore.blender = componenti::blender_in_uso(&luoghi(&app));
+    }
+    esegui(&motore, &strumento, file.as_deref().unwrap_or(""), &scelte, &documenti.join("Pecia"))
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
@@ -1534,6 +1555,16 @@ fn esegui_in(
             })
             .filter(|f| f.is_file())
             .or_else(|| p.to_str().filter(|n| n.ends_with(s.anteprima)).map(PathBuf::from).filter(|f| f.is_file()))
+            // lo script ha stampato una cartella (Copertina 3D): la prima immagine da pubblicare che c'è dentro
+            .or_else(|| {
+                let mut v: Vec<PathBuf> = std::fs::read_dir(&cartella)
+                    .ok()?
+                    .filter_map(|e| e.ok().map(|e| e.path()))
+                    .filter(|f| f.to_string_lossy().ends_with(s.anteprima) && !f.to_string_lossy().contains("_grande"))
+                    .collect();
+                v.sort();
+                v.into_iter().next().filter(|_| p.is_dir())
+            })
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default()
     };
@@ -1723,11 +1754,125 @@ fn cartella_personale(app: tauri::AppHandle) -> Result<String, String> {
     Ok(c.to_string_lossy().into_owned())
 }
 
+// ---- componenti facoltativi (Blender, LanguageTool con Java): la logica è in componenti.rs
+
+fn luoghi(app: &tauri::AppHandle) -> componenti::Luoghi {
+    componenti::Luoghi::di(&cartella_base(app))
+}
+
+/// Cerca i componenti sul Mac: locale e senza rete.
+#[tauri::command]
+async fn componenti_stato(app: tauri::AppHandle) -> Vec<componenti::Stato> {
+    componenti::tutti(&luoghi(&app))
+}
+
+#[tauri::command]
+async fn componente_stato(app: tauri::AppHandle, id: String) -> Result<componenti::Stato, String> {
+    componenti::stato(&luoghi(&app), &id)
+}
+
+/// «Trova…»: una copia indicata a mano.
+#[tauri::command]
+async fn componente_indica(app: tauri::AppHandle, id: String, percorso: String) -> Result<componenti::Stato, String> {
+    componenti::indica(&luoghi(&app), &id, &percorso)
+}
+
+/// Quale copia usare quando ce n'è più d'una (vuoto = la più recente).
+#[tauri::command]
+async fn componente_scegli(app: tauri::AppHandle, id: String, percorso: String) -> Result<componenti::Stato, String> {
+    componenti::scegli(&luoghi(&app), &id, &percorso)
+}
+
+#[tauri::command]
+async fn componente_browser(app: tauri::AppHandle, id: String, si: bool) -> Result<componenti::Stato, String> {
+    componenti::browser(&luoghi(&app), &id, si)
+}
+
+#[tauri::command]
+async fn componente_pagine(app: tauri::AppHandle, id: String) -> Vec<String> {
+    componenti::pagine(&luoghi(&app), &id)
+}
+
+/// «Togli»: solo le copie di Pecia, nel Cestino.
+#[tauri::command]
+async fn componente_togli(app: tauri::AppHandle, id: String) -> Result<componenti::Stato, String> {
+    if app.state::<componenti::Lavori>().attivi.lock().map(|a| a.contains_key(&id)).unwrap_or(false) {
+        return Err("Aspetta che finisca lo scaricamento, o annullalo.".into());
+    }
+    componenti::togli(&luoghi(&app), &id)
+}
+
+/// I lavori in corso (per ritrovare la barra riaprendo le Impostazioni).
+#[tauri::command]
+fn componenti_lavori(app: tauri::AppHandle) -> Vec<componenti::Avanzamento> {
+    app.state::<componenti::Lavori>().attivi.lock().map(|a| a.values().map(|(_, av)| av.clone()).collect()).unwrap_or_default()
+}
+
+/// «Scarica e installa» (dalla rete) o «Installa» (dal file trovato nei Download): parte in disparte e
+/// racconta l'avanzamento con l'evento «componente».
+#[tauri::command]
+fn componente_procura(app: tauri::AppHandle, id: String, dai_download: bool) -> Result<(), String> {
+    if !["blender", "languagetool"].contains(&id.as_str()) {
+        return Err("Componente sconosciuto.".into());
+    }
+    let lavoro = std::sync::Arc::new(componenti::Lavoro::default());
+    {
+        let stato = app.state::<componenti::Lavori>();
+        let mut attivi = stato.attivi.lock().map_err(|_| "Riprova.".to_string())?;
+        if attivi.contains_key(&id) {
+            return Err("Sta già scaricando.".into());
+        }
+        let primo = componenti::Avanzamento { id: id.clone(), fase: "cerco".into(), ..Default::default() };
+        attivi.insert(id.clone(), (lavoro.clone(), primo));
+    }
+    std::thread::spawn(move || {
+        let l = luoghi(&app);
+        let avvisa = |a: componenti::Avanzamento| {
+            if let Ok(mut attivi) = app.state::<componenti::Lavori>().attivi.lock() {
+                if let Some(v) = attivi.get_mut(&a.id) {
+                    v.1 = a.clone();
+                }
+            }
+            let _ = app.emit("componente", a);
+        };
+        let fonte = if dai_download { componenti::Fonte::Download } else { componenti::Fonte::Rete };
+        let esito = componenti::procura(&l, &id, fonte, &lavoro, &componenti::rete_vera, &avvisa);
+        let fine = match &esito {
+            Ok(_) => componenti::Avanzamento { id: id.clone(), fase: "fine".into(), ..Default::default() },
+            Err(e) => {
+                let annullato = e == componenti::ANNULLATO;
+                componenti::pulisci_dopo(&l, &id, annullato);
+                componenti::Avanzamento {
+                    id: id.clone(),
+                    fase: if annullato { "annullato".into() } else { "errore".into() },
+                    messaggio: if annullato { String::new() } else { e.clone() },
+                    ..Default::default()
+                }
+            }
+        };
+        if let Ok(mut attivi) = app.state::<componenti::Lavori>().attivi.lock() {
+            attivi.remove(&id);
+        }
+        let _ = app.emit("componente", fine);
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn componente_annulla(app: tauri::AppHandle, id: String) {
+    if let Ok(attivi) = app.state::<componenti::Lavori>().attivi.lock() {
+        if let Some((l, _)) = attivi.get(&id) {
+            l.annulla();
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .manage(componenti::Lavori::default())
         .on_menu_event(|app, ev| {
             let _ = app.emit("menu", ev.id().0.clone());
         })
@@ -1737,9 +1882,19 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file])
-        .run(tauri::generate_context!())
-        .expect("Pecia non è riuscita ad aprire la finestra");
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
+        .build(tauri::generate_context!())
+        .expect("Pecia non è riuscita ad aprire la finestra")
+        .run(|app, evento| {
+            // chiudendo Pecia gli scaricamenti si fermano (e riprendono da dove erano la volta dopo)
+            if let tauri::RunEvent::Exit = evento {
+                if let Ok(attivi) = app.state::<componenti::Lavori>().attivi.lock() {
+                    for (l, _) in attivi.values() {
+                        l.ferma();
+                    }
+                }
+            }
+        });
 }
 
 #[cfg(test)]
@@ -1864,6 +2019,26 @@ mod prove {
         // il PDF di partenza non si tocca e un .docx si rifiuta con un messaggio chiaro
         assert!(Path::new(&f).is_file());
         assert!(esegui_prova(&m(), "mockup", &f.replace(".pdf", ".docx"), &HashMap::new()).unwrap_err().contains("PDF impaginato"));
+    }
+
+    #[test]
+    fn copertina_3d_usa_il_blender_scelto_da_pecia() {
+        // le opzioni non hanno bisogno di Blender
+        let spec = opzioni_di(&m(), "copertina_3d").unwrap();
+        assert!(spec["schede"].as_array().is_some_and(|s| s.len() >= 3));
+        // la resa sì: si fa solo se su questo Mac c'è un Blender (altrimenti l'interfaccia mostra la scheda del componente)
+        let base = std::env::var_os("HOME").map(PathBuf::from).unwrap().join("Library/Application Support/Pecia");
+        let Some(blender) = componenti::blender_in_uso(&componenti::Luoghi::di(&base)) else {
+            eprintln!("(saltata: nessun Blender su questo Mac)");
+            return;
+        };
+        let mut motore = m();
+        motore.blender = Some(blender);
+        let f = copia_di_lavoro("copertina_esempio.pdf");
+        let sc = HashMap::from([("qualita".into(), "lampo".into()), ("scene".into(), "in_piedi".into()), ("set".into(), "scelte".into())]);
+        let r = esegui_prova(&motore, "copertina_3d", &f, &sc).unwrap();
+        assert!(r.cartella.contains("copertina_esempio \u{2013} Copertina 3D"), "{}", r.cartella);
+        assert!(r.anteprima.ends_with(".jpg") && Path::new(&r.anteprima).is_file(), "{}", r.anteprima);
     }
 
     #[test]

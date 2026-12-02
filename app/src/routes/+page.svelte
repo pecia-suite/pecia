@@ -10,12 +10,20 @@
   import Opzioni, { type Spec, type LegameColore } from '$lib/Opzioni.svelte';
   import Libreria, { type Voce, conGenitori, ordina } from '$lib/Libreria.svelte';
   import { aHex, daHex, ritocca } from '$lib/colore';
+  import Componente from '$lib/Componente.svelte';
+  import { componenti, nomi as nomiComponenti } from '$lib/componenti.svelte';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
   type Imp = { lingua: string; profilo: string; cartella: string; autosalvataggio: string; cartella_in_uso?: string };
   let imp = $state<Imp>({ lingua: '', profilo: '', cartella: '', autosalvataggio: '' });
   let caricate = $state(false);
   let impostazioniAperte = $state(false);
+  // la scheda delle Impostazioni: «generali» o «componenti»
+  let schedaImp = $state<'generali' | 'componenti'>('generali');
+  function apriComponenti() {
+    schedaImp = 'componenti';
+    impostazioniAperte = true;
+  }
   let mostraTutti = $state(false);
   let avvisoImp = $state('');
   const t = $derived(testi((imp.lingua || linguaDiSistema()) as Lingua));
@@ -58,7 +66,8 @@
   // Strumenti per modulo, con i profili per cui stanno in primo piano (tabella di docs/04_STRUMENTI.md).
   // Gli altri moduli arrivano nelle tappe successive.
   const profili = ['autore', 'editore', 'grafico', 'tutto'] as const;
-  type VoceStrumento = { id: string; nome: string; aiuto: string; per: string[] };
+  // componente: lo strumento ha bisogno di un componente facoltativo (Impostazioni › Componenti)
+  type VoceStrumento = { id: string; nome: string; aiuto: string; per: string[]; componente?: string };
   const tutti = ['autore', 'editore', 'grafico'];
   const moduli = $derived<{ titolo: string; strumenti: VoceStrumento[] }[]>([
     {
@@ -97,7 +106,10 @@
     },
     {
       titolo: t.modulo_mockup,
-      strumenti: [{ id: 'mockup', nome: t.s_mockup2d, aiuto: t.s_mockup2d_aiuto, per: tutti }],
+      strumenti: [
+        { id: 'mockup', nome: t.s_mockup2d, aiuto: t.s_mockup2d_aiuto, per: tutti },
+        { id: 'copertina_3d', nome: t.s_copertina3d, aiuto: t.s_copertina3d_aiuto, per: tutti, componente: 'blender' },
+      ],
     },
   ]);
   const visibile = (s: VoceStrumento) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo);
@@ -143,8 +155,22 @@
     }
   }
 
+  // il componente che serve allo strumento aperto (se ne serve uno)
+  const componenteDi = (id: string | undefined) => moduli.flatMap((m) => m.strumenti).find((x) => x.id === id)?.componente;
+  const componenteAperto = $derived(componenteDi(aperto?.id));
+  const componenteManca = $derived(!!componenteAperto && componenti.stati[componenteAperto]?.stato !== 'trovato');
+  // appena il componente è pronto, lo strumento mostra le sue opzioni
+  let mancavaPrima = false;
+  $effect(() => {
+    const manca = componenteManca;
+    if (mancavaPrima && !manca && aperto) untrack(() => aperto && !spec && apri(aperto));
+    mancavaPrima = manca;
+  });
+
   async function apri(s: { id?: string; nome: string }) {
     if (!s.id) return;
+    const comp = componenteDi(s.id);
+    if (comp) await componenti.aggiorna(comp);
     if (s.id === 'modifica_copertina') return apriModifica(s.nome);
     inModifica = null;
     aperto = { id: s.id, nome: s.nome };
@@ -541,6 +567,7 @@
   }
   onMount(() => {
     caricaImpostazioni();
+    componenti.avvia();
     leggiFissati().then(leggiSessione);
     let annulla: (() => void) | undefined;
     const via: (() => void)[] = [];
@@ -798,6 +825,15 @@
       {#if modificato}<span class="modificato" data-tauri-drag-region>— {t.modificato}</span>
       {:else if autoSalvato}<span class="modificato" data-tauri-drag-region>— {t.salvato_auto.replace('{ora}', autoSalvato)}</span>{/if}
     </div>
+    <div class="scaricamenti" data-tauri-drag-region>
+    {#each Object.values(componenti.lavori) as l (l.id)}
+      <button class="in-scarico" onclick={apriComponenti} title={nomiComponenti[l.id]}>
+        <span class="rotella-mini" aria-hidden="true"></span>
+        {t.comp_barra.replace('{nome}', nomiComponenti[l.id] ?? l.id).replace('{p}', String(l.totale ? Math.floor((l.fatti / l.totale) * 100) : 0))}
+        <span class="barra-mini"><span style:width="{l.totale ? (l.fatti / l.totale) * 100 : 0}%"></span></span>
+      </button>
+    {/each}
+    </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
     <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={t.impostazioni} aria-label={t.impostazioni}>⚙</button>
   </header>
@@ -844,8 +880,21 @@
 
   {#if impostazioniAperte}
     <div class="velo" role="presentation" onclick={(e) => e.target === e.currentTarget && (impostazioniAperte = false)}>
-      <div class="scheda larga" role="dialog" aria-label={t.impostazioni}>
+      <div class="scheda larga impostazioni-scheda" role="dialog" aria-label={t.impostazioni}>
         <h2>{t.impostazioni}</h2>
+        <div class="schede-imp" role="tablist">
+          <button role="tab" aria-selected={schedaImp === 'generali'} class:sel={schedaImp === 'generali'} onclick={() => (schedaImp = 'generali')}>{t.imp_generali}</button>
+          <button role="tab" aria-selected={schedaImp === 'componenti'} class:sel={schedaImp === 'componenti'} onclick={() => (schedaImp = 'componenti')}>
+            {t.imp_componenti}
+            {#if Object.keys(componenti.lavori).length}<span class="rotella-mini" aria-hidden="true"></span>{/if}
+          </button>
+        </div>
+        <div class="corpo-imp">
+        {#if schedaImp === 'componenti'}
+          <p class="aiuto">{t.comp_intro}</p>
+          <Componente id="blender" {t} lingua={imp.lingua || linguaDiSistema()} />
+          <Componente id="languagetool" {t} lingua={imp.lingua || linguaDiSistema()} />
+        {:else}
         <label class="campo">
           <span class="etichetta">{t.imp_lingua}</span>
           <select value={imp.lingua} onchange={(e) => salvaImp({ lingua: e.currentTarget.value })}>
@@ -879,6 +928,8 @@
             <button class="secondario" onclick={mostraCartella}>{t.imp_cartella_apri}</button>
             <button class="secondario" onclick={cambiaCartella}>{t.imp_cartella_cambia}</button>
           </div>
+        </div>
+        {/if}
         </div>
         {#if avvisoImp}<p class="errore">{avvisoImp}</p>{/if}
         <div class="azioni fine"><button class="primario" onclick={() => (impostazioniAperte = false)}>{t.chiudi}</button></div>
@@ -1004,7 +1055,9 @@
     {#if aperto}
       <button class="indietro" onclick={chiudi}>{t.indietro}</button>
       <h2 class="titolo-sezione">{aperto.nome}</h2>
-      {#if carico}
+      {#if componenteAperto && componenteManca && !carico}
+        <Componente id={componenteAperto} {t} lingua={imp.lingua || linguaDiSistema()} piccola onimpostazioni={apriComponenti} />
+      {:else if carico}
         <p class="aiuto">{t.carico_opzioni}</p>
       {:else if errore}
         <p class="errore">{errore}</p>
@@ -1142,6 +1195,107 @@
   }
   .filtro {
     margin: 4px 0 0;
+  }
+
+  /* ---- componenti: indicatore nella barra in alto durante uno scaricamento */
+  .in-scarico {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font: inherit;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--testo-2);
+    background: rgba(64, 90, 255, 0.1);
+    border: 1px solid rgba(64, 90, 255, 0.35);
+    border-radius: 999px;
+    padding: 2px 10px 2px 8px;
+    cursor: pointer;
+  }
+  /* le pillole degli scaricamenti stanno insieme a destra, prima della versione */
+  .scaricamenti {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+  }
+  .scaricamenti:empty {
+    display: none;
+  }
+  .in-scarico:hover {
+    color: var(--testo);
+  }
+  .scaricamenti:not(:empty) + .versione {
+    margin-left: 0;
+  }
+  .barra-mini {
+    width: 48px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(239, 230, 210, 0.1);
+    overflow: hidden;
+  }
+  .barra-mini span {
+    display: block;
+    height: 100%;
+    background: var(--accento);
+    transition: width 0.3s ease-out;
+  }
+  .rotella-mini {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(64, 90, 255, 0.25);
+    border-top-color: var(--accento);
+    animation: gira-mini 0.8s linear infinite;
+  }
+  @keyframes gira-mini {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .scheda.impostazioni-scheda {
+    width: 600px;
+    max-height: calc(100vh - 80px);
+  }
+  .corpo-imp {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 2px 8px;
+  }
+  .schede-imp {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--fondo);
+    border: 1px solid var(--bordo);
+    border-radius: 8px;
+    align-self: flex-start;
+  }
+  .schede-imp button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: inherit;
+    font-size: 12px;
+    color: var(--testo-3);
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    padding: 5px 14px;
+    cursor: pointer;
+  }
+  .schede-imp button:hover {
+    color: var(--testo);
+  }
+  .schede-imp button.sel {
+    color: var(--testo);
+    background: var(--rilievo);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 
   /* ---- primo avvio e impostazioni */
