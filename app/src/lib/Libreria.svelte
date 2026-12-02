@@ -22,12 +22,15 @@
   let {
     voci = $bindable([]),
     cartelle = $bindable([]),
+    fissati = $bindable([]),
     scelto = $bindable(null),
     t,
     ontogli,
   }: {
     voci: Voce[];
     cartelle: string[];
+    /** i file «sempre disponibili» in tutti i progetti (stanno nelle impostazioni, non nel progetto) */
+    fissati: Voce[];
     scelto: string | null;
     t: Testi;
     ontogli: (percorso: string) => void;
@@ -114,6 +117,24 @@
     if (cartella) chiuse.delete(cartella);
   }
 
+  // la puntina: un file del progetto diventa sempre disponibile, e viceversa torna alla radice del progetto
+  function fissa(p: string) {
+    const v = voci.find((x) => x.percorso === p);
+    if (!v) return;
+    voci = voci.filter((x) => x.percorso !== p);
+    if (!fissati.some((x) => x.percorso === p)) fissati = [...fissati, { ...v, cartella: '' }];
+  }
+  function sfissa(p: string) {
+    const v = fissati.find((x) => x.percorso === p);
+    if (!v) return;
+    fissati = fissati.filter((x) => x.percorso !== p);
+    if (!voci.some((x) => x.percorso === p)) voci = [...voci, { ...v, cartella: '' }];
+  }
+  function togliFissato(p: string) {
+    fissati = fissati.filter((x) => x.percorso !== p);
+    if (scelto === p) scelto = voci[0]?.percorso ?? null;
+  }
+
   // il menu «⋯» è un <select> nativo invisibile sopra il pulsante: si apre il menu del Mac
   function azioneCartella(c: string, e: Event) {
     const s = e.currentTarget as HTMLSelectElement;
@@ -188,11 +209,25 @@
           </select>
         </span>
       {/if}
+      <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5h4M6.8 2.5v4L4.5 9.5h7L9.2 6.5v-4M8 9.5V14" /></svg></button>
       <button class="togli" onclick={() => ontogli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}>×</button>
     </li>
   {/each}
 {/snippet}
 
+{#if fissati.length}
+  <h3 class="sezione">{t.fissati_titolo}</h3>
+  <ul class="fissati">
+    {#each fissati as v (v.percorso)}
+      <li class="voce" class:attivo={v.percorso === scelto}>
+        <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
+        <button class="puntina fissata" onclick={() => sfissa(v.percorso)} title={t.sfissa} aria-label={t.sfissa}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5h4M6.8 2.5v4L4.5 9.5h7L9.2 6.5v-4M8 9.5V14" /></svg></button>
+        <button class="togli" onclick={() => togliFissato(v.percorso)} title={t.togli_fissato} aria-label={t.togli_fissato}>×</button>
+      </li>
+    {/each}
+  </ul>
+  <h3 class="sezione">{t.fissati_progetto}</h3>
+{/if}
 <ul class="albero">{@render ramo('', 0)}</ul>
 {#if errore}<p class="errore">{errore}</p>{/if}
 
@@ -299,18 +334,53 @@
   .riga:has(.nome-cartella) {
     padding-left: calc(2px + var(--rientro));
   }
-  /* «⋯» e «×» si vedono passando sopra la riga, o sul file scelto */
+  .sezione {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--testo-3);
+    margin: 4px 0 4px 8px;
+  }
+  .fissati {
+    margin-bottom: 10px;
+  }
+  /* «⋯», puntina e «×» si vedono passando sopra la riga, o sul file scelto; la puntina dei fissati sempre */
   .menu,
-  .togli {
+  .togli,
+  .puntina {
     color: var(--testo-3);
     visibility: hidden;
   }
   .voce:hover .menu,
   .voce:hover .togli,
+  .voce:hover .puntina,
   .voce.attivo .menu,
   .voce.attivo .togli,
-  .riga:hover .menu {
+  .voce.attivo .puntina,
+  .riga:hover .menu,
+  .puntina.fissata {
     visibility: visible;
+  }
+  .puntina {
+    background: none;
+    border: 0;
+    padding: 2px 4px;
+    cursor: pointer;
+    line-height: 0;
+  }
+  .puntina svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .puntina.fissata svg {
+    fill: currentColor;
+  }
+  .puntina:hover {
+    color: var(--testo);
   }
   .menu {
     position: relative;

@@ -199,6 +199,23 @@
   let libreria = $state<Voce[]>([]);
   // le cartelle della libreria (del progetto, non del disco), anche quelle vuote
   let cartelle = $state<string[]>([]);
+  // i file «sempre disponibili»: nelle impostazioni, uguali in ogni progetto, non segnano «Modificato»
+  let fissati = $state<Voce[]>([]);
+  let fissatiLetti = false;
+  $effect(() => {
+    const f = fissati.map((v) => v.percorso);
+    if (fissatiLetti) invoke('salva_fissati', { fissati: f }).catch(() => {});
+  });
+  async function leggiFissati() {
+    try {
+      const r = await invoke<{ fissati: string[]; mancanti: string[] }>('leggi_fissati');
+      fissati = voci(r.fissati);
+      if (r.mancanti.length) avviso = t.fissati_mancanti.replace('{n}', String(r.mancanti.length));
+    } catch {
+      // senza impostazioni non ci sono fissati
+    }
+    fissatiLetti = true;
+  }
   let albero = $state<ReturnType<typeof Libreria> | null>(null);
   let scelto = $state<string | null>(null);
   const fileInUso = $derived(inModifica ? inModifica.file : scelto);
@@ -207,6 +224,11 @@
   let avviso = $state('');
 
   function mettiInLibreria(p: string, cartella = '') {
+    // un file già sempre disponibile non entra anche nel progetto
+    if (fissati.some((v) => v.percorso === p)) {
+      scelto = p;
+      return;
+    }
     if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome: p.split('/').pop() ?? p, cartella });
     scelto = p;
   }
@@ -268,8 +290,9 @@
       const i = k.indexOf('\n');
       return { strumento: k.slice(0, i), file: k.slice(i + 1), scelte: { ...v } };
     }),
+    // i risultati dei file sempre disponibili non fanno parte del progetto
     esiti: Object.entries(esiti).flatMap(([file, e]) =>
-      e.stato === 'ok'
+      e.stato === 'ok' && (!file || libreria.some((v) => v.percorso === file))
         ? [{ file, strumento: e.strumento, nome: e.nome, uscita: e.uscita, cartella: e.cartella, rapporto: e.rapporto, anteprima: e.anteprima }]
         : [],
     ),
@@ -479,7 +502,7 @@
   }
   onMount(() => {
     caricaImpostazioni();
-    leggiSessione();
+    leggiFissati().then(leggiSessione);
     let annulla: (() => void) | undefined;
     const via: (() => void)[] = [];
     listen<string>('menu', (e) => daMenu(e.payload)).then((f) => via.push(f));
@@ -709,7 +732,7 @@
     else if (scelto) carica([scelto], 900);
     else viste = [];
   });
-  const voceScelta = $derived(libreria.find((v) => v.percorso === scelto));
+  const voceScelta = $derived(libreria.find((v) => v.percorso === scelto) ?? fissati.find((v) => v.percorso === scelto));
 
   function chiudi() {
     chiaveAperta = null;
@@ -830,7 +853,7 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6.5a1 1 0 0 0-1-1H8L6.5 3h-4a1 1 0 0 0-1 1.5z" /><path d="M8 7.5v4M6 9.5h4" /></svg>
       </button>
     </div>
-    <Libreria bind:this={albero} bind:voci={libreria} bind:cartelle bind:scelto {t} ontogli={togli} />
+    <Libreria bind:this={albero} bind:voci={libreria} bind:cartelle bind:fissati bind:scelto {t} ontogli={togli} />
     {#if libreria.length === 0 && cartelle.length === 0}
       <div class="vuoto-libreria">
         <p class="vuoto-titolo">{trascino ? t.rilascia_qui : t.libreria_vuota_titolo}</p>
@@ -941,7 +964,7 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
       {:else if spec}
-        <Opzioni {spec} {libreria} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} />
+        <Opzioni {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} />
         {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}
       {/if}
     {:else}

@@ -1464,6 +1464,9 @@ struct Impostazioni {
     /// ogni quanti minuti si salva da sé un progetto già salvato: «0» = mai; vuoto = ogni 2 minuti
     #[serde(default)]
     autosalvataggio: String,
+    /// i file «sempre disponibili» in tutti i progetti (percorsi completi): non fanno parte di nessun progetto
+    #[serde(default)]
+    fissati: Vec<String>,
 }
 
 fn cartella_base(app: &tauri::AppHandle) -> PathBuf {
@@ -1538,7 +1541,52 @@ fn salva_impostazioni(app: tauri::AppHandle, nuove: Impostazioni) -> Result<(), 
     if !nuove.cartella.is_empty() {
         prepara_cartella(Path::new(&nuove.cartella))?;
     }
-    scrivi_file_impostazioni(&cartella_base(&app).join("impostazioni.json"), &nuove)
+    let file = cartella_base(&app).join("impostazioni.json");
+    // i fissati hanno i loro comandi: le altre impostazioni non li toccano mai
+    let mut nuove = nuove;
+    nuove.fissati = leggi_file_impostazioni(&file).fissati;
+    scrivi_file_impostazioni(&file, &nuove)
+}
+
+// ---- file «sempre disponibili»: nelle impostazioni, non nel progetto
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Fissati {
+    /// quelli che ci sono ancora
+    fissati: Vec<String>,
+    /// quelli spariti (spostati o cancellati), tolti dalle impostazioni
+    mancanti: Vec<String>,
+}
+
+fn leggi_fissati_da(file: &Path) -> Fissati {
+    let mut i = leggi_file_impostazioni(file);
+    let (fissati, mancanti): (Vec<String>, Vec<String>) = i.fissati.iter().cloned().partition(|p| Path::new(p).is_file());
+    if !mancanti.is_empty() {
+        i.fissati = fissati.clone();
+        let _ = scrivi_file_impostazioni(file, &i);
+    }
+    Fissati { fissati, mancanti }
+}
+
+fn salva_fissati_in(file: &Path, fissati: &[String]) -> Result<(), String> {
+    let mut i = leggi_file_impostazioni(file);
+    i.fissati = Vec::new();
+    for p in fissati {
+        if Path::new(p).is_absolute() && !i.fissati.contains(p) {
+            i.fissati.push(p.clone());
+        }
+    }
+    scrivi_file_impostazioni(file, &i)
+}
+
+#[tauri::command]
+fn leggi_fissati(app: tauri::AppHandle) -> Fissati {
+    leggi_fissati_da(&cartella_base(&app).join("impostazioni.json"))
+}
+
+#[tauri::command]
+fn salva_fissati(app: tauri::AppHandle, fissati: Vec<String>) -> Result<(), String> {
+    salva_fissati_in(&cartella_base(&app).join("impostazioni.json"), &fissati)
 }
 
 /// Apre in Finder la cartella delle parole personali (creandola se serve).
@@ -1564,7 +1612,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -1685,12 +1733,39 @@ mod prove {
         let dir = std::env::temp_dir().join(format!("pecia-prova-imp-{}", std::process::id()));
         let file = dir.join("sotto/impostazioni.json");
         assert_eq!(leggi_file_impostazioni(&file), Impostazioni::default());
-        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new(), autosalvataggio: "5".into() };
+        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new(), autosalvataggio: "5".into(), fissati: vec![] };
         scrivi_file_impostazioni(&file, &i).unwrap();
         assert_eq!(leggi_file_impostazioni(&file), i);
         // un file di prima del passo 5 (senza l'intervallo) si legge ancora
         std::fs::write(&file, r#"{"lingua":"it","profilo":"autore","cartella":""}"#).unwrap();
         assert_eq!(leggi_file_impostazioni(&file).autosalvataggio, "");
+    }
+
+    #[test]
+    fn i_file_sempre_disponibili_si_ricordano_nelle_impostazioni() {
+        let d = cartella_nuova("fissati");
+        let file = d.join("impostazioni.json");
+        // impostazioni di prima del passo 6c: nessun fissato, il resto si legge
+        std::fs::write(&file, r#"{"lingua":"it","profilo":"autore","cartella":"","autosalvataggio":"5"}"#).unwrap();
+        assert_eq!(leggi_fissati_da(&file), Fissati { fissati: vec![], mancanti: vec![] });
+        let logo = d.join("logo.png");
+        std::fs::write(&logo, b"x").unwrap();
+        let profilo = d.join("profilo.icc");
+        std::fs::write(&profilo, b"x").unwrap();
+        let (logo, profilo) = (logo.to_string_lossy().into_owned(), profilo.to_string_lossy().into_owned());
+        // doppioni e percorsi non completi non entrano
+        salva_fissati_in(&file, &[logo.clone(), profilo.clone(), logo.clone(), "relativo.png".into()]).unwrap();
+        assert_eq!(leggi_fissati_da(&file).fissati, vec![logo.clone(), profilo.clone()]);
+        // le altre impostazioni restano
+        assert_eq!(leggi_file_impostazioni(&file).autosalvataggio, "5");
+        // un file sparito si toglie e lo si dice, una volta sola
+        std::fs::remove_file(&profilo).unwrap();
+        assert_eq!(leggi_fissati_da(&file), Fissati { fissati: vec![logo.clone()], mancanti: vec![profilo.clone()] });
+        assert_eq!(leggi_fissati_da(&file), Fissati { fissati: vec![logo.clone()], mancanti: vec![] });
+        // non stanno nel progetto
+        let pr = d.join("Libro.pecia");
+        scrivi_progetto(&pr, &serde_json::json!({"libreria": []})).unwrap();
+        assert!(!std::fs::read_to_string(&pr).unwrap().contains("logo.png"));
     }
 
     #[test]
