@@ -224,6 +224,8 @@ La regola «non riscrivere gli script prima della 1.0» cade. Al suo posto: **si
 
 *Confermato dal curatore il 2 dicembre 2026: prima i Componenti, poi la struttura del progetto, poi il resto dei mockup. Il resto della proposta va riletto prima di cominciare la struttura.*
 
+*Stato (02/12/2026): Componenti fatti; della struttura è fatta la **scheda del libro** (campo `scheda` nel `.pecia`, ancora versione 1; vedi `07_DECISIONI.md`). Prossimo: fonti con ruolo e `.pecia` versione 2.*
+
 Le parti dipendono una dall'altra: se continuiamo il 3D sul modello di oggi, poi va rifatto. Proposta:
 
 1. **Componenti** (una sessione, indipendente): la sezione nelle Impostazioni, Blender e LanguageTool trovati, scaricati, indicati a mano.

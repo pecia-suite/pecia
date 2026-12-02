@@ -72,6 +72,10 @@
   const tutti = ['autore', 'editore', 'grafico'];
   const moduli = $derived<{ titolo: string; strumenti: VoceStrumento[] }[]>([
     {
+      titolo: t.modulo_libro,
+      strumenti: [{ id: 'scheda', nome: t.s_scheda, aiuto: t.s_scheda_aiuto, per: tutti }],
+    },
+    {
       titolo: t.modulo_testo,
       strumenti: [
         { id: 'pulisci', nome: t.s_pulisci, aiuto: t.s_pulisci_aiuto, per: tutti },
@@ -127,6 +131,73 @@
   // per gli strumenti che propongono le opzioni dal file (titolo, formato, immagini): di quale file sono
   let specDi: string | null = null;
 
+  // ---- la scheda del libro: titolo, autore, formato, carta… in un posto solo, salvata nel progetto.
+  // Gli strumenti partono da lì: i valori della scheda diventano i loro valori proposti (vince sul file scelto).
+  let scheda = $state<Record<string, string>>({});
+  let specScheda: Spec | null = null;
+  /** solo i campi scritti, senza spazi ai lati (come li salva il nucleo) */
+  const pulita = (s: Record<string, unknown>) =>
+    Object.fromEntries(
+      Object.entries(s)
+        .map(([k, v]) => [k, String(v ?? '').trim()] as const)
+        .filter(([, v]) => v),
+    );
+  // per ogni strumento: la sua opzione → il campo della scheda
+  const uguali = (...k: string[]) => Object.fromEntries(k.map((x) => [x, x]));
+  const STAMPA = ['stampa', 'legatura', 'aletta', 'formato', 'formato_altro', 'pagine', 'carta', 'spessore'];
+  const CAMPI_DI: Record<string, Record<string, string>> = {
+    copertina: uguali('titolo', 'sottotitolo', 'autore', 'curatori', 'editore', 'collana', 'numero', 'isbn', 'prezzo', ...STAMPA),
+    gabarit: uguali(...STAMPA),
+    ebook: { ...uguali('titolo', 'sottotitolo', 'autore', 'editore', 'lingua'), isbn: 'isbn_ebook' },
+  };
+  /** Mette i valori della scheda come valori proposti dello strumento (solo quelli validi per i suoi menu). */
+  function conScheda(id: string, sp: Spec): Spec {
+    const campi = CAMPI_DI[id];
+    if (!campi) return sp;
+    const s = pulita($state.snapshot(scheda));
+    for (const r of sp.schede ? sp.schede.flatMap((x) => x.righe) : (sp.righe ?? [])) {
+      const v = r.chiave && campi[r.chiave] ? s[campi[r.chiave]] : '';
+      if (!v) continue;
+      if (r.tipo === 'campo' || (r.tipo === 'popup' && r.voci?.some(([k]) => k === v))) r.predefinito = v;
+    }
+    return sp;
+  }
+  async function apriScheda(nome: string) {
+    inModifica = null;
+    chiaveAperta = null;
+    iniziali = null;
+    aperto = { id: 'scheda', nome };
+    spec = null;
+    errore = '';
+    scelte = {};
+    carico = true;
+    try {
+      specScheda ??= await invoke<Spec>('opzioni_scheda');
+      spec = specScheda;
+    } catch (e) {
+      errore = String(e);
+    } finally {
+      carico = false;
+    }
+  }
+  // Cambiando la scheda, le scelte ricordate degli strumenti che avevano il valore di prima prendono quello nuovo;
+  // quello che hai cambiato dentro uno strumento resta.
+  let schedaPrima: Record<string, string> = {};
+  $effect(() => {
+    const ora = pulita(JSON.parse(JSON.stringify(scheda)));
+    untrack(() => {
+      const prima = schedaPrima;
+      schedaPrima = ora;
+      for (const [k, sc] of Object.entries(memoria)) {
+        const campi = CAMPI_DI[k.slice(0, k.indexOf('\n'))] ?? {};
+        for (const [chiave, campo] of Object.entries(campi)) {
+          const vecchio = prima[campo] ?? '';
+          if (ora[campo] && ora[campo] !== vecchio && (sc[chiave] ?? '') === vecchio) sc[chiave] = ora[campo];
+        }
+      }
+    });
+  });
+
   // Modifica copertina: lo stesso pannello di Crea copertina, con le scelte salvate accanto alla copertina
   // di prima; il file di partenza è quello della sua cartella, non quello scelto nella libreria
   let inModifica = $state<{ file: string | null } | null>(null);
@@ -173,6 +244,7 @@
     const comp = componenteDi(s.id);
     if (comp) await componenti.aggiorna(comp);
     if (s.id === 'modifica_copertina') return apriModifica(s.nome);
+    if (s.id === 'scheda') return apriScheda(s.nome);
     inModifica = null;
     aperto = { id: s.id, nome: s.nome };
     spec = null;
@@ -181,7 +253,7 @@
     carico = true;
     try {
       const f = scelto;
-      const sp = await invoke<Spec>('leggi_opzioni', { strumento: s.id, file: f });
+      const sp = conScheda(s.id, await invoke<Spec>('leggi_opzioni', { strumento: s.id, file: f }));
       specDi = f;
       // il pannello deve essere già sullo schermo quando si leggono i valori di partenza: è lui che mette
       // i predefiniti, e con «Carico…» ancora visibile si ricorderebbero come scelte cambiate (progetto «Modificato»)
@@ -311,8 +383,9 @@
     aperto: string;
     scelte: { strumento: string; file: string; scelte: Record<string, string> }[];
     esiti: { file: string; strumento: string; nome: string; uscita: string; cartella: string; rapporto: string; anteprima: string }[];
+    scheda?: Record<string, string>;
   };
-  const VUOTO: StatoLavoro = { libreria: [], cartelle: [], cartella_di: {}, scelto: '', aperto: '', scelte: [], esiti: [] };
+  const VUOTO: StatoLavoro = { libreria: [], cartelle: [], cartella_di: {}, scelto: '', aperto: '', scelte: [], esiti: [], scheda: {} };
   // quello che c'è adesso: libreria, file scelto, strumento aperto, scelte ricordate, risultati
   const statoAttuale = $derived.by<StatoLavoro>(() => ({
     libreria: libreria.map((v) => v.percorso),
@@ -330,6 +403,7 @@
         ? [{ file, strumento: e.strumento, nome: e.nome, uscita: e.uscita, cartella: e.cartella, rapporto: e.rapporto, anteprima: e.anteprima }]
         : [],
     ),
+    scheda: pulita(scheda),
   }));
   // il file scelto e lo strumento aperto non contano come modifiche, come la selezione in Photoshop
   // (in ordine fisso: il nucleo restituisce le chiavi delle scelte in ordine alfabetico)
@@ -340,6 +414,7 @@
       st.libreria.map((p) => st.cartella_di[p] ?? ''),
       st.scelte.map((x) => [x.strumento, x.file, Object.keys(x.scelte).sort().map((k) => [k, x.scelte[k]])]),
       st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima]),
+      Object.entries(st.scheda ?? {}).sort(),
     ]);
   let salvatoStato: StatoLavoro = VUOTO;
   let salvato = $state(firmaDi(VUOTO));
@@ -360,6 +435,8 @@
     cartelle = ordina(st.cartelle ?? []);
     scelto = st.scelto || libreria[0]?.percorso || null;
     memoria = Object.fromEntries(st.scelte.map((x) => [x.strumento + '\n' + x.file, { ...x.scelte }]));
+    scheda = { ...(st.scheda ?? {}) };
+    schedaPrima = pulita(scheda);
     esiti = Object.fromEntries(st.esiti.map(({ file, ...e }) => [file, { stato: 'ok' as const, ...e }]));
     senzaFileDi = st.esiti.find((e) => !e.file)?.nome ?? '';
     const s = tuttiGliStrumenti.find((x) => x.id === st.aperto);
@@ -685,7 +762,7 @@
     const f = scelto;
     specDi = f;
     try {
-      const nuova = await invoke<Spec>('leggi_opzioni', { strumento: aperto.id, file: f });
+      const nuova = conScheda(aperto.id, await invoke<Spec>('leggi_opzioni', { strumento: aperto.id, file: f }));
       if (f !== scelto || !aperto) return;
       await mostra(aperto.id, nuova, f, tieni);
     } catch (e) {
@@ -1118,6 +1195,8 @@
       {:else if errore}
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
+      {:else if spec && aperto.id === 'scheda'}
+        <Opzioni {spec} bind:scelte={scheda} />
       {:else if spec}
         <Opzioni {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} avanzamento={lavoroNelPannello ? pannelloAvanzamento : undefined} />
         {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}

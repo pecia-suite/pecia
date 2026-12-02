@@ -339,6 +339,114 @@ fn opzioni_col_file(motore: &Motore, nome: &str, file: &str) -> Result<serde_jso
     Ok(spec)
 }
 
+// ---- la scheda del libro (struttura del progetto, primo passo): titolo, autore, formato, carta… in un posto solo.
+// Gli strumenti (Copertina, Gabarit, Ebook) partono da questi valori; l'interfaccia li mette come valori proposti.
+// I menu (stampatore, legatura, formato, carta, lingua) sono presi dagli strumenti stessi, così i valori coincidono.
+
+/// I campi della scheda, nell'ordine in cui si salvano.
+const CAMPI_SCHEDA: &[&str] = &[
+    "titolo", "sottotitolo", "autore", "curatori", "editore", "collana", "numero", "isbn", "isbn_ebook", "prezzo", "lingua",
+    "stampa", "legatura", "aletta", "formato", "formato_altro", "pagine", "carta", "spessore",
+];
+
+/// La scheda ripulita: solo i campi noti, ogni valore convertito in testo e senza spazi ai lati; i vuoti non si tengono.
+fn pulisci_scheda(v: &serde_json::Value) -> serde_json::Value {
+    let mut m = serde_json::Map::new();
+    for k in CAMPI_SCHEDA {
+        let t = match &v[*k] {
+            serde_json::Value::String(s) => s.trim().to_string(),
+            serde_json::Value::Number(n) => n.to_string(),
+            _ => String::new(),
+        };
+        if !t.is_empty() {
+            m.insert(k.to_string(), serde_json::json!(t));
+        }
+    }
+    serde_json::Value::Object(m)
+}
+
+/// Le righe di una descrizione delle opzioni, anche quando sono divise in schede.
+fn righe_di(spec: &serde_json::Value) -> Vec<serde_json::Value> {
+    match spec["schede"].as_array() {
+        Some(sc) => sc.iter().flat_map(|x| x["righe"].as_array().cloned().unwrap_or_default()).collect(),
+        None => spec["righe"].as_array().cloned().unwrap_or_default(),
+    }
+}
+
+/// Le righe di uno strumento con queste chiavi, senza valore proposto e con «—» come prima voce dei menu:
+/// una scheda nuova è vuota, non piena dei valori di partenza degli strumenti.
+fn righe_per_la_scheda(spec: &serde_json::Value, chiavi: &[&str]) -> Vec<serde_json::Value> {
+    righe_di(spec)
+        .into_iter()
+        .filter(|r| r["chiave"].as_str().is_some_and(|k| chiavi.contains(&k)))
+        .map(|mut r| {
+            if let Some(o) = r.as_object_mut() {
+                o.remove("predefinito");
+                o.remove("dipende_da");
+                o.remove("predefiniti");
+            }
+            if let Some(voci) = r["voci"].as_array() {
+                let mut v = vec![serde_json::json!(["", "\u{2014}"])];
+                v.extend(voci.iter().filter(|x| x[0].as_str() != Some("")).cloned());
+                r["voci"] = serde_json::json!(v);
+            }
+            r
+        })
+        .collect()
+}
+
+fn scheda_di(motore: &Motore) -> Result<serde_json::Value, String> {
+    use serde_json::json;
+    let gabarit = opzioni_col_file(motore, "gabarit", "")?;
+    let ebook = opzioni_col_file(motore, "ebook", "")?;
+    let campo = |chiave: &str, etichetta: &str, suggerimento: &str, aiuto: &str| {
+        let mut r = json!({"tipo": "campo", "chiave": chiave, "etichetta": etichetta});
+        if !suggerimento.is_empty() {
+            r["suggerimento"] = json!(suggerimento);
+        }
+        if !aiuto.is_empty() {
+            r["aiuto"] = json!(aiuto);
+        }
+        r
+    };
+    let sezione = |e: &str| json!({"tipo": "sezione", "etichetta": e});
+    let mut righe = vec![
+        sezione("Il libro"),
+        campo("titolo", "Titolo", "", ""),
+        campo("sottotitolo", "Sottotitolo", "", ""),
+        campo("autore", "Autore", "", ""),
+        campo("curatori", "A cura di", "", ""),
+        campo("editore", "Editore", "", ""),
+        campo("collana", "Collana", "", ""),
+        campo("numero", "Numero nella collana", "", ""),
+        sezione("Codici e prezzo"),
+        campo("isbn", "ISBN del libro stampato", "978-88-\u{2026}", ""),
+        campo("isbn_ebook", "ISBN dell\u{2019}ebook", "facoltativo", "Diverso da quello del libro stampato."),
+        campo("prezzo", "Prezzo", "16", "Solo il numero: la copertina lo scrive con la valuta."),
+        sezione("Lingua"),
+    ];
+    let mut lingua = righe_per_la_scheda(&ebook, &["lingua"]);
+    if let Some(r) = lingua.first_mut() {
+        r["aiuto"] = json!("La lingua del testo.");
+    }
+    righe.extend(lingua);
+    righe.push(sezione("Stampa e formato"));
+    righe.extend(righe_per_la_scheda(&gabarit, &["stampa", "legatura", "aletta", "formato", "formato_altro", "pagine", "carta", "spessore"]));
+    righe.push(json!({"tipo": "info", "etichetta": "Copertina, Gabarit ed Ebook partono da questi dati. Se ne cambi uno dentro uno strumento, il cambio vale solo l\u{00ec}."}));
+    Ok(json!({
+        "titolo": "Scheda del libro",
+        "bottone": "",
+        "testo": "I dati del libro in un posto solo: si scrivono una volta e li usano tutti gli strumenti.",
+        "righe": righe,
+        "senza_file": true
+    }))
+}
+
+#[tauri::command]
+async fn opzioni_scheda(app: tauri::AppHandle) -> Result<serde_json::Value, String> {
+    scheda_di(&Motore::dell_app(&app))
+}
+
 /// Nell'app i file arrivano dalla libreria, non dal Finder: la copertina si sceglie dalla libreria
 /// (anche aperta, con quarta e dorso) oppure non c'è. Lo script resta quello di sempre.
 fn adatta_copertina_ebook(spec: &mut serde_json::Value) {
@@ -774,6 +882,7 @@ fn pulisci_stato(mut st: serde_json::Value) -> Stato {
     st["scelto"] = serde_json::json!(scelto);
     st["esiti"] = serde_json::json!(esiti);
     st["scelte"] = serde_json::json!(scelte);
+    st["scheda"] = pulisci_scheda(&st["scheda"]);
     if !st["aperto"].is_string() {
         st["aperto"] = serde_json::json!("");
     }
@@ -885,6 +994,7 @@ fn scrivi_progetto(file: &Path, stato: &serde_json::Value) -> Result<(), String>
         "versione_app": env!("CARGO_PKG_VERSION"),
         "libreria": libreria,
         "cartelle": cartelle,
+        "scheda": pulisci_scheda(&stato["scheda"]),
         "scelto": st["scelto"],
         "aperto": st["aperto"],
         "scelte": st["scelte"],
@@ -934,7 +1044,8 @@ fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
     }
     let st = serde_json::json!({
         "libreria": libreria, "cartelle": d["cartelle"], "cartella_di": cartella_di,
-        "scelto": d["scelto"], "aperto": d["aperto"], "scelte": d["scelte"], "esiti": d["esiti"]
+        "scelto": d["scelto"], "aperto": d["aperto"], "scelte": d["scelte"], "esiti": d["esiti"],
+        "scheda": dati["scheda"]
     });
     let p = pulisci_stato(st);
     Ok(Progetto { percorso: file.to_string_lossy().into_owned(), stato: p.stato, mancanti: p.mancanti })
@@ -1978,7 +2089,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, opzioni_scheda, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
         .build(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra")
         .run(|app, evento| {
@@ -2709,6 +2820,8 @@ if len(sys.argv) > 2:
         let mut atteso = st.clone();
         atteso["cartelle"] = serde_json::json!([]);
         atteso["cartella_di"] = serde_json::json!({});
+        // e di prima della scheda del libro: scheda vuota
+        atteso["scheda"] = serde_json::json!({});
         assert_eq!(l.stato, atteso);
         // con le cartelle: si ricordano anche quelle vuote
         let mut st = atteso;
@@ -2818,6 +2931,47 @@ if len(sys.argv) > 2:
         assert_eq!(p.stato["scelto"], serde_json::json!(nd));
         // nessun file provvisorio lasciato in giro
         assert!(!nuova.join(".Il mio libro.pecia.salvo").exists());
+    }
+
+    #[test]
+    fn la_scheda_del_libro_prende_i_menu_dagli_strumenti() {
+        let spec = scheda_di(&m()).unwrap();
+        let righe = righe_di(&spec);
+        let riga = |k: &str| righe.iter().find(|r| r["chiave"] == k).cloned().unwrap_or_else(|| panic!("manca {k}"));
+        for k in CAMPI_SCHEDA {
+            riga(k);
+        }
+        // i menu cominciano vuoti («—») e hanno le voci degli strumenti; nessun valore proposto
+        for k in ["stampa", "legatura", "formato", "carta", "lingua"] {
+            let r = riga(k);
+            assert_eq!(r["voci"][0][0], "", "{k}");
+            assert!(r.get("predefinito").is_none(), "{k}");
+        }
+        assert!(riga("formato")["voci"].as_array().unwrap().iter().any(|v| v[0] == "6x9"));
+        assert!(riga("lingua")["voci"].as_array().unwrap().iter().any(|v| v[0] == "it"));
+        assert_eq!(riga("formato_altro")["mostra_se"]["chiave"], "formato");
+        assert_eq!(spec["bottone"], "");
+    }
+
+    #[test]
+    fn la_scheda_del_libro_si_salva_nel_progetto() {
+        let d = cartella_nuova("scheda");
+        let stato = serde_json::json!({
+            "libreria": [],
+            // un numero arriva come numero: si tiene come testo; i vuoti e i campi sconosciuti non si salvano
+            "scheda": {"titolo": "  Il mare  ", "pagine": 240, "autore": "", "colore": "rosso", "formato": "6x9", "isbn": null}
+        });
+        let file = d.join("Libro.pecia");
+        scrivi_progetto(&file, &stato).unwrap();
+        let p = leggi_progetto_da(&file).unwrap();
+        assert_eq!(p.stato["scheda"], serde_json::json!({"titolo": "Il mare", "pagine": "240", "formato": "6x9"}));
+        // un progetto di prima, senza scheda, si apre con la scheda vuota
+        std::fs::write(&file, r#"{"pecia":1,"tipo":"progetto","libreria":[]}"#).unwrap();
+        assert_eq!(leggi_progetto_da(&file).unwrap().stato["scheda"], serde_json::json!({}));
+        // anche la sessione la ricorda
+        let sess = d.join("libreria.json");
+        std::fs::write(&sess, serde_json::json!({"progetto": "", "stato": {"libreria": [], "scheda": {"titolo": "Il mare"}}}).to_string()).unwrap();
+        assert_eq!(leggi_file_sessione(&sess).stato["scheda"]["titolo"], "Il mare");
     }
 
     #[test]

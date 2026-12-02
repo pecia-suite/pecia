@@ -461,7 +461,7 @@
     {/if}
   {/each}
 
-  {#if avanzamento}{@render avanzamento()}{:else}
+  {#if avanzamento}{@render avanzamento()}{:else if spec.bottone}
   <button class="avvia" disabled={!pulsanteAttivo || !completo} onclick={() => onavvia?.()}>{spec.bottone}</button>
   {/if}
 </div>

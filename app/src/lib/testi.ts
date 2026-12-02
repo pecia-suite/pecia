@@ -19,6 +19,7 @@ const it = {
   modulo_copertina: 'Copertina',
   modulo_immagini: 'Immagini',
   modulo_mockup: 'Mockup',
+  modulo_libro: 'Libro',
 
   s_pulisci: 'Pulisci',
   s_pulisci_aiuto: 'Testo pulito, con gli stili e un rapporto',
@@ -58,6 +59,8 @@ const it = {
   s_palette_aiuto: 'I colori principali, con i campioni da importare',
   s_mockup2d: 'Mockup 2D',
   s_mockup2d_aiuto: 'Doppie pagine del libro viste dall’alto',
+  s_scheda: 'Scheda del libro',
+  s_scheda_aiuto: 'Titolo, autore, formato e carta in un posto solo',
 
   s_copertina3d: 'Copertina 3D',
   s_copertina3d_aiuto: 'Mockup fotorealistici del libro, con Blender',
@@ -275,6 +278,7 @@ const en: Testi = {
   modulo_copertina: 'Cover',
   modulo_immagini: 'Images',
   modulo_mockup: 'Mockups',
+  modulo_libro: 'Book',
 
   s_pulisci: 'Clean up',
   s_pulisci_aiuto: 'Clean text with styles, plus a report',
@@ -314,6 +318,8 @@ const en: Testi = {
   s_palette_aiuto: 'The main colours, with swatches to import',
   s_mockup2d: '2D mockup',
   s_mockup2d_aiuto: 'Spreads of the book seen from above',
+  s_scheda: 'Book details',
+  s_scheda_aiuto: 'Title, author, trim size and paper in one place',
 
   s_copertina3d: '3D cover',
   s_copertina3d_aiuto: 'Photorealistic book mockups, with Blender',
