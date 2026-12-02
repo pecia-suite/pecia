@@ -16,6 +16,7 @@
 | 07_DECISIONI.md | Registro delle decisioni prese | Progetto + repository (docs/) |
 | 10_PROPOSTA_STRUTTURA.md | Progetto non distruttivo (fonti con ruolo, operazioni, storia), componenti Blender e LanguageTool, Mockup 2D, script (proposta del 02/12/2026) | Progetto + repository (docs/) |
 | 11_PIANO_INTERFACCIA.md | Rinnovo dell'interfaccia: regole dei testi, glossario, «?» d'aiuto, icone, scorciatoie personalizzabili (piano del 02/12/2026, da approvare) | Progetto + repository (docs/) |
+| 12_GLOSSARIO.md | Un termine per ogni cosa, in italiano e in inglese, con i termini da non usare e quelli da confermare | Progetto + repository (docs/) |
 | 08_HANDOFF_CLAUDE_CODE.md | Come partire con Claude Code, primo messaggio, modelli ed effort | Progetto + repository (docs/) |
 | CLAUDE.md | Istruzioni che Claude Code legge a ogni sessione | Radice del repository |
 | STATO.md | Dove si è arrivati, da aggiornare a ogni sessione | Radice del repository (e copia nel progetto quando cambia molto) |

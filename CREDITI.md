@@ -40,10 +40,16 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | Tauri 2 (e `tauri-plugin-opener`, `tauri-plugin-dialog`) | MIT o Apache-2.0 | https://tauri.app | La finestra dell'app e il nucleo in Rust |
 | serde, serde_json | MIT o Apache-2.0 | https://serde.rs | Lettura e scrittura dei dati JSON nel nucleo |
 | sha2 (RustCrypto) | MIT o Apache-2.0 | https://github.com/RustCrypto/hashes | Controlla l'impronta (sha256) dei componenti scaricati |
-| trash | MIT | https://github.com/Byron/trash-rs | «Togli» nelle Impostazioni › Componenti: sposta nel Cestino le copie scaricate da Pecia |
+| trash | MIT | https://github.com/Byron/trash-rs | «Disinstalla» nelle Impostazioni › Componenti: sposta nel Cestino le copie scaricate da Pecia |
 | Svelte 5 e SvelteKit | MIT | https://svelte.dev | L'interfaccia |
 | Vite | MIT | https://vite.dev | Prepara l'interfaccia per l'app (solo sviluppo) |
 | TypeScript | Apache-2.0 | https://www.typescriptlang.org | Controllo del codice dell'interfaccia (solo sviluppo) |
+
+## Interfaccia
+
+| Componente | Licenza | Link | Cosa fa |
+| --- | --- | --- | --- |
+| Lucide (icone, `lucide-static` 1.86) | ISC | https://lucide.dev | Le icone dei pulsanti. Nel progetto sono copiate solo quelle usate, in `app/src/lib/Icona.svelte`; il pacchetto `lucide-static` serve solo nello sviluppo per copiarle |
 
 ## Componenti facoltativi (non inclusi nell'app: si scaricano solo se l'utente lo chiede, dai siti ufficiali)
 

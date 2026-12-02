@@ -1,6 +1,7 @@
 <script lang="ts">
   import { open as scegliFile } from '@tauri-apps/plugin-dialog';
   import SelettoreColore from './SelettoreColore.svelte';
+  import Aiuto from './Aiuto.svelte';
   import type { Snippet } from 'svelte';
   // Disegna le opzioni di uno strumento a partire dal JSON di `--spec`.
   // Righe note: sezione, popup, campo, testo_lungo, spunte, info, file, colore, font, peso, immagine.
@@ -11,6 +12,8 @@
     chiave?: string;
     voci?: [string, string][];
     aiuto?: string;
+    /** l'aiuto resta scritto sotto il campo invece di andare nel «?» (per gli avvisi che servono sempre) */
+    aiuto_visibile?: boolean;
     suggerimento?: string;
     predefinito?: string;
     estensioni?: string[];
@@ -287,8 +290,14 @@
   </select>
 {/snippet}
 
+{#snippet etichettaDi(r: Riga, perCampo: boolean, testo: string | undefined)}
+  <span class="testa">
+    {#if perCampo}<label class="etichetta" for={'o-' + r.chiave}>{testo}</label>{:else}<span class="etichetta">{testo}</span>{/if}
+    {#if r.aiuto && !r.chiave_colore_di && !r.aiuto_visibile}<Aiuto testo={r.aiuto} etichetta={`Aiuto: ${testo ?? ''}`} />{/if}
+  </span>
+{/snippet}
+
 <div class="opzioni">
-  {#if spec.testo}<p class="aiuto">{spec.testo}</p>{/if}
 
   {#if spec.schede}
     <div class="schede" role="tablist">
@@ -309,7 +318,7 @@
       {:else if r.chiave}
         <div class="riga">
           {#if r.tipo === 'spunte'}
-            <span class="etichetta">{r.etichetta}</span>
+            {@render etichettaDi(r, false, r.etichetta)}
             {#each r.voci ?? [] as [valore, nome] (valore)}
               <label class="spunta">
                 <input type="checkbox" checked={spuntata(r.chiave, valore)} onchange={() => alterna(r.chiave!, valore)} />
@@ -317,11 +326,11 @@
               </label>
             {/each}
           {:else if r.tipo === 'file'}
-            <span class="etichetta">{r.etichetta}</span>
+            {@render etichettaDi(r, false, r.etichetta)}
             {@render sceltaFile(r.chiave, r.estensioni, !!r.obbligatorio, r.etichetta ?? 'File')}
           {:else if r.tipo === 'immagine'}
             {#if r.slot && r.chiave_file}
-              <span class="etichetta">{r.etichetta}</span>
+              {@render etichettaDi(r, false, r.etichetta)}
               {@render sceltaFile(r.chiave_file, IMMAGINI, false, 'Immagini')}
               {#if scelte[r.chiave_file]}
                 <select aria-label={`Uso di ${r.etichetta}`} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
@@ -330,14 +339,14 @@
                 {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
               {/if}
             {:else}
-              <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta ?? nomeFile(r.percorso ?? '')}</label>
+              {@render etichettaDi(r, true, r.etichetta ?? nomeFile(r.percorso ?? ''))}
               <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                 {#each r.voci ?? [] as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
               </select>
               {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
             {/if}
           {:else if r.tipo === 'colore'}
-            <span class="etichetta">{r.etichetta}</span>
+            {@render etichettaDi(r, false, r.etichetta)}
             <div class="tinte" role="radiogroup" aria-label={r.etichetta}>
               {#each (r.voci ?? []).filter(([v]) => r.colori?.[v]) as [valore, nome] (valore)}
                 <button
@@ -393,7 +402,7 @@
               <span class="aiuto">Personalizzato · {coloreAttuale(r)}{scelte['cmyk_' + r.chiave_hex] ? ' · CMYK ' + scelte['cmyk_' + r.chiave_hex].replaceAll(',', '/') : ''}</span>
             {/if}
           {:else if r.tipo === 'font'}
-            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            {@render etichettaDi(r, true, r.etichetta)}
             <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
               {#if scelte[r.chiave] && !installato(scelte[r.chiave])}
                 <option value={scelte[r.chiave]}>{scelte[r.chiave]} (non installato)</option>
@@ -415,17 +424,17 @@
               <span class="aiuto">Questo carattere non è sul Mac: la copertina userà un sostituto finché non lo installi.</span>
             {/if}
           {:else if r.tipo === 'peso'}
-            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            {@render etichettaDi(r, true, r.etichetta)}
             <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
               {#if r.auto}<option value="auto">{r.auto}</option>{/if}
               {#each stiliDi(r) as s (s)}<option value={s}>{s}</option>{/each}
               {#if !stiliDi(r).length && scelte[r.chiave] !== 'auto'}<option value={scelte[r.chiave]}>{scelte[r.chiave]}</option>{/if}
             </select>
           {:else if r.tipo === 'testo_lungo'}
-            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            {@render etichettaDi(r, true, r.etichetta)}
             <textarea id={'o-' + r.chiave} rows={Math.max(2, r.altezza ?? 3)} placeholder={r.suggerimento ?? ''} bind:value={scelte[r.chiave]}></textarea>
           {:else}
-            <label class="etichetta" for={'o-' + r.chiave}>{r.etichetta}</label>
+            {@render etichettaDi(r, true, r.etichetta)}
             {#if r.tipo === 'popup' && r.famiglie}
               <select id={'o-' + r.chiave} aria-label={r.etichetta_famiglia ?? 'Famiglia'} value={famigliaDi(r)}
                 onchange={(e) => cambiaFamiglia(r, e.currentTarget.value)}>
@@ -455,7 +464,7 @@
               </div>
             {/if}
           {/if}
-          {#if r.aiuto && !r.chiave_colore_di}<span class="aiuto">{r.aiuto}</span>{/if}
+          {#if r.aiuto && !r.chiave_colore_di && r.aiuto_visibile}<span class="aiuto">{r.aiuto}</span>{/if}
         </div>
       {/if}
     {/if}
@@ -514,6 +523,10 @@
   .etichetta {
     font-size: 12px;
     color: var(--testo-2);
+  }
+  .testa {
+    display: flex;
+    align-items: center;
   }
   .aiuto {
     font-size: 12px;

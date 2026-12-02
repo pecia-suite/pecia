@@ -1,6 +1,6 @@
 # Sessione in autonomia · Rinnovo dell'interfaccia, passo 1: fondamenta
 
-*Scritto il 02/12/2026 per una sessione di circa un'ora senza il curatore. Il piano completo è in `docs/11_PIANO_INTERFACCIA.md`; questa sessione ne fa il passo 1 (fondamenta), senza le scelte di gusto ancora aperte. Se questo file e `STATO.md` dicono cose diverse, vale `STATO.md`. (Il piano autonomo di prima, passi 6–8 della 0.3, è nella cronologia di git.)*
+*Scritto il 02/12/2026 per una sessione di circa un'ora senza il curatore. Il piano completo è in `docs/11_PIANO_INTERFACCIA.md`; questa sessione ne fa il passo 1 (fondamenta), senza le scelte di gusto ancora aperte. Se questo file e `STATO.md` dicono cose diverse, vale `STATO.md`. (Il piano autonomo di prima, passi 6–8 della 0.3, è nella cronologia di git.)* **Fatto il 02/12/2026** (vedi `STATO.md`).
 
 ## 0. Subito, mentre il curatore è ancora davanti al Mac: tutti i permessi in anticipo
 

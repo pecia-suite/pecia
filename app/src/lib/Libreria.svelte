@@ -18,6 +18,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { tick } from 'svelte';
   import type { Testi } from './testi';
+  import Icona from './Icona.svelte';
 
   let {
     voci = $bindable([]),
@@ -177,7 +178,7 @@
             <span class="quanti">{quanti(c) || ''}</span>
           </button>
           <span class="menu" title={t.cartella_azioni}>
-            ⋯
+            <Icona nome="azioni" />
             <select aria-label={t.cartella_azioni} onchange={(e) => azioneCartella(c, e)}>
               <option value="" disabled selected hidden></option>
               <option value="nuova">{t.cartella_nuova_dentro}</option>
@@ -197,7 +198,7 @@
       <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
       {#if cartelle.length}
         <span class="menu" title={t.sposta_in}>
-          ⋯
+          <Icona nome="azioni" />
           <select aria-label={t.sposta_in} onchange={(e) => azioneFile(v.percorso, e)}>
             <option value="" disabled selected hidden></option>
             <optgroup label={t.sposta_in}>
@@ -209,8 +210,8 @@
           </select>
         </span>
       {/if}
-      <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5h4M6.8 2.5v4L4.5 9.5h7L9.2 6.5v-4M8 9.5V14" /></svg></button>
-      <button class="togli" onclick={() => ontogli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}>×</button>
+      <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><Icona nome="puntina" /></button>
+      <button class="togli" onclick={() => ontogli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}><Icona nome="rimuovi" /></button>
     </li>
   {/each}
 {/snippet}
@@ -221,8 +222,8 @@
     {#each fissati as v (v.percorso)}
       <li class="voce" class:attivo={v.percorso === scelto}>
         <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
-        <button class="puntina fissata" onclick={() => sfissa(v.percorso)} title={t.sfissa} aria-label={t.sfissa}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5h4M6.8 2.5v4L4.5 9.5h7L9.2 6.5v-4M8 9.5V14" /></svg></button>
-        <button class="togli" onclick={() => togliFissato(v.percorso)} title={t.togli_fissato} aria-label={t.togli_fissato}>×</button>
+        <button class="puntina fissata" onclick={() => sfissa(v.percorso)} title={t.sfissa} aria-label={t.sfissa}><Icona nome="puntina" /></button>
+        <button class="togli" onclick={() => togliFissato(v.percorso)} title={t.togli_fissato} aria-label={t.togli_fissato}><Icona nome="rimuovi" /></button>
       </li>
     {/each}
   </ul>
@@ -367,16 +368,7 @@
     cursor: pointer;
     line-height: 0;
   }
-  .puntina svg {
-    width: 13px;
-    height: 13px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-  .puntina.fissata svg {
+  .puntina.fissata :global(svg) {
     fill: currentColor;
   }
   .puntina:hover {
@@ -384,9 +376,9 @@
   }
   .menu {
     position: relative;
-    padding: 2px 6px;
-    font-size: 13px;
-    line-height: 1;
+    display: flex;
+    align-items: center;
+    padding: 2px 4px;
   }
   .menu:hover,
   .togli:hover {
@@ -400,11 +392,11 @@
     cursor: pointer;
   }
   .togli {
-    font: inherit;
     background: none;
     border: 0;
     padding: 4px 8px 4px 2px;
     cursor: pointer;
+    line-height: 0;
   }
   .errore {
     font-size: 12px;

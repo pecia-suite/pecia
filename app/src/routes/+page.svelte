@@ -11,6 +11,8 @@
   import Libreria, { type Voce, conGenitori, ordina } from '$lib/Libreria.svelte';
   import { aHex, daHex, ritocca } from '$lib/colore';
   import Componente from '$lib/Componente.svelte';
+  import Icona from '$lib/Icona.svelte';
+  import Aiuto from '$lib/Aiuto.svelte';
   import Avanzamento, { type Passo } from '$lib/Avanzamento.svelte';
   import { componenti, nomi as nomiComponenti } from '$lib/componenti.svelte';
 
@@ -965,7 +967,7 @@
     {/each}
     </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
-    <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={t.impostazioni} aria-label={t.impostazioni}>⚙</button>
+    <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={`${t.impostazioni} ⌘,`} aria-label={t.impostazioni}><Icona nome="impostazioni" /></button>
   </header>
 
   {#if primoAvvio}
@@ -1071,7 +1073,7 @@
     <div class="testa-libreria">
       <h2 class="titolo-sezione">{t.libreria_titolo}</h2>
       <button class="nuova-cartella" onclick={() => albero?.nuova()} title={`${t.cartella_nuova} · ${t.cartella_aiuto}`} aria-label={t.cartella_nuova}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6.5a1 1 0 0 0-1-1H8L6.5 3h-4a1 1 0 0 0-1 1.5z" /><path d="M8 7.5v4M6 9.5h4" /></svg>
+        <Icona nome="cartella-nuova" />
       </button>
     </div>
     <Libreria bind:this={albero} bind:voci={libreria} bind:cartelle bind:fissati bind:scelto {t} ontogli={togli} />
@@ -1084,8 +1086,8 @@
     {/if}
     {#if avviso}<p class="errore">{avviso}</p>{/if}
     <div class="aggiungi-due">
-      <button class="aggiungi" onclick={scegliDalMac}>{t.aggiungi_file}</button>
-      <button class="aggiungi" onclick={scegliCartella}>{t.aggiungi_cartella}</button>
+      <button class="aggiungi" onclick={scegliDalMac} title={`${t.aggiungi_file} ⇧⌘O`}><Icona nome="aggiungi-file" />{t.aggiungi_file}</button>
+      <button class="aggiungi" onclick={scegliCartella} title={`${t.aggiungi_cartella} ⌥⇧⌘O`}><Icona nome="aggiungi-cartella" />{t.aggiungi_cartella}</button>
     </div>
   </aside>
 
@@ -1113,7 +1115,7 @@
         {:else if esito?.stato === 'ok'}
           <div class="barra-esito">
             <span class="fatto">✓ {t.vivo_salvata}</span>
-            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}>{t.mostra_nel_finder}</button>
+            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
         {/if}
         {#if vivo}
@@ -1168,7 +1170,7 @@
         {:else if esito?.stato === 'ok'}
           <div class="barra-esito">
             <span class="fatto">✓ {t.fatto}</span>
-            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}>{t.mostra_nel_finder}</button>
+            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
           {#if viste.length}
             <div class="viste" class:griglia={viste.length > 1}>
@@ -1186,15 +1188,15 @@
 
   <aside class="pannello strumenti">
     {#if aperto}
-      <button class="indietro" onclick={chiudi}>{t.indietro}</button>
-      <h2 class="titolo-sezione">{aperto.nome}</h2>
+      <button class="indietro" onclick={chiudi}><Icona nome="indietro" />{t.indietro}</button>
+      <h2 class="titolo-sezione titolo-strumento">{aperto.nome}{#if spec?.testo && !carico}<Aiuto testo={spec.testo} etichetta={`${t.aiuto}: ${aperto.nome}`} />{/if}</h2>
       {#if componenteAperto && componenteManca && !carico}
         <Componente id={componenteAperto} {t} lingua={imp.lingua || linguaDiSistema()} piccola onimpostazioni={apriComponenti} />
       {:else if carico}
         <p class="aiuto">{t.carico_opzioni}</p>
       {:else if errore}
         <p class="errore">{errore}</p>
-        <button class="indietro" onclick={() => aperto && apri(aperto)}>{t.riprova}</button>
+        <button class="indietro" onclick={() => aperto && apri(aperto)}><Icona nome="riprova" />{t.riprova}</button>
       {:else if spec && aperto.id === 'scheda'}
         <Opzioni {spec} bind:scelte={scheda} />
       {:else if spec}
@@ -1283,8 +1285,7 @@
   }
 
   .impostazioni {
-    font: inherit;
-    font-size: 15px;
+    line-height: 0;
     color: var(--testo-3);
     background: none;
     border: 0;
@@ -1690,7 +1691,14 @@
   .strumento .nome {
     font-size: 13px;
   }
+  .titolo-strumento {
+    display: flex;
+    align-items: center;
+  }
   .indietro {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font: inherit;
     font-size: 12px;
     color: var(--accento);
@@ -1741,21 +1749,14 @@
   .nuova-cartella:hover {
     color: var(--testo);
   }
-  .nuova-cartella svg {
-    width: 16px;
-    height: 16px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.1;
-    stroke-linecap: round;
-  }
   .aggiungi-due .aggiungi {
     margin-top: 0;
   }
   .aggiungi-due {
+    /* uno sotto l'altro: con l'icona i due nomi interi non stanno affiancati nella libreria */
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: 1fr;
+    gap: 6px;
     margin-top: 12px;
   }
   .aggiungi {
@@ -1768,6 +1769,14 @@
     border-radius: var(--raggio);
     padding: 7px 10px;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .aggiungi :global(.icona) {
+    color: var(--testo-2);
   }
 
   /* ---- risultato nell'anteprima */
@@ -1796,7 +1805,7 @@
   }
   .barra-esito {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     margin-bottom: 18px;
   }

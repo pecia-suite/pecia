@@ -79,7 +79,7 @@ Quelle del Mac dove esistono, poi quelle dei programmi professionali; mai una ch
 
 ## 6. Ordine (una sessione per passo)
 
-1. **Fondamenta** (prima del passo 2 della struttura, perché la libreria nuova nasca già così): glossario approvato in `docs/12_GLOSSARIO.md`; componenti `Aiuto.svelte` e `Icona.svelte`; libreria e elenco degli strumenti con icone, «?» e nomi nuovi. Prova nell'app vera.
+1. ✅ (02/12/2026) **Fondamenta** (prima del passo 2 della struttura, perché la libreria nuova nasca già così): glossario approvato in `docs/12_GLOSSARIO.md`; componenti `Aiuto.svelte` e `Icona.svelte`; libreria e elenco degli strumenti con icone, «?» e nomi nuovi. Prova nell'app vera.
 2. **Pannello degli strumenti**: aiuti dei campi nel «?», etichette corte; Componenti e Impostazioni con meno parole.
 3. **Testi di tutta l'app**: passata completa su `testi.ts` in italiano e inglese con le regole sopra e il glossario; i testi delle opzioni negli script (etichette e aiuti), con la prova prima/dopo sui risultati (devono restare uguali).
 4. **Scorciatoie**: quelle della tabella, nei menu e nei suggerimenti; Impostazioni › Scorciatoie.
