@@ -4,7 +4,7 @@
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { getCurrentWindow } from '@tauri-apps/api/window';
   import { listen } from '@tauri-apps/api/event';
-  import { open as scegliFile, save as scegliDove } from '@tauri-apps/plugin-dialog';
+  import { open as scegliFile, save as scegliDove, ask as chiedi } from '@tauri-apps/plugin-dialog';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { linguaDiSistema, testi, type Lingua } from '$lib/testi';
   import Opzioni, { type Spec, type LegameColore } from '$lib/Opzioni.svelte';
@@ -446,6 +446,28 @@
   }
 
   // il menu del Mac, nella lingua dell'interfaccia e con i progetti recenti
+  // «Raccogli i file…»: serve un progetto salvato (si chiede come sempre), poi una cartella dove mettere la raccolta
+  async function raccogli() {
+    if (!libreria.length) {
+      avviso = t.raccogli_vuoto;
+      return;
+    }
+    if (!progetto ? !(await salva(false)) : !(await chiediSeSalvare())) return;
+    if (!progetto) return;
+    const dest = await scegliFile({ directory: true, multiple: false, defaultPath: cartellaDi(progetto), title: t.raccogli_titolo });
+    if (typeof dest !== 'string') return;
+    avviso = t.raccogli_in_corso;
+    try {
+      const stato = $state.snapshot(statoAttuale) as StatoLavoro;
+      const r = await invoke<{ cartella: string; progetto: string; file: number; byte: number }>('raccogli_file', { progetto, stato, destinazione: dest });
+      avviso = '';
+      const mb = r.byte < 1e6 ? `${Math.max(1, Math.round(r.byte / 1e3))} KB` : `${(r.byte / 1e6).toLocaleString(imp.lingua || undefined, { maximumFractionDigits: 1 })} MB`;
+      const testo = t.raccogli_fatto.replace('{n}', String(r.file)).replace('{mb}', mb).replace('{cartella}', r.cartella.split('/').pop() ?? '');
+      if (await chiedi(testo, { title: t.raccogli_titolo, kind: 'info', okLabel: t.raccogli_mostra, cancelLabel: t.chiudi })) revealItemInDir(r.progetto);
+    } catch (e) {
+      avviso = String(e);
+    }
+  }
   async function aggiornaMenu() {
     try {
       const recenti = await invoke<string[]>('leggi_recenti');
@@ -475,6 +497,8 @@
         return scegliDalMac();
       case 'aggiungi_cartella':
         return scegliCartella();
+      case 'raccogli':
+        return raccogli();
       case 'impostazioni':
         impostazioniAperte = true;
         return;

@@ -850,6 +850,120 @@ fn salva_progetto(app: tauri::AppHandle, percorso: String, stato: serde_json::Va
     Ok(f)
 }
 
+// ---- «Raccogli i file»: una cartella nuova con dentro tutti i file del progetto e un progetto che li usa,
+// da dare a un collega così com'è (come il pacchetto di InDesign). Gli originali non si toccano.
+
+/// La sottocartella della raccolta per i file usati dagli strumenti (un'immagine della copertina…) che non sono
+/// nella libreria: come la cartella «Links» del pacchetto di InDesign.
+const COLLEGATI: &str = "File collegati";
+
+#[derive(serde::Serialize, Debug)]
+struct Raccolta {
+    /// la cartella creata
+    cartella: String,
+    /// il progetto dentro la raccolta
+    progetto: String,
+    /// quanti file copiati (libreria e file collegati)
+    file: usize,
+    /// quanti byte copiati
+    byte: u64,
+}
+
+/// Un nome libero in `dir`: «nome.ext», poi «nome 2.ext», «nome 3.ext»…
+fn nome_libero(dir: &Path, nome: &str, presi: &mut std::collections::HashSet<PathBuf>) -> PathBuf {
+    let (base, est) = match nome.rfind('.') {
+        Some(i) if i > 0 => (&nome[..i], &nome[i..]),
+        _ => (nome, ""),
+    };
+    let mut c = dir.join(nome);
+    let mut n = 2;
+    while presi.contains(&c) || c.exists() {
+        c = dir.join(format!("{base} {n}{est}"));
+        n += 1;
+    }
+    presi.insert(c.clone());
+    c
+}
+
+/// Sostituisce i percorsi secondo la mappa, nei valori e nelle chiavi (la cartella di ogni file è per chiave).
+fn sostituisci(v: &serde_json::Value, mappa: &HashMap<String, String>) -> serde_json::Value {
+    use serde_json::Value as V;
+    match v {
+        V::String(s) => mappa.get(s).map(|n| V::String(n.clone())).unwrap_or_else(|| v.clone()),
+        V::Array(a) => V::Array(a.iter().map(|x| sostituisci(x, mappa)).collect()),
+        V::Object(o) => V::Object(o.iter().map(|(k, x)| (mappa.get(k).cloned().unwrap_or_else(|| k.clone()), sostituisci(x, mappa))).collect()),
+        _ => v.clone(),
+    }
+}
+
+/// I percorsi completi di file esistenti nelle scelte degli strumenti (immagini della copertina…).
+fn file_nelle_scelte(v: &serde_json::Value, trovati: &mut Vec<String>) {
+    use serde_json::Value as V;
+    match v {
+        V::String(s) if s.starts_with('/') && Path::new(s).is_file() && !trovati.contains(s) => trovati.push(s.clone()),
+        V::Array(a) => a.iter().for_each(|x| file_nelle_scelte(x, trovati)),
+        V::Object(o) => o.values().for_each(|x| file_nelle_scelte(x, trovati)),
+        _ => {}
+    }
+}
+
+fn raccogli_in(progetto: &Path, stato: &serde_json::Value, destinazione: &Path) -> Result<Raccolta, String> {
+    if !destinazione.is_dir() {
+        return Err("Non trovo la cartella dove fare la raccolta: scegline un\u{2019}altra.".into());
+    }
+    let nome = progetto.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Progetto".into());
+    // sempre una cartella nuova, mai una che c'è già
+    let cartella = cartella_libera(destinazione, &format!("{nome} \u{2013} raccolta"));
+    std::fs::create_dir_all(&cartella).map_err(|_| "Non riesco a creare la cartella della raccolta qui. Controlla che il disco non sia pieno o protetto, oppure scegli un\u{2019}altra cartella.".to_string())?;
+    let r = raccogli_dentro(&cartella, &nome, stato);
+    if r.is_err() {
+        // la cartella l'abbiamo appena creata noi: se la raccolta non riesce non resta a metà
+        let _ = std::fs::remove_dir_all(&cartella);
+    }
+    r
+}
+
+fn raccogli_dentro(cartella: &Path, nome: &str, stato: &serde_json::Value) -> Result<Raccolta, String> {
+    let st = pulisci_stato(stato.clone()).stato;
+    let mut mappa: HashMap<String, String> = HashMap::new();
+    let mut presi = std::collections::HashSet::new();
+    let (mut quanti, mut byte) = (0usize, 0u64);
+    let mut copia = |da: &str, dir: PathBuf, mappa: &mut HashMap<String, String>| -> Result<(), String> {
+        let nome_file = Path::new(da).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        std::fs::create_dir_all(&dir).map_err(|_| "Non riesco a creare le cartelle della raccolta.".to_string())?;
+        let a = nome_libero(&dir, &nome_file, &mut presi);
+        byte += std::fs::copy(da, &a).map_err(|_| format!("Non riesco a copiare «{nome_file}»: controlla che il file si possa leggere e che il disco non sia pieno."))?;
+        quanti += 1;
+        mappa.insert(da.to_string(), a.to_string_lossy().into_owned());
+        Ok(())
+    };
+    // i file della libreria, nelle sottocartelle che rispecchiano le cartelle della libreria
+    for p in st["libreria"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+        let c = st["cartella_di"][p].as_str().unwrap_or_default();
+        copia(p, cartella.join(c), &mut mappa)?;
+    }
+    // i file usati nelle scelte che non sono nella libreria
+    let mut collegati = Vec::new();
+    file_nelle_scelte(&st["scelte"], &mut collegati);
+    collegati.retain(|p| !mappa.contains_key(p));
+    for p in &collegati {
+        copia(p, cartella.join(COLLEGATI), &mut mappa)?;
+    }
+    let mut nuovo = sostituisci(&st, &mappa);
+    // i risultati degli strumenti stanno accanto agli originali e non si copiano: la raccolta riparte pulita
+    nuovo["esiti"] = serde_json::json!([]);
+    let file = cartella.join(format!("{nome}.pecia"));
+    scrivi_progetto(&file, &nuovo)?;
+    Ok(Raccolta { cartella: cartella.to_string_lossy().into_owned(), progetto: file.to_string_lossy().into_owned(), file: quanti, byte })
+}
+
+#[tauri::command]
+async fn raccogli_file(progetto: String, stato: serde_json::Value, destinazione: String) -> Result<Raccolta, String> {
+    tauri::async_runtime::spawn_blocking(move || raccogli_in(Path::new(&progetto), &stato, Path::new(&destinazione)))
+        .await
+        .map_err(|_| "La raccolta si è interrotta.".to_string())?
+}
+
 // ---- importare una cartella intera nella libreria
 
 /// I tipi di file che la libreria accetta (gli stessi della pagina).
@@ -989,6 +1103,8 @@ fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recen
         &PredefinedMenuItem::separator(app)?,
         &voce("aggiungi_file", Some("CmdOrCtrl+Shift+O"))?,
         &voce("aggiungi_cartella", Some("CmdOrCtrl+Alt+Shift+O"))?,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("raccogli", None)?,
     ])?;
 
     // senza il menu Modifica, Copia e Incolla smettono di funzionare nei campi di testo
@@ -1612,7 +1728,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -2414,6 +2530,74 @@ if len(sys.argv) > 2:
         }
         // le cartelle di uscita degli esempi («manoscritto_esempio – Confronto») non entrano
         assert!(!r.file.iter().any(|f| f.contains(" \u{2013} ")));
+    }
+
+    #[test]
+    fn raccogli_i_file_fa_una_cartella_che_si_apre_altrove() {
+        let d = cartella_nuova("raccogli");
+        std::fs::create_dir_all(d.join("testi")).unwrap();
+        let dentro = d.join("testi/manoscritto.docx");
+        std::fs::copy(esempio("manoscritto_esempio.docx"), &dentro).unwrap();
+        let dentro = dentro.to_string_lossy().into_owned();
+        // fuori dalla cartella del progetto, con lo stesso nome di un altro file della libreria
+        let fuori = copia_di_lavoro("libro_esempio.pdf");
+        std::fs::create_dir_all(d.join("altro")).unwrap();
+        let doppio = d.join("altro/libro_esempio.pdf");
+        std::fs::write(&doppio, b"un altro pdf").unwrap();
+        let doppio = doppio.to_string_lossy().into_owned();
+        // un'immagine usata dalla copertina ma non nella libreria
+        let foto = immagine_di_prova(&d, "foto.png");
+        let uscita = d.join("testi/uscita.txt");
+        std::fs::write(&uscita, "x").unwrap();
+        let stato = serde_json::json!({
+            "libreria": [dentro, fuori, doppio],
+            "cartelle": ["Interni", "Vuota"],
+            "cartella_di": { dentro.clone(): "Interni" },
+            "scelto": dentro, "aperto": "copertina",
+            "scelte": [{"strumento": "copertina", "file": dentro, "scelte": {"titolo": "Libro", "extra1": foto, "pdf": fuori}}],
+            "esiti": [{"file": dentro, "strumento": "conta_parole", "nome": "Conta parole", "uscita": uscita.to_string_lossy(), "cartella": "", "rapporto": "", "anteprima": ""}]
+        });
+        let pr = d.join("Il libro.pecia");
+        scrivi_progetto(&pr, &stato).unwrap();
+        let prima = std::fs::read(&pr).unwrap();
+        let dest = d.join("consegna");
+        std::fs::create_dir_all(&dest).unwrap();
+        let r = raccogli_in(&pr, &stato, &dest).unwrap();
+        let c = dest.join("Il libro \u{2013} raccolta");
+        assert_eq!(Path::new(&r.cartella), c);
+        assert_eq!(r.file, 4);
+        assert!(r.byte > 1000);
+        for f in ["Interni/manoscritto.docx", "libro_esempio.pdf", "libro_esempio 2.pdf", "File collegati/foto.png", "Il libro.pecia"] {
+            assert!(c.join(f).is_file(), "manca {f}");
+        }
+        assert_eq!(std::fs::read(c.join("libro_esempio 2.pdf")).unwrap(), b"un altro pdf");
+        // gli originali non si toccano
+        assert_eq!(std::fs::read(&pr).unwrap(), prima);
+        assert!(Path::new(&dentro).is_file() && Path::new(&fuori).is_file());
+        // nel progetto raccolto solo percorsi relativi
+        let testo = std::fs::read_to_string(c.join("Il libro.pecia")).unwrap();
+        assert!(!testo.contains(&d.to_string_lossy().into_owned()) && !testo.contains(&fuori), "{testo}");
+        // la raccolta spostata altrove si apre così com'è
+        let altrove = cartella_nuova("raccogli-altrove").join("ricevuta");
+        std::fs::rename(&c, &altrove).unwrap();
+        let p = leggi_progetto_da(&altrove.join("Il libro.pecia")).unwrap();
+        assert!(p.mancanti.is_empty());
+        let a = |f: &str| altrove.join(f).to_string_lossy().into_owned();
+        assert_eq!(p.stato["libreria"], serde_json::json!([a("Interni/manoscritto.docx"), a("libro_esempio.pdf"), a("libro_esempio 2.pdf")]));
+        assert_eq!(p.stato["cartelle"], serde_json::json!(["Interni", "Vuota"]));
+        assert_eq!(p.stato["cartella_di"], serde_json::json!({ a("Interni/manoscritto.docx"): "Interni" }));
+        assert_eq!(p.stato["scelto"], serde_json::json!(a("Interni/manoscritto.docx")));
+        assert_eq!(p.stato["scelte"][0]["file"], serde_json::json!(a("Interni/manoscritto.docx")));
+        assert_eq!(p.stato["scelte"][0]["scelte"]["extra1"], serde_json::json!(a("File collegati/foto.png")));
+        assert_eq!(p.stato["scelte"][0]["scelte"]["pdf"], serde_json::json!(a("libro_esempio.pdf")));
+        assert_eq!(p.stato["esiti"], serde_json::json!([]));
+        // una seconda raccolta non va mai su quella che c'è
+        raccogli_in(&pr, &stato, &dest).unwrap();
+        let r2 = raccogli_in(&pr, &stato, &dest).unwrap();
+        assert!(r2.cartella.ends_with("Il libro \u{2013} raccolta 2"), "{}", r2.cartella);
+        assert!(raccogli_in(&pr, &stato, &d.join("non-c-e")).is_err());
+        // la raccolta non rientra se si importa la cartella che la contiene
+        assert!(elenca_cartella_da(&dest).unwrap().file.is_empty());
     }
 
     #[test]
