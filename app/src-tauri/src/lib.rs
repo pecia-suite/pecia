@@ -791,6 +791,66 @@ fn salva_progetto(app: tauri::AppHandle, percorso: String, stato: serde_json::Va
     Ok(f)
 }
 
+// ---- importare una cartella intera nella libreria
+
+/// I tipi di file che la libreria accetta (gli stessi della pagina).
+const TIPI_LIBRERIA: &[&str] = &["docx", "doc", "odt", "rtf", "pdf", "png", "jpg", "jpeg", "tif", "tiff", "txt", "idml", "pecia"];
+const MASSIMO_CARTELLA: usize = 500;
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct ContenutoCartella {
+    /// i file ammessi, anche nelle sottocartelle, in ordine alfabetico
+    file: Vec<String>,
+    /// true se la cartella ne aveva più del massimo e ne sono stati presi solo i primi
+    troncata: bool,
+}
+
+/// Una cartella di uscita di Pecia («libro – Pulisci», «… – Social»), o le versioni precedenti: non si importano.
+fn cartella_da_saltare(nome: &str) -> bool {
+    nome.starts_with('.') || nome == "Versioni precedenti" || nome.contains(" \u{2013} ")
+}
+
+fn elenca_cartella_da(radice: &Path) -> Result<ContenutoCartella, String> {
+    if !radice.is_dir() {
+        return Err("Non trovo la cartella: è stata spostata o cancellata?".into());
+    }
+    let mut file: Vec<String> = Vec::new();
+    let mut da_vedere = vec![radice.to_path_buf()];
+    let mut troncata = false;
+    while let Some(c) = da_vedere.pop() {
+        let Ok(d) = std::fs::read_dir(&c) else { continue };
+        for e in d.flatten() {
+            let p = e.path();
+            let nome = e.file_name().to_string_lossy().into_owned();
+            // si guarda il tipo senza seguire i collegamenti: niente giri infiniti
+            let Ok(t) = e.file_type() else { continue };
+            if t.is_dir() {
+                if !cartella_da_saltare(&nome) {
+                    da_vedere.push(p);
+                }
+            } else if t.is_file()
+                && !nome.starts_with('.')
+                && p.extension().is_some_and(|x| TIPI_LIBRERIA.contains(&x.to_string_lossy().to_lowercase().as_str()))
+            {
+                file.push(p.to_string_lossy().into_owned());
+            }
+        }
+    }
+    file.sort_by_key(|f| f.to_lowercase());
+    if file.len() > MASSIMO_CARTELLA {
+        file.truncate(MASSIMO_CARTELLA);
+        troncata = true;
+    }
+    Ok(ContenutoCartella { file, troncata })
+}
+
+/// I file di una cartella da mettere nella libreria; `None` se il percorso non è una cartella.
+#[tauri::command]
+fn elenca_cartella(percorso: String) -> Option<ContenutoCartella> {
+    let p = Path::new(&percorso);
+    if p.is_dir() { elenca_cartella_da(p).ok() } else { None }
+}
+
 // ---- Apri recenti: gli ultimi dieci progetti, il più recente in alto
 
 const QUANTI_RECENTI: usize = 10;
@@ -869,6 +929,7 @@ fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recen
         &voce("salva_con_nome", Some("CmdOrCtrl+Shift+S"))?,
         &PredefinedMenuItem::separator(app)?,
         &voce("aggiungi_file", Some("CmdOrCtrl+Shift+O"))?,
+        &voce("aggiungi_cartella", Some("CmdOrCtrl+Alt+Shift+O"))?,
     ])?;
 
     // senza il menu Modifica, Copia e Incolla smettono di funzionare nei campi di testo
@@ -1444,7 +1505,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale])
         .run(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra");
 }
@@ -2127,6 +2188,43 @@ if len(sys.argv) > 2:
         std::fs::write(&futuro, r#"{"pecia":2,"tipo":"progetto"}"#).unwrap();
         assert!(leggi_progetto_da(&futuro).unwrap_err().contains("più nuova"));
         assert!(leggi_progetto_da(&d.join("manca.pecia")).unwrap_err().contains("spostato"));
+    }
+
+    #[test]
+    fn una_cartella_si_importa_con_le_sottocartelle_e_senza_le_uscite() {
+        let d = cartella_nuova("importa");
+        let scrivi = |p: &str| {
+            let f = d.join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, b"x").unwrap();
+        };
+        for p in ["b.docx", "A.PDF", "capitoli/uno.odt", "capitoli/immagini/foto.JPG", "note.xyz", ".nascosto.docx", ".cache/x.docx",
+                  "libro – Pulisci/libro_pulito.docx", "Versioni precedenti/c 1.idml", "capitoli/appunti.txt"] {
+            scrivi(p);
+        }
+        let r = elenca_cartella_da(&d).unwrap();
+        let nomi: Vec<String> = r.file.iter().map(|f| f.strip_prefix(&format!("{}/", d.to_string_lossy())).unwrap().to_string()).collect();
+        assert_eq!(nomi, vec!["A.PDF", "b.docx", "capitoli/appunti.txt", "capitoli/immagini/foto.JPG", "capitoli/uno.odt"]);
+        assert!(!r.troncata);
+        // troppi file: si prendono i primi e lo si dice
+        for i in 0..MASSIMO_CARTELLA {
+            scrivi(&format!("molti/f{i:04}.txt"));
+        }
+        let r = elenca_cartella_da(&d).unwrap();
+        assert_eq!((r.file.len(), r.troncata), (MASSIMO_CARTELLA, true));
+        assert!(elenca_cartella_da(&d.join("non-c-e")).is_err());
+        assert!(elenca_cartella(d.join("b.docx").to_string_lossy().into_owned()).is_none());
+    }
+
+    #[test]
+    fn la_cartella_esempi_da_i_file_attesi() {
+        let r = elenca_cartella_da(&esempio("")).unwrap();
+        let nomi: Vec<String> = r.file.iter().map(|f| Path::new(f).file_name().unwrap().to_string_lossy().into_owned()).collect();
+        for atteso in ["libro_esempio.pdf", "manoscritto_esempio.docx", "copertina_esempio.pdf"] {
+            assert!(nomi.iter().any(|n| n == atteso), "manca {atteso}: {nomi:?}");
+        }
+        // le cartelle di uscita degli esempi («manoscritto_esempio – Confronto») non entrano
+        assert!(!r.file.iter().any(|f| f.contains(" \u{2013} ")));
     }
 
     #[test]

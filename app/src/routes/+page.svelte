@@ -203,18 +203,33 @@
   let trascino = $state(false);
   let avviso = $state('');
 
-  function aggiungi(percorsi: string[]) {
+  function mettiInLibreria(p: string) {
+    if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome: p.split('/').pop() ?? p });
+    scelto = p;
+  }
+  // un percorso che è una cartella entra con tutti i suoi file (anche nelle sottocartelle)
+  async function aggiungi(percorsi: string[]) {
     avviso = '';
     for (const p of percorsi) {
+      const cartella = await invoke<{ file: string[]; troncata: boolean } | null>('elenca_cartella', { percorso: p }).catch(() => null);
+      if (cartella) {
+        if (!cartella.file.length) avviso = t.cartella_vuota;
+        else if (cartella.troncata) avviso = t.cartella_grande;
+        cartella.file.forEach(mettiInLibreria);
+        continue;
+      }
       const nome = p.split('/').pop() ?? p;
       const est = nome.split('.').pop()?.toLowerCase() ?? '';
       if (!estensioni.includes(est)) {
         avviso = t.formato_non_ammesso;
         continue;
       }
-      if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome });
-      scelto = p;
+      mettiInLibreria(p);
     }
+  }
+  async function scegliCartella() {
+    const r = await scegliFile({ directory: true, multiple: false });
+    if (typeof r === 'string') await aggiungi([r]);
   }
   // ---- progetto («….pecia»): la libreria del libro. Senza progetto la finestra è «Senza titolo».
   // Modificato = la libreria non è più quella dell'ultimo salvataggio (per «Senza titolo»: non è vuota).
@@ -414,6 +429,8 @@
         return salva(true);
       case 'aggiungi_file':
         return scegliDalMac();
+      case 'aggiungi_cartella':
+        return scegliCartella();
       case 'impostazioni':
         impostazioniAperte = true;
         return;
@@ -804,7 +821,10 @@
       </ul>
     {/if}
     {#if avviso}<p class="errore">{avviso}</p>{/if}
-    <button class="aggiungi" onclick={scegliDalMac}>{t.aggiungi_file}</button>
+    <div class="aggiungi-due">
+      <button class="aggiungi" onclick={scegliDalMac}>{t.aggiungi_file}</button>
+      <button class="aggiungi" onclick={scegliCartella}>{t.aggiungi_cartella}</button>
+    </div>
   </aside>
 
   <main class="anteprima">
@@ -1349,6 +1369,15 @@
   }
   .togli:hover {
     color: var(--testo);
+  }
+  .aggiungi-due .aggiungi {
+    margin-top: 0;
+  }
+  .aggiungi-due {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
   }
   .aggiungi {
     margin-top: 12px;
