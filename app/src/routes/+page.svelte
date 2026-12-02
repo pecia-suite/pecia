@@ -152,6 +152,9 @@
       const f = scelto;
       const sp = await invoke<Spec>('leggi_opzioni', { strumento: s.id, file: f });
       specDi = f;
+      // il pannello deve essere già sullo schermo quando si leggono i valori di partenza: è lui che mette
+      // i predefiniti, e con «Carico…» ancora visibile si ricorderebbero come scelte cambiate (progetto «Modificato»)
+      carico = false;
       await mostra(s.id, sp, f, {});
     } catch (e) {
       errore = String(e);
