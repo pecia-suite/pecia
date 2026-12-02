@@ -2600,6 +2600,81 @@ if len(sys.argv) > 2:
         assert!(elenca_cartella_da(&dest).unwrap().file.is_empty());
     }
 
+    /// La prova di chiusura della 0.3: il libro d'esempio fa tutto il giro di un progetto, come farebbe
+    /// l'interfaccia (che manda e riceve lo stesso «stato del lavoro»).
+    #[test]
+    fn giro_completo_della_0_3_sul_libro_d_esempio() {
+        // 1. una cartella di lavoro con gli esempi, il manoscritto in una sottocartella
+        let base = cartella_nuova("giro-03");
+        let libro = base.join("Libro");
+        std::fs::create_dir_all(libro.join("testi")).unwrap();
+        std::fs::copy(esempio("libro_esempio.pdf"), libro.join("libro_esempio.pdf")).unwrap();
+        std::fs::copy(esempio("copertina_esempio.pdf"), libro.join("copertina_esempio.pdf")).unwrap();
+        std::fs::copy(esempio("manoscritto_esempio.docx"), libro.join("testi/manoscritto_esempio.docx")).unwrap();
+        // 2. importa la cartella: le cartelle della libreria come sul disco («Libro», «Libro/testi»)
+        let importati = elenca_cartella_da(&libro).unwrap();
+        assert_eq!(importati.file.len(), 3);
+        let mut cartella_di = serde_json::Map::new();
+        for f in &importati.file {
+            let rel = Path::new(f).strip_prefix(&libro).unwrap();
+            let sotto = rel.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+            let c = if sotto.is_empty() { "Libro".to_string() } else { format!("Libro/{sotto}") };
+            cartella_di.insert(f.clone(), serde_json::json!(c));
+        }
+        let manoscritto = libro.join("testi/manoscritto_esempio.docx").to_string_lossy().into_owned();
+        let pdf = libro.join("libro_esempio.pdf").to_string_lossy().into_owned();
+        // 3. una cartella nuova e un file spostato dentro
+        cartella_di.insert(pdf.clone(), serde_json::json!("Stampa"));
+        // 4. un lavoro con uno strumento
+        let r = esegui_prova(&m(), "conta_parole", &manoscritto, &scelte(&[("tariffa", "12")])).unwrap();
+        assert!(Path::new(&r.uscita).is_file());
+        let stato = serde_json::json!({
+            "libreria": importati.file,
+            "cartelle": ["Libro", "Libro/testi", "Stampa", "Da fare"],
+            "cartella_di": cartella_di,
+            "scelto": manoscritto, "aperto": "conta_parole",
+            "scelte": [{"strumento": "conta_parole", "file": "", "scelte": {"tariffa": "12"}}],
+            "esiti": [{"file": manoscritto, "strumento": "conta_parole", "nome": "Conta parole", "uscita": r.uscita, "cartella": r.cartella, "rapporto": r.rapporto, "anteprima": r.anteprima}]
+        });
+        // 5. salva il progetto nella cartella di lavoro e «chiude»: da qui si rilegge solo dal file
+        let file = con_estensione_pecia(&base.join("Il mio libro").to_string_lossy());
+        scrivi_progetto(&file, &stato).unwrap();
+        drop(stato);
+        // 6. il giorno dopo la cartella è stata spostata
+        let spostata = cartella_nuova("giro-03-dopo").join("Archivio");
+        std::fs::rename(&base, &spostata).unwrap();
+        let p = leggi_progetto_da(&spostata.join("Il mio libro.pecia")).unwrap();
+        let nuovo = |f: &str| f.replacen(&base.to_string_lossy().into_owned(), &spostata.to_string_lossy(), 1);
+        assert!(p.mancanti.is_empty());
+        assert_eq!(p.stato["libreria"].as_array().unwrap().len(), 3);
+        assert_eq!(p.stato["cartelle"], serde_json::json!(["Da fare", "Libro", "Libro/testi", "Stampa"]));
+        assert_eq!(p.stato["cartella_di"][nuovo(&manoscritto)], "Libro/testi");
+        assert_eq!(p.stato["cartella_di"][nuovo(&pdf)], "Stampa");
+        assert_eq!(p.stato["scelto"], serde_json::json!(nuovo(&manoscritto)));
+        assert_eq!(p.stato["aperto"], "conta_parole");
+        assert_eq!(p.stato["scelte"][0]["scelte"]["tariffa"], "12");
+        let e = &p.stato["esiti"][0];
+        assert_eq!(e["uscita"], serde_json::json!(nuovo(&r.uscita)));
+        assert!(Path::new(e["uscita"].as_str().unwrap()).is_file());
+        assert_eq!(e["rapporto"], serde_json::json!(r.rapporto));
+        // 7. raccoglie i file e apre la raccolta da un'altra parte
+        let consegna = cartella_nuova("giro-03-consegna");
+        let rac = raccogli_in(&spostata.join("Il mio libro.pecia"), &p.stato, &consegna).unwrap();
+        assert_eq!(rac.file, 3);
+        let collega = cartella_nuova("giro-03-collega").join("Dal collega");
+        std::fs::rename(&rac.cartella, &collega).unwrap();
+        let q = leggi_progetto_da(&collega.join("Il mio libro.pecia")).unwrap();
+        assert!(q.mancanti.is_empty());
+        let m_rac = collega.join("Libro/testi/manoscritto_esempio.docx").to_string_lossy().into_owned();
+        assert_eq!(q.stato["scelto"], serde_json::json!(m_rac));
+        assert_eq!(q.stato["cartella_di"][&m_rac], "Libro/testi");
+        assert!(collega.join("Stampa/libro_esempio.pdf").is_file());
+        assert_eq!(q.stato["cartelle"], p.stato["cartelle"]);
+        assert_eq!(q.stato["scelte"], p.stato["scelte"]);
+        // 8. sulla raccolta gli strumenti funzionano
+        assert!(esegui_prova(&m(), "conta_parole", &m_rac, &scelte_base()).is_ok());
+    }
+
     #[test]
     fn i_recenti_tengono_dieci_progetti_senza_doppi_ne_spariti() {
         let d = cartella_nuova("recenti");
