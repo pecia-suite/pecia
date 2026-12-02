@@ -118,3 +118,8 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - Un risultato torna solo se il suo file d'uscita c'è ancora; un file sparito dalla libreria porta via i suoi risultati.
 - Il confronto «Modificato» non guarda l'ordine delle chiavi delle scelte (il nucleo le restituisce in ordine alfabetico).
 - Il rapporto di ogni risultato è copiato nel progetto (testo): un progetto con molti risultati pesa qualche decina di KB in più, accettabile.
+
+## 2026-12-02 · Salvataggio automatico (tappa 0.3, passo 5)
+- Solo per un progetto già salvato una volta: senza titolo Pecia non sceglie da sola dove scrivere (la sessione ricordata a ogni cambio protegge comunque il lavoro). Scatta quando il progetto risulta «Modificato», dopo l'intervallo; salva sul file del progetto senza chiedere. Dopo, la barra dice «Salvato automaticamente alle HH:MM» finché non cambia altro.
+- Intervallo nelle Impostazioni (`autosalvataggio` in `impostazioni.json`): 1, 2 (predefinito, campo vuoto), 5, 10 minuti o mai. I file di impostazioni di prima si leggono ancora.
+- Scelta tecnica: un solo salvataggio, sul file del progetto (non una copia di recupero a parte): il salvataggio manuale e quello automatico sono lo stesso gesto, come in Premiere. Le versioni precedenti del progetto restano a un passo successivo, se servono.

@@ -1341,6 +1341,9 @@ struct Impostazioni {
     /// cartella personale; vuoto = quella di partenza
     #[serde(default)]
     cartella: String,
+    /// ogni quanti minuti si salva da sé un progetto già salvato: «0» = mai; vuoto = ogni 2 minuti
+    #[serde(default)]
+    autosalvataggio: String,
 }
 
 fn cartella_base(app: &tauri::AppHandle) -> PathBuf {
@@ -1406,7 +1409,10 @@ fn leggi_impostazioni(app: tauri::AppHandle) -> ImpostazioniInviate {
 
 #[tauri::command]
 fn salva_impostazioni(app: tauri::AppHandle, nuove: Impostazioni) -> Result<(), String> {
-    if !ammesso(&nuove.lingua, &["it", "en"]) || !ammesso(&nuove.profilo, &["autore", "editore", "grafico", "tutto"]) {
+    if !ammesso(&nuove.lingua, &["it", "en"])
+        || !ammesso(&nuove.profilo, &["autore", "editore", "grafico", "tutto"])
+        || !ammesso(&nuove.autosalvataggio, &["0", "1", "2", "5", "10"])
+    {
         return Err("Impostazione non riconosciuta.".into());
     }
     if !nuove.cartella.is_empty() {
@@ -1559,9 +1565,12 @@ mod prove {
         let dir = std::env::temp_dir().join(format!("pecia-prova-imp-{}", std::process::id()));
         let file = dir.join("sotto/impostazioni.json");
         assert_eq!(leggi_file_impostazioni(&file), Impostazioni::default());
-        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new() };
+        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new(), autosalvataggio: "5".into() };
         scrivi_file_impostazioni(&file, &i).unwrap();
         assert_eq!(leggi_file_impostazioni(&file), i);
+        // un file di prima del passo 5 (senza l'intervallo) si legge ancora
+        std::fs::write(&file, r#"{"lingua":"it","profilo":"autore","cartella":""}"#).unwrap();
+        assert_eq!(leggi_file_impostazioni(&file).autosalvataggio, "");
     }
 
     #[test]

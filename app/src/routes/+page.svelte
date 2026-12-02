@@ -11,8 +11,8 @@
   import { aHex, daHex, ritocca } from '$lib/colore';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
-  type Imp = { lingua: string; profilo: string; cartella: string; cartella_in_uso?: string };
-  let imp = $state<Imp>({ lingua: '', profilo: '', cartella: '' });
+  type Imp = { lingua: string; profilo: string; cartella: string; autosalvataggio: string; cartella_in_uso?: string };
+  let imp = $state<Imp>({ lingua: '', profilo: '', cartella: '', autosalvataggio: '' });
   let caricate = $state(false);
   let impostazioniAperte = $state(false);
   let mostraTutti = $state(false);
@@ -33,7 +33,7 @@
     imp = { ...imp, ...nuove };
     try {
       await invoke('salva_impostazioni', {
-        nuove: { lingua: imp.lingua, profilo: imp.profilo, cartella: imp.cartella },
+        nuove: { lingua: imp.lingua, profilo: imp.profilo, cartella: imp.cartella, autosalvataggio: imp.autosalvataggio },
       });
       avvisoImp = '';
       if (nuove.cartella !== undefined) await caricaImpostazioni();
@@ -313,6 +313,24 @@
   function rispondi(r: 'salva' | 'non' | 'annulla') {
     domanda?.(r);
   }
+
+  // salvataggio automatico: solo per un progetto già salvato una volta (senza titolo non si sceglie un posto da soli).
+  // Parte quando il progetto risulta modificato e scatta dopo l'intervallo delle impostazioni (vuoto = 2 minuti, 0 = mai).
+  let autoSalvato = $state('');
+  $effect(() => {
+    const minuti = imp.autosalvataggio === '' ? 2 : Number(imp.autosalvataggio);
+    if (!progetto || !modificato || !(minuti > 0) || domanda) return;
+    const timer = setTimeout(async () => {
+      if (await salva(false)) {
+        autoSalvato = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+      }
+    }, minuti * 60_000);
+    return () => clearTimeout(timer);
+  });
+  // «Salvato automaticamente alle 10:42» resta finché non cambia qualcosa
+  $effect(() => {
+    if (modificato) autoSalvato = '';
+  });
 
   function cartellaDi(p: string) {
     return p.slice(0, p.lastIndexOf('/'));
@@ -676,7 +694,8 @@
     </div>
     <div class="titolo-progetto" data-tauri-drag-region>
       <span data-tauri-drag-region>{nomeProgetto}</span>
-      {#if modificato}<span class="modificato" data-tauri-drag-region>— {t.modificato}</span>{/if}
+      {#if modificato}<span class="modificato" data-tauri-drag-region>— {t.modificato}</span>
+      {:else if autoSalvato}<span class="modificato" data-tauri-drag-region>— {t.salvato_auto.replace('{ora}', autoSalvato)}</span>{/if}
     </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
     <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={t.impostazioni} aria-label={t.impostazioni}>⚙</button>
@@ -739,6 +758,17 @@
           <select value={imp.profilo} onchange={(e) => salvaImp({ profilo: e.currentTarget.value })}>
             {#each profili as p (p)}<option value={p}>{t[`p_${p}`]}</option>{/each}
           </select>
+        </label>
+        <label class="campo">
+          <span class="etichetta">{t.imp_auto}</span>
+          <select value={imp.autosalvataggio} onchange={(e) => salvaImp({ autosalvataggio: e.currentTarget.value })}>
+            <option value="">{t.imp_auto_ogni.replace('{n}', '2')}</option>
+            <option value="1">{t.imp_auto_ogni.replace('{n}', '1')}</option>
+            <option value="5">{t.imp_auto_ogni.replace('{n}', '5')}</option>
+            <option value="10">{t.imp_auto_ogni.replace('{n}', '10')}</option>
+            <option value="0">{t.imp_auto_mai}</option>
+          </select>
+          <p class="aiuto">{t.imp_auto_aiuto}</p>
         </label>
         <div class="campo">
           <span class="etichetta">{t.imp_cartella}</span>

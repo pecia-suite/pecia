@@ -109,6 +109,11 @@ const it = {
   // progetti
   senza_titolo: 'Senza titolo',
   modificato: 'Modificato',
+  salvato_auto: 'Salvato automaticamente alle {ora}',
+  imp_auto: 'Salvataggio automatico',
+  imp_auto_ogni: 'Ogni {n} minuti',
+  imp_auto_mai: 'Mai',
+  imp_auto_aiuto: 'Vale per i progetti già salvati almeno una volta: Pecia li salva da sé dopo l\u2019intervallo scelto, senza chiedere.',
   salvare_titolo: 'Salvare le modifiche a «{nome}»?',
   salvare_aiuto: 'Se non salvi, le modifiche fatte dall\u2019ultimo salvataggio si perdono.',
   salva: 'Salva',
@@ -257,6 +262,11 @@ const en: Testi = {
   // projects
   senza_titolo: 'Untitled',
   modificato: 'Edited',
+  salvato_auto: 'Autosaved at {ora}',
+  imp_auto: 'Autosave',
+  imp_auto_ogni: 'Every {n} minutes',
+  imp_auto_mai: 'Never',
+  imp_auto_aiuto: 'Applies to projects saved at least once: Pecia saves them by itself after the chosen interval, without asking.',
   salvare_titolo: 'Save changes to “{nome}”?',
   salvare_aiuto: 'If you don\u2019t save, the changes since the last save are lost.',
   salva: 'Save',
