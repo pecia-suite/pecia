@@ -407,7 +407,7 @@ fn stato_blender(l: &Luoghi, pref: Pref) -> Stato {
     let pesa = peso(&l.radice.join("Blender"));
     let mut s = riassumi("blender", copie, &pref, testo_minimo(BLENDER_MINIMO), pesa);
     if pref.browser && s.stato != "trovato" {
-        s.nei_download = blender_nei_download(&l.casa.join("Downloads")).map(|p| p.to_string_lossy().into_owned());
+        s.nei_download = senza_attese(l.casa.join("Downloads"), blender_nei_download);
     }
     s
 }
@@ -429,6 +429,17 @@ fn blender_nei_download(download: &Path) -> Option<PathBuf> {
             n.starts_with("blender-") && n.ends_with(&fine)
         })
         .max_by(|a, b| confronta_testi(&nome_di(a), &nome_di(b)))
+}
+
+/// Cerca nei Download senza mai fermare la scheda. macOS protegge quella cartella: la prima volta chiede
+/// il permesso e la lettura resta ferma finché l'utente non risponde. Dopo un attimo si va avanti senza;
+/// quando l'utente ha risposto e torna su Pecia, il ricontrollo trova il file.
+fn senza_attese(download: PathBuf, cerca: fn(&Path) -> Option<PathBuf>) -> Option<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(cerca(&download));
+    });
+    rx.recv_timeout(Duration::from_millis(1500)).ok().flatten().map(|p| p.to_string_lossy().into_owned())
 }
 
 fn file_in(dir: &Path) -> Vec<PathBuf> {
@@ -511,7 +522,7 @@ fn stato_java(l: &Luoghi, pref: &Pref) -> Stato {
     let copie = copie_java(l);
     let mut s = riassumi("java", copie, pref, JAVA_MINIMO.to_string(), peso(&l.radice.join("Java")));
     if pref.browser && s.stato != "trovato" {
-        s.nei_download = java_nei_download(&l.casa.join("Downloads")).map(|p| p.to_string_lossy().into_owned());
+        s.nei_download = senza_attese(l.casa.join("Downloads"), java_nei_download);
     }
     s
 }
@@ -628,7 +639,7 @@ fn stato_lt(l: &Luoghi, pref: &HashMap<String, Pref>) -> Stato {
         s.stato = "manca_java".into();
     }
     if p.browser && (s.stato == "mancante" || s.stato == "vecchio") {
-        s.nei_download = lt_nei_download(&l.casa.join("Downloads")).map(|p| p.to_string_lossy().into_owned());
+        s.nei_download = senza_attese(l.casa.join("Downloads"), lt_nei_download);
     }
     s.java = Some(Box::new(java));
     s
@@ -1239,8 +1250,9 @@ pub fn installa_java(l: &Luoghi, sorgente: &Path, controlla_firma: bool, lavoro:
             let _ = std::fs::remove_dir_all(&tmp);
             return Err(errore.into());
         }
-        // dentro il pacchetto: …/Payload/Library/Java/JavaVirtualMachines/<nome>.jdk/Contents/Home
-        let home = cerca_home_java(&aperto, 7).ok_or("In questo pacchetto non c'è Java.")?;
+        // dentro il pacchetto: payload.pkg/Payload/Library/Java/JavaVirtualMachines/<nome>.jre/Contents/Home
+        // (otto livelli sotto, nel .pkg di Temurin; si guarda fino a dieci)
+        let home = cerca_home_java(&aperto, 10).ok_or("In questo pacchetto non c'è Java.")?;
         let bundle = home.parent().and_then(Path::parent).ok_or(errore)?;
         std::fs::rename(bundle, pronta.join(nome_di(bundle))).map_err(|_| errore.to_string())?;
     } else {
@@ -1396,6 +1408,9 @@ pub fn procura(
                 }
                 let _ = std::fs::remove_file(f);
             }
+            // finito: la cartella degli scaricamenti di questo componente non serve più
+            let _ = std::fs::remove_dir(&cartella);
+            let _ = std::fs::remove_dir(l.radice.join("Scaricamenti"));
         }
     }
     // la copia nuova di Pecia diventa quella in uso, e si prova che parta
@@ -1749,6 +1764,30 @@ mod prove {
         assert!(d.join("LanguageTool-6.6.zip").is_file() && tgz.is_file());
         // installato, non propone più il file dei Download
         assert!(s.nei_download.is_none());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn java_si_installa_anche_dal_pacchetto_pkg_di_adoptium() {
+        // un .pkg fatto come quello di Temurin: Library/Java/JavaVirtualMachines/temurin-25.jre/Contents/Home
+        let l = luoghi("pkg");
+        let radice = l.casa.join("radice");
+        let jvm = radice.join("Library/Java/JavaVirtualMachines");
+        java_finto(&jvm, "25.0.5.1");
+        std::fs::rename(jvm.join("jdk-25.0.5.1-jre"), jvm.join("temurin-25.jre")).unwrap();
+        let pkg = l.casa.join("Downloads/OpenJDK25U-jre_aarch64_mac_hotspot_25.0.5.1_2.pkg");
+        let ok = Command::new("/usr/bin/pkgbuild")
+            .args(["--quiet", "--identifier", "net.temurin.prova", "--version", "1", "--root"])
+            .arg(&radice)
+            .arg(&pkg)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        let home = installa_java(&l, &pkg, false, &Lavoro::default()).unwrap();
+        assert!(home.ends_with("temurin-25.jre/Contents/Home"), "{}", home.display());
+        assert_eq!(versione_java(&home).unwrap(), "25.0.5.1");
+        assert!(!l.radice.join(".in_corso-java").exists());
     }
 
     #[test]
