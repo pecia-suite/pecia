@@ -1,6 +1,9 @@
 <script lang="ts" module>
   /** Un file della libreria; `cartella` è la cartella della libreria («Interni/Capitoli»), vuota = alla radice. */
-  export type Voce = { percorso: string; nome: string; cartella: string };
+  /** ruolo = il ruolo del file nel libro (vuoto finché Pecia non l'ha riconosciuto); incerto = da confermare */
+  export type Voce = { percorso: string; nome: string; cartella: string; ruolo?: string; incerto?: boolean };
+  export const RUOLI = ['manoscritto', 'interno', 'copertina', 'immagini', 'materiali', 'altri'] as const;
+  export type Ruolo = (typeof RUOLI)[number];
 
   /** «A/B/C» → ["A", "A/B", "A/B/C"]: una cartella porta con sé quelle che la contengono. */
   export function conGenitori(c: string): string[] {
@@ -18,7 +21,7 @@
   import { SvelteSet } from 'svelte/reactivity';
   import { tick } from 'svelte';
   import type { Testi } from './testi';
-  import Icona from './Icona.svelte';
+  import Icona, { type NomeIcona } from './Icona.svelte';
 
   let {
     voci = $bindable([]),
@@ -145,6 +148,17 @@
     else if (a === 'rinomina') modificaNome(c);
     else if (a === 'togli') togliCartella(c);
   }
+  // il ruolo: l'icona a sinistra del file è un menu; scegliere (anche lo stesso ruolo) lo conferma
+  const nomeRuolo = (r: string) => (t as unknown as Record<string, string>)['ruolo_' + r] ?? r;
+  const iconaRuolo = (r: string | undefined) => ('ruolo-' + (r && (RUOLI as readonly string[]).includes(r) ? r : 'altri')) as NomeIcona;
+  const titoloRuolo = (v: Voce) =>
+    v.incerto ? t.ruolo_da_confermare.replace('{ruolo}', nomeRuolo(v.ruolo ?? '')) : `${t.ruolo}: ${nomeRuolo(v.ruolo ?? 'altri')}`;
+  function scegliRuolo(p: string, e: Event) {
+    const s = e.currentTarget as HTMLSelectElement;
+    const r = s.value;
+    s.value = '';
+    if (r) voci = voci.map((v) => (v.percorso === p ? { ...v, ruolo: r, incerto: false } : v));
+  }
   function azioneFile(p: string, e: Event) {
     const s = e.currentTarget as HTMLSelectElement;
     const a = s.value;
@@ -195,6 +209,19 @@
   {/each}
   {#each fileIn(g) as v (v.percorso)}
     <li class="voce" class:attivo={v.percorso === scelto} style:--livello={livello}>
+      <span class="ruolo" class:incerto={v.incerto} class:attesa={!v.ruolo} title={v.ruolo ? titoloRuolo(v) : ''}>
+        <Icona nome={iconaRuolo(v.ruolo)} size={14} />
+        {#if v.ruolo}
+          <select aria-label={titoloRuolo(v)} onchange={(e) => scegliRuolo(v.percorso, e)}>
+            <option value="" disabled selected hidden></option>
+            <optgroup label={t.ruolo}>
+              {#each RUOLI as r (r)}
+                <option value={r}>{r === v.ruolo && !v.incerto ? '✓ ' : '   '}{nomeRuolo(r)}</option>
+              {/each}
+            </optgroup>
+          </select>
+        {/if}
+      </span>
       <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
       {#if cartelle.length}
         <span class="menu" title={t.sposta_in}>
@@ -272,8 +299,48 @@
     text-overflow: ellipsis;
   }
   .file {
-    /* il nome del file allineato a quello della cartella che lo contiene */
-    padding: 6px 8px 6px calc(8px + var(--rientro));
+    padding: 6px 8px 6px 4px;
+  }
+  .fissati .file {
+    padding-left: 8px;
+  }
+  /* l'icona del ruolo, allineata con l'icona della cartella che contiene il file; è anche il menu dei ruoli */
+  .ruolo {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: none;
+    margin-left: calc(14px + var(--rientro));
+    padding: 2px;
+    border-radius: 3px;
+    color: var(--testo-3);
+  }
+  .ruolo:hover {
+    color: var(--testo);
+  }
+  .ruolo.attesa {
+    opacity: 0.35;
+  }
+  /* da confermare: l'icona nel colore d'accento, con un punto */
+  .ruolo.incerto {
+    color: var(--accento);
+  }
+  .ruolo.incerto::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: -1px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accento);
+  }
+  .ruolo select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
   }
   .apri {
     display: flex;

@@ -843,6 +843,122 @@ fn pulisci_cartelle(st: &serde_json::Value, libreria: &[String]) -> (Vec<String>
     (cartelle, di)
 }
 
+// ---- le fonti hanno un ruolo (struttura del progetto, passo 2): manoscritto, interno impaginato, copertina,
+// immagini, materiali, altri file. Pecia lo propone quando un file entra; se non è sicuro lo segna «da confermare»
+// e l'interfaccia lo chiede con un menu, mai con un errore.
+
+const RUOLI: &[&str] = &["manoscritto", "interno", "copertina", "immagini", "materiali", "altri"];
+
+/// Il ruolo di ogni file della libreria (solo ruoli noti) e i file con il ruolo ancora da confermare.
+/// Un file senza ruolo resta senza: l'interfaccia lo fa riconoscere.
+fn pulisci_ruoli(st: &serde_json::Value, libreria: &[String]) -> (serde_json::Map<String, serde_json::Value>, Vec<String>) {
+    let mut di = serde_json::Map::new();
+    for p in libreria {
+        if let Some(r) = st["ruolo_di"][p].as_str().filter(|r| RUOLI.contains(r)) {
+            di.insert(p.clone(), serde_json::json!(r));
+        }
+    }
+    let da_confermare = st["da_confermare"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v.as_str())
+        .filter(|p| di.contains_key(*p))
+        .map(str::to_string)
+        .fold(Vec::new(), |mut v, p| {
+            if !v.contains(&p) {
+                v.push(p);
+            }
+            v
+        });
+    (di, da_confermare)
+}
+
+#[derive(serde::Serialize, Debug, PartialEq)]
+struct Riconosciuto {
+    percorso: String,
+    ruolo: String,
+    /// Pecia non è sicura: chiede di confermare
+    incerto: bool,
+    /// le pagine, per i PDF (0 = non è un PDF o non si legge)
+    pagine: u32,
+}
+
+/// Il ruolo che si capisce dal file senza aprirlo (tutti tranne i PDF): (ruolo, incerto).
+fn ruolo_senza_aprire(p: &Path) -> (&'static str, bool) {
+    let est = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let nome = p.file_stem().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let tipo_pecia = |f: &Path| -> String {
+        std::fs::read(f)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .and_then(|v| v["tipo"].as_str().map(str::to_string))
+            .unwrap_or_default()
+    };
+    match est.as_str() {
+        "docx" | "doc" | "odt" | "rtf" | "txt" | "md" => ("manoscritto", false),
+        "jpg" | "jpeg" | "png" | "tif" | "tiff" | "psd" => ("immagini", false),
+        // un IDML è una copertina se accanto ha le scelte di una copertina di Pecia o se si chiama così
+        "idml" => {
+            if tipo_pecia(&p.with_extension("pecia")) == "copertina" || ["copertin", "cover"].iter().any(|x| nome.contains(x)) {
+                ("copertina", false)
+            } else {
+                ("interno", false)
+            }
+        }
+        "pecia" if tipo_pecia(p) == "copertina" => ("copertina", false),
+        _ => ("altri", false),
+    }
+}
+
+/// Il ruolo di un PDF dalle pagine e dalla forma della prima: molte pagine = interno; una o due pagine larghe =
+/// copertina aperta; una pagina verticale = probabilmente il fronte della copertina (da confermare).
+fn ruolo_di_pdf(info: &serde_json::Value) -> (&'static str, bool, u32) {
+    let pagine = info["pagine"].as_u64().unwrap_or(0) as u32;
+    let l = info["larghezza_mm"].as_f64().unwrap_or(0.0);
+    let a = info["altezza_mm"].as_f64().unwrap_or(0.0);
+    match pagine {
+        0 => ("altri", true, 0),
+        1 | 2 if l > a => ("copertina", false, pagine),
+        1 => ("copertina", true, pagine),
+        2 | 3 => ("interno", true, pagine),
+        _ => ("interno", false, pagine),
+    }
+}
+
+fn riconosci_di(motore: &Motore, percorsi: &[String]) -> Vec<Riconosciuto> {
+    let pdf: Vec<&String> = percorsi.iter().filter(|p| p.to_lowercase().ends_with(".pdf")).collect();
+    let mut info: Vec<serde_json::Value> = Vec::new();
+    if !pdf.is_empty() {
+        if let Ok(mut c) = motore.comando("info_pdf.py") {
+            if let Ok(u) = c.args(pdf.iter().map(|p| p.as_str())).output() {
+                if u.status.success() {
+                    info = serde_json::from_slice(&u.stdout).unwrap_or_default();
+                }
+            }
+        }
+    }
+    percorsi
+        .iter()
+        .map(|p| {
+            let (ruolo, incerto, pagine) = match pdf.iter().position(|x| *x == p) {
+                Some(i) => ruolo_di_pdf(info.get(i).unwrap_or(&serde_json::Value::Null)),
+                None => {
+                    let (r, i) = ruolo_senza_aprire(Path::new(p));
+                    (r, i, 0)
+                }
+            };
+            Riconosciuto { percorso: p.clone(), ruolo: ruolo.into(), incerto, pagine }
+        })
+        .collect()
+}
+
+#[tauri::command]
+async fn riconosci_file(app: tauri::AppHandle, percorsi: Vec<String>) -> Vec<Riconosciuto> {
+    let motore = Motore::dell_app(&app);
+    tauri::async_runtime::spawn_blocking(move || riconosci_di(&motore, &percorsi)).await.unwrap_or_default()
+}
+
 #[derive(serde::Serialize, Debug, PartialEq)]
 struct Stato {
     /// lo stato con i file che ci sono ancora
@@ -876,6 +992,9 @@ fn pulisci_stato(mut st: serde_json::Value) -> Stato {
         .collect();
     let scelte: Vec<serde_json::Value> = st["scelte"].as_array().into_iter().flatten().filter(|v| v["scelte"].is_object()).cloned().collect();
     let (cartelle, cartella_di) = pulisci_cartelle(&st, &libreria);
+    let (ruolo_di, da_confermare) = pulisci_ruoli(&st, &libreria);
+    st["ruolo_di"] = serde_json::Value::Object(ruolo_di);
+    st["da_confermare"] = serde_json::json!(da_confermare);
     st["libreria"] = serde_json::json!(libreria);
     st["cartelle"] = serde_json::json!(cartelle);
     st["cartella_di"] = serde_json::Value::Object(cartella_di);
@@ -973,23 +1092,35 @@ fn con_estensione_pecia(percorso: &str) -> PathBuf {
 
 fn scrivi_progetto(file: &Path, stato: &serde_json::Value) -> Result<(), String> {
     let cartella = file.parent().unwrap_or(Path::new(""));
-    // ogni voce della libreria con la sua cartella (se ce l'ha); prima di rendere relativi i percorsi,
-    // perché la cartella si cerca col percorso completo
+    // ogni voce della libreria con la sua cartella e il suo ruolo (se li ha); prima di rendere relativi i percorsi,
+    // perché si cercano col percorso completo
+    let tutti: Vec<String> = stato["libreria"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(str::to_string).collect();
+    let (ruoli, da_confermare) = pulisci_ruoli(stato, &tutti);
     let libreria: Vec<serde_json::Value> = stato["libreria"]
         .as_array()
         .into_iter()
         .flatten()
         .map(|p| {
-            let c = p.as_str().map(|p| nome_cartella(stato["cartella_di"][p].as_str().unwrap_or_default())).unwrap_or_default();
-            let v = relativi(p, cartella);
-            if c.is_empty() { serde_json::json!({ "percorso": v }) } else { serde_json::json!({ "percorso": v, "cartella": c }) }
+            let s = p.as_str().unwrap_or_default();
+            let c = nome_cartella(stato["cartella_di"][s].as_str().unwrap_or_default());
+            let mut voce = serde_json::json!({ "percorso": relativi(p, cartella) });
+            if !c.is_empty() {
+                voce["cartella"] = serde_json::json!(c);
+            }
+            if let Some(r) = ruoli.get(s) {
+                voce["ruolo"] = r.clone();
+                if da_confermare.iter().any(|x| x == s) {
+                    voce["da_confermare"] = serde_json::json!(true);
+                }
+            }
+            voce
         })
         .collect();
-    let tutti: Vec<String> = stato["libreria"].as_array().into_iter().flatten().filter_map(|v| v.as_str()).map(str::to_string).collect();
     let (cartelle, _) = pulisci_cartelle(stato, &tutti);
     let st = relativi(stato, cartella);
     let dati = serde_json::json!({
-        "pecia": 1,
+        // versione 2: ogni voce della libreria ha il suo ruolo
+        "pecia": 2,
         "tipo": "progetto",
         "versione_app": env!("CARGO_PKG_VERSION"),
         "libreria": libreria,
@@ -1025,7 +1156,8 @@ fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
         }
         _ => return Err("Questo file non è un progetto di Pecia, oppure è rovinato.".into()),
     }
-    if dati["pecia"].as_u64().unwrap_or(0) > 1 {
+    // versione 1: senza ruoli (li propone l'interfaccia quando il progetto si apre); versione 2: con i ruoli
+    if dati["pecia"].as_u64().unwrap_or(0) > 2 {
         return Err("Questo progetto è stato salvato con una versione più nuova di Pecia: aggiorna l\u{2019}app per aprirlo.".into());
     }
     let cartella = file.parent().unwrap_or(Path::new(""));
@@ -1034,16 +1166,25 @@ fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
     // (i progetti salvati prima del passo 6b non hanno cartelle: tutto sta alla radice)
     let mut libreria: Vec<String> = Vec::new();
     let mut cartella_di = serde_json::Map::new();
+    let mut ruolo_di = serde_json::Map::new();
+    let mut da_confermare: Vec<String> = Vec::new();
     for v in d["libreria"].as_array().into_iter().flatten() {
         let Some(p) = v["percorso"].as_str() else { continue };
         let p = if p.is_empty() || Path::new(p).is_absolute() { p.to_string() } else { cartella.join(p).to_string_lossy().into_owned() };
         if let Some(c) = v["cartella"].as_str() {
             cartella_di.insert(p.clone(), serde_json::json!(c));
         }
+        if let Some(r) = v["ruolo"].as_str() {
+            ruolo_di.insert(p.clone(), serde_json::json!(r));
+            if v["da_confermare"].as_bool() == Some(true) {
+                da_confermare.push(p.clone());
+            }
+        }
         libreria.push(p);
     }
     let st = serde_json::json!({
         "libreria": libreria, "cartelle": d["cartelle"], "cartella_di": cartella_di,
+        "ruolo_di": ruolo_di, "da_confermare": da_confermare,
         "scelto": d["scelto"], "aperto": d["aperto"], "scelte": d["scelte"], "esiti": d["esiti"],
         "scheda": dati["scheda"]
     });
@@ -2089,7 +2230,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, opzioni_scheda, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, opzioni_scheda, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, riconosci_file, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
         .build(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra")
         .run(|app, evento| {
@@ -2822,6 +2963,9 @@ if len(sys.argv) > 2:
         atteso["cartella_di"] = serde_json::json!({});
         // e di prima della scheda del libro: scheda vuota
         atteso["scheda"] = serde_json::json!({});
+        // e di prima dei ruoli: nessun ruolo (li propone l'interfaccia)
+        atteso["ruolo_di"] = serde_json::json!({});
+        atteso["da_confermare"] = serde_json::json!([]);
         assert_eq!(l.stato, atteso);
         // con le cartelle: si ricordano anche quelle vuote
         let mut st = atteso;
@@ -2975,6 +3119,89 @@ if len(sys.argv) > 2:
     }
 
     #[test]
+    fn pecia_propone_il_ruolo_dei_file() {
+        let d = cartella_nuova("ruoli");
+        let copia = |nome: &str, come: &str| {
+            std::fs::copy(esempio(nome), d.join(come)).unwrap();
+            d.join(come).to_string_lossy().into_owned()
+        };
+        let manoscritto = copia("manoscritto_esempio.docx", "romanzo.docx");
+        let interno = copia("libro_esempio.pdf", "interno.pdf");
+        let distesa = copia("copertina_esempio.pdf", "stampa.pdf");
+        let idml = d.join("libro_copertina.idml");
+        std::fs::write(&idml, "x").unwrap();
+        let idml_interno = d.join("impaginato.idml");
+        std::fs::write(&idml_interno, "x").unwrap();
+        let foto = d.join("autore.jpg");
+        std::fs::write(&foto, "x").unwrap();
+        let rotto = d.join("rotto.pdf");
+        std::fs::write(&rotto, "non è un pdf").unwrap();
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let tutti = vec![manoscritto, interno, distesa, s(&idml), s(&idml_interno), s(&foto), s(&rotto)];
+        let r = riconosci_di(&m(), &tutti);
+        let ruoli: Vec<(&str, bool, u32)> = r.iter().map(|x| (x.ruolo.as_str(), x.incerto, x.pagine)).collect();
+        assert_eq!(
+            ruoli,
+            vec![
+                ("manoscritto", false, 0),
+                ("interno", false, 16),
+                ("copertina", false, 1),
+                ("copertina", false, 0),
+                ("interno", false, 0),
+                ("immagini", false, 0),
+                // un PDF che non si legge: «altri file», da confermare, mai un errore
+                ("altri", true, 0),
+            ]
+        );
+        assert_eq!(r[1].percorso, tutti[1]);
+        // una pagina verticale: probabilmente il fronte, ma da confermare; poche pagine: interno da confermare
+        let pagina = |p: u64, l: f64, a: f64| serde_json::json!({"pagine": p, "larghezza_mm": l, "altezza_mm": a});
+        assert_eq!(ruolo_di_pdf(&pagina(1, 140.0, 210.0)), ("copertina", true, 1));
+        assert_eq!(ruolo_di_pdf(&pagina(2, 300.0, 210.0)), ("copertina", false, 2));
+        assert_eq!(ruolo_di_pdf(&pagina(3, 140.0, 210.0)), ("interno", true, 3));
+        assert_eq!(ruolo_di_pdf(&pagina(4, 140.0, 210.0)), ("interno", false, 4));
+    }
+
+    #[test]
+    fn i_ruoli_si_salvano_nel_progetto() {
+        let d = cartella_nuova("ruoli-progetto");
+        std::fs::copy(esempio("libro_esempio.pdf"), d.join("libro.pdf")).unwrap();
+        std::fs::copy(esempio("copertina_esempio.pdf"), d.join("cop.pdf")).unwrap();
+        let libro = d.join("libro.pdf").to_string_lossy().into_owned();
+        let cop = d.join("cop.pdf").to_string_lossy().into_owned();
+        let stato = serde_json::json!({
+            "libreria": [libro, cop],
+            // un ruolo sconosciuto non si tiene (il file torna da riconoscere); «da confermare» solo per chi ha un ruolo
+            "ruolo_di": {libro.clone(): "interno", cop.clone(): "fantasia"},
+            "da_confermare": [libro.clone(), cop.clone(), libro.clone()],
+        });
+        let file = d.join("Libro.pecia");
+        scrivi_progetto(&file, &stato).unwrap();
+        let scritto: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        assert_eq!(scritto["pecia"], 2);
+        assert_eq!(scritto["libreria"][0], serde_json::json!({"percorso": "./libro.pdf", "ruolo": "interno", "da_confermare": true}));
+        assert_eq!(scritto["libreria"][1], serde_json::json!({"percorso": "./cop.pdf"}));
+        let p = leggi_progetto_da(&file).unwrap();
+        assert_eq!(p.stato["ruolo_di"], serde_json::json!({libro.clone(): "interno"}));
+        assert_eq!(p.stato["da_confermare"], serde_json::json!([libro.clone()]));
+        // un progetto della versione 1 si apre senza ruoli; uno di una versione futura no
+        std::fs::write(&file, r#"{"pecia":1,"tipo":"progetto","libreria":[{"percorso":"libro.pdf"}]}"#).unwrap();
+        let p = leggi_progetto_da(&file).unwrap();
+        assert_eq!(p.stato["ruolo_di"], serde_json::json!({}));
+        assert_eq!(p.stato["da_confermare"], serde_json::json!([]));
+        std::fs::write(&file, r#"{"pecia":3,"tipo":"progetto","libreria":[]}"#).unwrap();
+        assert!(leggi_progetto_da(&file).unwrap_err().contains("più nuova"));
+        // la raccolta porta con sé i ruoli, con i percorsi nuovi
+        let dest = cartella_nuova("ruoli-raccolta");
+        let r = raccogli_in(&d.join("Libro.pecia"), &stato, &dest).unwrap();
+        let p = leggi_progetto_da(Path::new(&r.progetto)).unwrap();
+        let nuovo = p.stato["libreria"][0].as_str().unwrap().to_string();
+        assert!(nuovo.starts_with(&r.cartella));
+        assert_eq!(p.stato["ruolo_di"][&nuovo], "interno");
+        assert_eq!(p.stato["da_confermare"], serde_json::json!([nuovo]));
+    }
+
+    #[test]
     fn un_progetto_del_passo_3_si_apre_ancora() {
         let d = cartella_nuova("passo3");
         std::fs::copy(esempio("libro_esempio.pdf"), d.join("libro.pdf")).unwrap();
@@ -3000,7 +3227,7 @@ if len(sys.argv) > 2:
         std::fs::write(&rotto, b"{non json").unwrap();
         assert!(leggi_progetto_da(&rotto).unwrap_err().contains("non è un progetto"));
         let futuro = d.join("futuro.pecia");
-        std::fs::write(&futuro, r#"{"pecia":2,"tipo":"progetto"}"#).unwrap();
+        std::fs::write(&futuro, r#"{"pecia":3,"tipo":"progetto"}"#).unwrap();
         assert!(leggi_progetto_da(&futuro).unwrap_err().contains("più nuova"));
         assert!(leggi_progetto_da(&d.join("manca.pecia")).unwrap_err().contains("spostato"));
     }

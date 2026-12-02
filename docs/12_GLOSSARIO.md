@@ -12,6 +12,10 @@
 | Disinstalla (un componente) | Uninstall | Togli, Rimuovi | confermato | |
 | In corso | In progress | In lavorazione, Sto lavorando, Working | confermato | |
 | Seleziona un file | Select a file | Scegli un file per attivare il pulsante | confermato | |
+| Ruolo nel libro (di un file della libreria) | Role in the book | Tipo, Categoria (il tipo è l'estensione); mai solo «Ruolo» dove si parla di Profilo | ★ da confermare | |
+| Interno impaginato (ruolo: PDF o IDML dell'interno) | Typeset interior | Interno (da solo), Corpo del libro | ★ da confermare | |
+| Materiali (ruolo: foto dell'autore, logo, font) | Assets | Risorse, Allegati | ★ da confermare | |
+| Altri file (ruolo: riferimenti) | Other files | Varie, Extra | ★ da confermare | |
 | Crea pacchetto… · «– pacchetto» | Package… | Raccogli i file, Collect | ★ da confermare | Raccogli i file… · «– raccolta» |
 | Fissati | Pinned | Sempre disponibili, Preferiti | ★ da confermare | Sempre disponibili |
 | Verifica PDF | Preflight | Controlla PDF, Check PDF | ★ da confermare | Controlla PDF |

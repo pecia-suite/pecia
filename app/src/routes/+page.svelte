@@ -156,13 +156,26 @@
   function conScheda(id: string, sp: Spec): Spec {
     const campi = CAMPI_DI[id];
     if (!campi) return sp;
-    const s = pulita($state.snapshot(scheda));
+    const s = piena(pulita($state.snapshot(scheda)));
     for (const r of sp.schede ? sp.schede.flatMap((x) => x.righe) : (sp.righe ?? [])) {
       const v = r.chiave && campi[r.chiave] ? s[campi[r.chiave]] : '';
       if (!v) continue;
       if (r.tipo === 'campo' || (r.tipo === 'popup' && r.voci?.some(([k]) => k === v))) r.predefinito = v;
     }
     return sp;
+  }
+  /** Nella scheda, le pagine lette dall'interno compaiono in grigio nel campo, con da dove vengono. */
+  function conPagine(sp: Spec): Spec {
+    const i = internoPdf;
+    if (!i) return sp;
+    const c: Spec = JSON.parse(JSON.stringify(sp));
+    for (const r of c.schede ? c.schede.flatMap((x) => x.righe) : (c.righe ?? [])) {
+      if (r.chiave !== 'pagine') continue;
+      r.suggerimento = String(pagineDi[i.percorso]);
+      r.aiuto = t.pagine_dal_pdf.replace('{nome}', i.nome);
+      r.aiuto_visibile = true;
+    }
+    return c;
   }
   async function apriScheda(nome: string) {
     inModifica = null;
@@ -175,7 +188,7 @@
     carico = true;
     try {
       specScheda ??= await invoke<Spec>('opzioni_scheda');
-      spec = specScheda;
+      spec = conPagine(specScheda);
     } catch (e) {
       errore = String(e);
     } finally {
@@ -186,7 +199,7 @@
   // quello che hai cambiato dentro uno strumento resta.
   let schedaPrima: Record<string, string> = {};
   $effect(() => {
-    const ora = pulita(JSON.parse(JSON.stringify(scheda)));
+    const ora = piena(pulita(JSON.parse(JSON.stringify(scheda))));
     untrack(() => {
       const prima = schedaPrima;
       schedaPrima = ora;
@@ -340,6 +353,38 @@
     if (!libreria.some((v) => v.percorso === p)) libreria.push({ percorso: p, nome: p.split('/').pop() ?? p, cartella });
     scelto = p;
   }
+  // ---- il ruolo di ogni file (manoscritto, interno, copertina…): Pecia lo propone appena il file entra; se non è
+  // sicura lo segna «da confermare» e lo chiede con l'icona-menu nella libreria. Legge anche le pagine dei PDF
+  // (non si salvano: si rileggono quando il progetto si apre).
+  let pagineDi = $state<Record<string, number>>({});
+  async function riconosci() {
+    const da = libreria.filter((v) => !v.ruolo || (v.percorso.toLowerCase().endsWith('.pdf') && !(v.percorso in pagineDi)));
+    if (!da.length) return;
+    // aprire un progetto di prima (senza ruoli) non lo segna «Modificato»: i ruoli proposti sono sempre gli stessi
+    const pulito = !modificato;
+    type R = { percorso: string; ruolo: string; incerto: boolean; pagine: number };
+    const r = await invoke<R[]>('riconosci_file', { percorsi: da.map((v) => v.percorso) }).catch(() => [] as R[]);
+    let incerti = 0;
+    for (const x of r) {
+      if (x.pagine) pagineDi[x.percorso] = x.pagine;
+      const v = libreria.find((y) => y.percorso === x.percorso);
+      if (v && !v.ruolo) {
+        v.ruolo = x.ruolo;
+        v.incerto = x.incerto;
+        if (x.incerto) incerti++;
+      }
+    }
+    if (pulito) segnaSalvato(JSON.parse(JSON.stringify(statoAttuale)));
+    if (incerti) avviso = t.ruoli_incerti.replace('{n}', String(incerti));
+  }
+  // l'interno impaginato attuale: l'ultimo PDF con quel ruolo di cui si conoscono le pagine
+  const internoPdf = $derived([...libreria].reverse().find((v) => v.ruolo === 'interno' && pagineDi[v.percorso]));
+  /** la scheda con le pagine lette dall'interno, se non le hai scritte tu */
+  function piena(s: Record<string, string>): Record<string, string> {
+    const i = internoPdf;
+    return !s.pagine && i ? { ...s, pagine: String(pagineDi[i.percorso]) } : s;
+  }
+
   // un percorso che è una cartella entra con tutti i suoi file (anche nelle sottocartelle); nella libreria
   // nascono le cartelle che rispecchiano quelle del disco («esempi», «esempi/capitoli»…)
   async function aggiungi(percorsi: string[]) {
@@ -369,6 +414,7 @@
       }
       mettiInLibreria(p);
     }
+    await riconosci();
   }
   async function scegliCartella() {
     const r = await scegliFile({ directory: true, multiple: false });
@@ -381,18 +427,22 @@
     libreria: string[];
     cartelle: string[];
     cartella_di: Record<string, string>;
+    ruolo_di?: Record<string, string>;
+    da_confermare?: string[];
     scelto: string;
     aperto: string;
     scelte: { strumento: string; file: string; scelte: Record<string, string> }[];
     esiti: { file: string; strumento: string; nome: string; uscita: string; cartella: string; rapporto: string; anteprima: string }[];
     scheda?: Record<string, string>;
   };
-  const VUOTO: StatoLavoro = { libreria: [], cartelle: [], cartella_di: {}, scelto: '', aperto: '', scelte: [], esiti: [], scheda: {} };
+  const VUOTO: StatoLavoro = { libreria: [], cartelle: [], cartella_di: {}, ruolo_di: {}, da_confermare: [], scelto: '', aperto: '', scelte: [], esiti: [], scheda: {} };
   // quello che c'è adesso: libreria, file scelto, strumento aperto, scelte ricordate, risultati
   const statoAttuale = $derived.by<StatoLavoro>(() => ({
     libreria: libreria.map((v) => v.percorso),
     cartelle: [...cartelle],
     cartella_di: Object.fromEntries(libreria.filter((v) => v.cartella).map((v) => [v.percorso, v.cartella])),
+    ruolo_di: Object.fromEntries(libreria.filter((v) => v.ruolo).map((v) => [v.percorso, v.ruolo as string])),
+    da_confermare: libreria.filter((v) => v.ruolo && v.incerto).map((v) => v.percorso),
     scelto: scelto ?? '',
     aperto: aperto && !inModifica ? aperto.id : '',
     scelte: Object.entries(memoria).map(([k, v]) => {
@@ -414,6 +464,7 @@
       st.libreria,
       st.cartelle,
       st.libreria.map((p) => st.cartella_di[p] ?? ''),
+      st.libreria.map((p) => (st.ruolo_di?.[p] ?? '') + (st.da_confermare?.includes(p) ? '?' : '')),
       st.scelte.map((x) => [x.strumento, x.file, Object.keys(x.scelte).sort().map((k) => [k, x.scelte[k]])]),
       st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima]),
       Object.entries(st.scheda ?? {}).sort(),
@@ -426,14 +477,20 @@
     salvato = firmaDi(st);
   }
   const nomeProgetto = $derived(progetto ? (progetto.split('/').pop() ?? '').replace(/\.pecia$/i, '') : t.senza_titolo);
-  const voci = (percorsi: string[], cartellaDi: Record<string, string> = {}) =>
-    percorsi.map((p) => ({ percorso: p, nome: p.split('/').pop() ?? p, cartella: cartellaDi[p] ?? '' }));
+  const voci = (percorsi: string[], cartellaDi: Record<string, string> = {}, ruoloDi: Record<string, string> = {}, daConfermare: string[] = []) =>
+    percorsi.map((p) => ({
+      percorso: p,
+      nome: p.split('/').pop() ?? p,
+      cartella: cartellaDi[p] ?? '',
+      ruolo: ruoloDi[p] ?? '',
+      incerto: daConfermare.includes(p),
+    }));
   const tuttiGliStrumenti = $derived(moduli.flatMap((m) => m.strumenti));
 
   /** Rimette il lavoro com'era: libreria, file scelto, scelte, risultati e lo strumento che era aperto. */
   async function applica(st: StatoLavoro) {
     chiudi();
-    libreria = voci(st.libreria, st.cartella_di ?? {});
+    libreria = voci(st.libreria, st.cartella_di ?? {}, st.ruolo_di ?? {}, st.da_confermare ?? []);
     cartelle = ordina(st.cartelle ?? []);
     scelto = st.scelto || libreria[0]?.percorso || null;
     memoria = Object.fromEntries(st.scelte.map((x) => [x.strumento + '\n' + x.file, { ...x.scelte }]));
@@ -443,6 +500,7 @@
     senzaFileDi = st.esiti.find((e) => !e.file)?.nome ?? '';
     const s = tuttiGliStrumenti.find((x) => x.id === st.aperto);
     if (s) await apri(s);
+    riconosci();
   }
 
   // la sessione (tutto il lavoro e il progetto aperto) si ricorda a ogni cambio, anche se l'app si chiude male:
