@@ -95,6 +95,10 @@
         { id: 'esporta_social', nome: t.s_social, aiuto: t.s_social_aiuto, per: tutti },
       ],
     },
+    {
+      titolo: t.modulo_mockup,
+      strumenti: [{ id: 'mockup', nome: t.s_mockup2d, aiuto: t.s_mockup2d_aiuto, per: tutti }],
+    },
   ]);
   const visibile = (s: VoceStrumento) => mostraTutti || imp.profilo === 'tutto' || !imp.profilo || s.per.includes(imp.profilo);
   const moduliVisibili = $derived(
@@ -778,7 +782,8 @@
     errore = '';
   }
 
-  const moduliFuturi = $derived([t.modulo_mockup]);
+  // i moduli annunciati ma non ancora pronti (nessuno, per ora: Copertina 3D entrerà nel modulo Mockup)
+  const moduliFuturi: string[] = [];
 </script>
 
 <div class="finestra">

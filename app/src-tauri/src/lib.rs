@@ -116,6 +116,15 @@ fn strumento(nome: &str) -> Option<Strumento> {
             spec_col_file: true,
             ..base
         },
+        "mockup" => Strumento {
+            // Mockup 2D: doppie pagine del PDF impaginato viste dall'alto; il PNG grande è l'ultima riga stampata
+            script: "mockup.py",
+            cartella: Some("Mockup"),
+            estensioni: &["pdf"],
+            tipo_sbagliato: "Il Mockup 2D parte dal PDF impaginato del libro: scegli un PDF nella libreria.",
+            anteprima: ".png",
+            ..base
+        },
         "palette" => Strumento {
             script: "palette.py",
             cartella: Some("Palette"),
@@ -1842,6 +1851,19 @@ mod prove {
         assert!(r.anteprima.ends_with("_provino.png"), "{}", r.anteprima);
         assert!(Path::new(&r.cartella).join("copertina_esempio_storia_1080x1920.jpg").is_file());
         assert!(r.rapporto.contains("ESPORTA PER SOCIAL"));
+    }
+
+    #[test]
+    fn mockup_2d_dal_libro_d_esempio() {
+        let f = copia_di_lavoro("libro_esempio.pdf");
+        let sc = HashMap::from([("doppie".into(), "2".into()), ("formato".into(), "quadrato".into())]);
+        let r = esegui_prova(&m(), "mockup", &f, &sc).unwrap();
+        assert!(r.anteprima.ends_with("libro_esempio_mockup_2_quadrato.png") && Path::new(&r.anteprima).is_file(), "{}", r.anteprima);
+        assert!(r.cartella.ends_with("libro_esempio \u{2013} Mockup"), "{}", r.cartella);
+        assert!(Path::new(&r.cartella).join("libro_esempio_mockup_2_quadrato.jpg").is_file());
+        // il PDF di partenza non si tocca e un .docx si rifiuta con un messaggio chiaro
+        assert!(Path::new(&f).is_file());
+        assert!(esegui_prova(&m(), "mockup", &f.replace(".pdf", ".docx"), &HashMap::new()).unwrap_err().contains("PDF impaginato"));
     }
 
     #[test]

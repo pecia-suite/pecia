@@ -21,7 +21,7 @@ Gli strumenti esistenti vengono da Pulisci 5.7 (azioni rapide del Finder, Python
 | Immagini | Esporta per social e negozi | 0.2 | Tutti | nuovo, riusa i formati di Copertina 3D |
 | Copertina | Miniatura in negozio | 0.2 | Tutti | nuovo |
 | Copertina | Palette dalla copertina | 0.2 | Grafico | nuovo, riusa `sfondo_auto` |
-| Mockup | Mockup 2D | 0.4 | Tutti | esistente |
+| Mockup | Mockup 2D | 0.4 | Tutti | esistente, nell'app dal 02/12/2026 |
 | Mockup | Copertina 3D | 0.4 | Tutti | esistente (0.6) |
 | Testo | Pulisci → IDML | 0.5 | Editore, grafico | nuovo |
 | Testo | Libreria di stili | 0.5 | Editore, grafico | nuovo |

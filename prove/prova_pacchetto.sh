@@ -26,6 +26,7 @@ controlla '( cd "$T/lavoro" && "${P[@]}" "$R/strumenti/copertina.py" "$T/lavoro/
 controlla '"${P[@]}" "$R/strumenti/palette.py" "$T/lavoro/libro_esempio_copertina_anteprima.pdf" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio_copertina_anteprima_palette_cmyk.ase" ]' "Palette dalla copertina dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/miniatura.py" "$T/lavoro/libro_esempio_copertina_anteprima.pdf" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio – Miniatura/libro_esempio_vetrina.png" ]' "Miniatura in negozio dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/esporta_social.py" "$T/lavoro/libro_esempio_copertina_anteprima.pdf" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio – Social/libro_esempio_storia_1080x1920.jpg" ]' "Esporta per social dal pacchetto"
+controlla '"${P[@]}" "$R/strumenti/mockup.py" "$T/lavoro/libro_esempio.pdf" --scelte "doppie=1	formato=quadrato" >/dev/null 2>&1 && [ -f "$T/lavoro/libro_esempio_mockup_1_quadrato.png" ]' "Mockup 2D dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/colore_lut.py" usomano | grep -q FOGRA47' "Tabelle del selettore colore dal pacchetto"
 controlla '"${P[@]}" "$R/strumenti/anteprima.py" "$T/lavoro/libro_esempio.pdf" 200 | grep -q "data:image/jpeg"' "Anteprima dal pacchetto"
 controlla 'echo "{\"script\": \"$R/strumenti/copertina.py\", \"argomenti\": [\"--verifica\"]}" | "${P[@]}" "$R/strumenti/motore.py" | grep -q "\"codice\": 0, \"uscita\": \"Crea copertina"' "Motore sempre acceso dal pacchetto"
