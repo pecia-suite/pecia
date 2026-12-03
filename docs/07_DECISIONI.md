@@ -263,3 +263,7 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 ## 2026-12-03 · Il nucleo diviso in moduli
 
 - `lib.rs` (3.700 righe) è diventato: `motore` (strumenti, Python, avanzamento, motore acceso), `opzioni` (opzioni e scheda), `esecuzione`, `vista` (anteprime), `libreria`, `progetto` (sessione, `.pecia`, raccolta, recenti), `menu`, `impostazioni`, `comandi_componenti`; le prove in `prove.rs`; `lib.rs` tiene solo l'avvio. Nessun cambio di comportamento. I moduli si vedono tra loro attraverso `comuni` (scelta semplice: i confini si potranno stringere quando servirà).
+
+## 2026-12-03 · La pagina divisa in componenti
+
+- Dalla pagina unica sono usciti `Barra`, `Impostazioni`, `PrimoAvvio`, `Domanda` e il tipo `lavori.ts`; gli stili sono andati con loro, identici (quelli comuni delle finestrelle e la rotellina in `app.css`). La pagina è ancora circa 1.900 righe: dentro restano la logica (progetto, strumenti, operazioni) e il centro con l'anteprima, legati allo stesso stato; dividerli vuol dire spostare lo stato in moduli, un lavoro da fare a parte con calma.

@@ -118,3 +118,51 @@ p {
   color: var(--errore);
   line-height: 1.45;
 }
+
+/* le finestrelle sopra tutto (benvenuto, «Salvare?», Impostazioni) */
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 10, 0.78);
+}
+.scheda {
+  width: 440px;
+  max-width: calc(100vw - 48px);
+  background: var(--pannello);
+  border: 1px solid var(--bordo);
+  border-radius: 10px;
+  padding: 28px 30px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.scheda h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 4px 0 0;
+}
+.scheda .azioni {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* la rotellina piccola: qualcosa sta lavorando */
+.rotella-mini {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accento-anello);
+  border-top-color: var(--accento);
+  animation: gira-mini 0.8s linear infinite;
+}
+@keyframes gira-mini {
+  to {
+    transform: rotate(360deg);
+  }
+}

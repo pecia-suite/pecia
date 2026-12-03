@@ -14,10 +14,14 @@
   import Icona, { type NomeIcona } from '$lib/Icona.svelte';
   import Aiuto from '$lib/Aiuto.svelte';
   import Cerca from '$lib/Cerca.svelte';
-  import Scorciatoie from '$lib/Scorciatoie.svelte';
   import { COMANDI, daTasto, effettiva, simboli } from '$lib/scorciatoie';
   import Avanzamento, { type Passo } from '$lib/Avanzamento.svelte';
-  import { componenti, nomi as nomiComponenti } from '$lib/componenti.svelte';
+  import Barra from '$lib/Barra.svelte';
+  import PrimoAvvio from '$lib/PrimoAvvio.svelte';
+  import Domanda from '$lib/Domanda.svelte';
+  import Impostazioni from '$lib/Impostazioni.svelte';
+  import type { Lavoro } from '$lib/lavori';
+  import { componenti } from '$lib/componenti.svelte';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
   type Imp = { lingua: string; profilo: string; cartella: string; autosalvataggio: string; scorciatoie?: Record<string, string>; cartella_in_uso?: string };
@@ -894,7 +898,6 @@
   let senzaFileDi = $state('');
   // ---- avanzamento: per ogni file al lavoro, a che punto è lo script (evento «strumento» dal nucleo).
   // La barra resta almeno MINIMO ms e chiude con un breve «Fatto»: anche i lavori veloci non lampeggiano.
-  type Lavoro = { strumento: string; nome: string; inviato: string; inizio: number; passo?: Passo; finito?: boolean };
   let lavori = $state<Record<string, Lavoro>>({});
   const MINIMO = 400;
   const FATTO_PER = 900;
@@ -1255,142 +1258,41 @@
 </script>
 
 <div class="finestra">
-  <!-- barra in alto: si trascina per spostare la finestra; a sinistra lascia posto ai pulsanti del Mac -->
-  <header class="barra" data-tauri-drag-region>
-    <div class="marchio" data-tauri-drag-region>
-      <img src="/pecia-logo.png" alt="" width="18" height="18" />
-      <span>Pecia</span>
-    </div>
-    <div class="titolo-progetto" data-tauri-drag-region>
-      <span data-tauri-drag-region>{nomeProgetto}</span>
-      {#if modificato}<span class="modificato" data-tauri-drag-region>— {t.modificato}</span>
-      {:else if autoSalvato}<span class="modificato" data-tauri-drag-region>— {t.salvato_auto.replace('{ora}', autoSalvato)}</span>{/if}
-    </div>
-    <div class="scaricamenti" data-tauri-drag-region>
-    {#each Object.values(componenti.lavori) as l (l.id)}
-      <button class="in-scarico" onclick={apriComponenti} title={nomiComponenti[l.id]}>
-        <span class="rotella-mini" aria-hidden="true"></span>
-        {t.comp_barra.replace('{nome}', nomiComponenti[l.id] ?? l.id).replace('{p}', String(l.totale ? Math.floor((l.fatti / l.totale) * 100) : 0))}
-        <span class="barra-mini"><span style:width="{l.totale ? (l.fatti / l.totale) * 100 : 0}%"></span></span>
-      </button>
-    {/each}
-    {#each Object.entries(lavori).filter(([, l]) => !l.finito) as [file, l] (file)}
-      {@const p = percentoDi(l)}
-      <button class="in-scarico" onclick={() => tornaAl(file, l)} title={l.passo?.testo || t.in_corso}>
-        <span class="rotella-mini" aria-hidden="true"></span>
-        {p === null ? l.nome : `${l.nome} · ${p}%`}
-        <span class="barra-mini" class:indeterminata={p === null}><span style:width={p === null ? undefined : `${p}%`}></span></span>
-      </button>
-    {/each}
-    </div>
-    <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
-    <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={conTasti(t.impostazioni, 'impostazioni')} aria-label={t.impostazioni}><Icona nome="impostazioni" /></button>
-  </header>
+  <Barra
+    {t}
+    {nomeProgetto}
+    {modificato}
+    {autoSalvato}
+    {lavori}
+    {percentoDi}
+    ontorna={tornaAl}
+    oncomponenti={apriComponenti}
+    onimpostazioni={() => (impostazioniAperte = true)}
+    titoloImpostazioni={conTasti(t.impostazioni, 'impostazioni')}
+  />
 
   {#if primoAvvio}
-    <div class="velo">
-      <div class="scheda" role="dialog" aria-label={t.benvenuto_titolo}>
-        <img src="/pecia-logo.png" alt="" width="40" height="40" />
-        <h2>{t.benvenuto_titolo}</h2>
-        <p class="aiuto">{t.benvenuto_aiuto}</p>
-        <div class="profili">
-          {#each profili as p (p)}
-            <button class="profilo" onclick={() => salvaImp({ profilo: p })}>
-              <span class="nome">{t[`p_${p}`]}</span>
-              <span class="aiuto">{t[`p_${p}_aiuto`]}</span>
-            </button>
-          {/each}
-        </div>
-        {#if avvisoImp}<p class="errore">{avvisoImp}</p>{/if}
-        <div class="lingue">
-          <button class:sel={(imp.lingua || linguaDiSistema()) === 'it'} onclick={() => salvaImp({ lingua: 'it' })}>Italiano</button>
-          <button class:sel={(imp.lingua || linguaDiSistema()) === 'en'} onclick={() => salvaImp({ lingua: 'en' })}>English</button>
-        </div>
-      </div>
-    </div>
+    <PrimoAvvio {t} {profili} lingua={imp.lingua || linguaDiSistema()} errore={avvisoImp} onsalva={salvaImp} />
   {/if}
 
   {#if domanda}
-    <div class="velo">
-      <div class="scheda" role="alertdialog" aria-label={t.salvare_titolo.replace('{nome}', nomeProgetto)}>
-        <img src="/pecia-logo.png" alt="" width="40" height="40" />
-        <h2 class="domanda">{t.salvare_titolo.replace('{nome}', nomeProgetto)}</h2>
-        <p class="aiuto">{t.salvare_aiuto}</p>
-        <div class="azioni divise">
-          <button class="secondario" onclick={() => rispondi('non')}>{t.non_salvare}</button>
-          <span class="spazio"></span>
-          <button class="secondario" onclick={() => rispondi('annulla')}>{t.annulla}</button>
-          <!-- svelte-ignore a11y_autofocus -->
-          <button class="primario" autofocus onclick={() => rispondi('salva')}>{t.salva}</button>
-        </div>
-      </div>
-    </div>
+    <Domanda {t} {nomeProgetto} onrispondi={rispondi} />
   {/if}
 
   {#if impostazioniAperte}
-    <div class="velo" role="presentation" onclick={(e) => e.target === e.currentTarget && (impostazioniAperte = false)}>
-      <div class="scheda larga impostazioni-scheda" role="dialog" aria-label={t.impostazioni}>
-        <h2>{t.impostazioni}</h2>
-        <div class="schede-imp" role="tablist">
-          <button role="tab" aria-selected={schedaImp === 'generali'} class:sel={schedaImp === 'generali'} onclick={() => (schedaImp = 'generali')}>{t.imp_generali}</button>
-          <button role="tab" aria-selected={schedaImp === 'scorciatoie'} class:sel={schedaImp === 'scorciatoie'} onclick={() => (schedaImp = 'scorciatoie')}>{t.imp_scorciatoie}</button>
-          <button role="tab" aria-selected={schedaImp === 'componenti'} class:sel={schedaImp === 'componenti'} onclick={() => (schedaImp = 'componenti')}>
-            {t.imp_componenti}
-            {#if Object.keys(componenti.lavori).length}<span class="rotella-mini" aria-hidden="true"></span>{/if}
-          </button>
-        </div>
-        <div class="corpo-imp">
-        {#if schedaImp === 'scorciatoie'}
-          <Scorciatoie
-            {t}
-            personali={imp.scorciatoie ?? {}}
-            strumenti={tuttiGliStrumenti}
-            onsalva={(nuove) => salvaImp({ scorciatoie: nuove })}
-            oncattura={(attiva) => (cattura = attiva)}
-          />
-        {:else if schedaImp === 'componenti'}
-          <p class="aiuto">{t.comp_intro}</p>
-          <Componente id="blender" {t} lingua={imp.lingua || linguaDiSistema()} />
-          <Componente id="languagetool" {t} lingua={imp.lingua || linguaDiSistema()} />
-        {:else}
-        <label class="campo">
-          <span class="etichetta">{t.imp_lingua}</span>
-          <select value={imp.lingua} onchange={(e) => salvaImp({ lingua: e.currentTarget.value })}>
-            <option value="">{t.imp_lingua_sistema}</option>
-            <option value="it">Italiano</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-        <label class="campo">
-          <span class="etichetta">{t.imp_profilo}</span>
-          <select value={imp.profilo} onchange={(e) => salvaImp({ profilo: e.currentTarget.value })}>
-            {#each profili as p (p)}<option value={p}>{t[`p_${p}`]}</option>{/each}
-          </select>
-        </label>
-        <div class="campo">
-          <span class="etichetta">{t.imp_auto}<Aiuto testo={t.imp_auto_aiuto} etichetta={`${t.aiuto}: ${t.imp_auto}`} /></span>
-          <select aria-label={t.imp_auto} value={imp.autosalvataggio} onchange={(e) => salvaImp({ autosalvataggio: e.currentTarget.value })}>
-            <option value="">{t.imp_auto_ogni.replace('{n}', '2')}</option>
-            <option value="1">{t.imp_auto_ogni_1}</option>
-            <option value="5">{t.imp_auto_ogni.replace('{n}', '5')}</option>
-            <option value="10">{t.imp_auto_ogni.replace('{n}', '10')}</option>
-            <option value="0">{t.imp_auto_mai}</option>
-          </select>
-        </div>
-        <div class="campo">
-          <span class="etichetta">{t.imp_cartella}<Aiuto testo={t.imp_cartella_aiuto} etichetta={`${t.aiuto}: ${t.imp_cartella}`} /></span>
-          <p class="percorso-cartella">{imp.cartella_in_uso}</p>
-          <div class="azioni">
-            <button class="secondario" onclick={mostraCartella}>{t.imp_cartella_apri}</button>
-            <button class="secondario" onclick={cambiaCartella}>{t.imp_cartella_cambia}</button>
-          </div>
-        </div>
-        {/if}
-        </div>
-        {#if avvisoImp}<p class="errore">{avvisoImp}</p>{/if}
-        <div class="azioni fine"><button class="primario" onclick={() => (impostazioniAperte = false)}>{t.chiudi}</button></div>
-      </div>
-    </div>
+    <Impostazioni
+      {t}
+      {imp}
+      {profili}
+      bind:scheda={schedaImp}
+      strumenti={tuttiGliStrumenti}
+      errore={avvisoImp}
+      onsalva={salvaImp}
+      oncambiacartella={cambiaCartella}
+      onmostracartella={mostraCartella}
+      oncattura={(attiva) => (cattura = attiva)}
+      onchiudi={() => (impostazioniAperte = false)}
+    />
   {/if}
 
   {#if cercaAperta}
@@ -1614,304 +1516,8 @@
       'libreria anteprima strumenti';
     height: 100vh;
   }
-
-  /* ---- barra in alto */
-  .barra {
-    grid-area: barra;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 14px 0 84px; /* 84 px: spazio per i tre pulsanti della finestra */
-    background: var(--pannello);
-    border-bottom: 1px solid var(--bordo);
-  }
-  .marchio {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-  }
-  .marchio img {
-    pointer-events: none;
-  }
-  .versione {
-    font-size: 11px;
-    color: var(--testo-3);
-  }
-
-  .impostazioni {
-    line-height: 0;
-    color: var(--testo-3);
-    background: none;
-    border: 0;
-    cursor: pointer;
-    padding: 0 4px;
-  }
-  .impostazioni:hover {
-    color: var(--testo);
-  }
-  .barra {
-    gap: 12px;
-  }
-  .versione {
-    margin-left: auto;
-  }
-  /* il nome del progetto al centro della barra, come nei programmi del Mac */
-  .titolo-progetto {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    max-width: 40%;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--testo-2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .modificato {
-    color: var(--testo-3);
-    font-weight: 400;
-    margin-left: 4px;
-  }
-  .scheda h2.domanda {
-    font-size: 16px;
-    line-height: 1.3;
-  }
-  .azioni.divise {
-    margin-top: 12px;
-  }
-  .spazio {
-    flex: 1;
-  }
   .filtro {
     margin: 4px 0 0;
-  }
-
-  /* ---- componenti: indicatore nella barra in alto durante uno scaricamento */
-  .in-scarico {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font: inherit;
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    color: var(--testo-2);
-    background: var(--accento-velo);
-    border: 1px solid var(--accento-linea);
-    border-radius: 999px;
-    padding: 2px 10px 2px 8px;
-    cursor: pointer;
-  }
-  /* le pillole degli scaricamenti stanno insieme a destra, prima della versione */
-  .scaricamenti {
-    margin-left: auto;
-    display: flex;
-    gap: 6px;
-  }
-  .scaricamenti:empty {
-    display: none;
-  }
-  .in-scarico:hover {
-    color: var(--testo);
-  }
-  .scaricamenti:not(:empty) + .versione {
-    margin-left: 0;
-  }
-  .barra-mini {
-    width: 48px;
-    height: 3px;
-    border-radius: 999px;
-    background: var(--binario);
-    overflow: hidden;
-  }
-  .barra-mini span {
-    display: block;
-    height: 100%;
-    background: var(--accento);
-    transition: width 0.3s ease-out;
-  }
-  .barra-mini.indeterminata {
-    position: relative;
-  }
-  .barra-mini.indeterminata span {
-    position: absolute;
-    width: 35%;
-    animation: scorre-mini 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-  }
-  @keyframes scorre-mini {
-    from {
-      left: -35%;
-    }
-    to {
-      left: 100%;
-    }
-  }
-  .rotella-mini {
-    display: inline-block;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    border: 1.5px solid var(--accento-anello);
-    border-top-color: var(--accento);
-    animation: gira-mini 0.8s linear infinite;
-  }
-  @keyframes gira-mini {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .scheda.impostazioni-scheda {
-    width: 600px;
-    max-height: calc(100vh - 80px);
-  }
-  .corpo-imp {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    overflow-y: auto;
-    min-height: 0;
-    margin: 0 -8px;
-    padding: 2px 8px;
-  }
-  .schede-imp {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    background: var(--fondo);
-    border: 1px solid var(--bordo);
-    border-radius: 8px;
-    align-self: flex-start;
-  }
-  .schede-imp button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font: inherit;
-    font-size: 12px;
-    color: var(--testo-3);
-    background: none;
-    border: 0;
-    border-radius: 6px;
-    padding: 5px 14px;
-    cursor: pointer;
-  }
-  .schede-imp button:hover {
-    color: var(--testo);
-  }
-  .schede-imp button.sel {
-    color: var(--testo);
-    background: var(--rilievo);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  }
-
-  /* ---- primo avvio e impostazioni */
-  .velo {
-    position: fixed;
-    inset: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(10, 10, 10, 0.78);
-  }
-  .scheda {
-    width: 440px;
-    max-width: calc(100vw - 48px);
-    background: var(--pannello);
-    border: 1px solid var(--bordo);
-    border-radius: 10px;
-    padding: 28px 30px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .scheda.larga {
-    width: 480px;
-    gap: 16px;
-  }
-  .scheda h2 {
-    font-size: 20px;
-    font-weight: 600;
-    margin: 4px 0 0;
-  }
-  .profili {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .profilo {
-    text-align: left;
-    font: inherit;
-    color: inherit;
-    background: var(--rilievo);
-    border: 1px solid var(--bordo);
-    border-radius: var(--raggio);
-    padding: 11px 12px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .profilo:hover {
-    border-color: var(--accento);
-  }
-  .profilo .nome {
-    font-size: 13px;
-    font-weight: 600;
-  }
-  .lingue {
-    display: flex;
-    gap: 14px;
-    justify-content: center;
-    margin-top: 6px;
-  }
-  .lingue button {
-    font: inherit;
-    font-size: 12px;
-    color: var(--testo-3);
-    background: none;
-    border: 0;
-    cursor: pointer;
-  }
-  .lingue button.sel {
-    color: var(--testo);
-    text-decoration: underline;
-  }
-  .campo {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .etichetta {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--testo-2);
-  }
-  .campo select {
-    font: inherit;
-    color: var(--testo);
-    background: var(--rilievo);
-    border: 1px solid var(--bordo);
-    border-radius: var(--raggio);
-    padding: 6px 8px;
-  }
-  .percorso-cartella {
-    font-size: 12px;
-    word-break: break-all;
-    margin: 0;
-  }
-  .azioni {
-    display: flex;
-    gap: 8px;
-    margin-top: 4px;
-  }
-  .azioni.fine {
-    justify-content: flex-end;
   }
   /* ---- pannelli laterali */
   .pannello {
@@ -1929,7 +1535,6 @@
     grid-area: strumenti;
     border-left: 1px solid var(--bordo);
   }
-
   .titolo-sezione {
     font-size: 11px;
     font-weight: 600;
@@ -1949,7 +1554,6 @@
     color: var(--testo-2);
     margin-bottom: 4px;
   }
-
   /* ---- libreria vuota: zona dove trascinare i file */
   .vuoto-libreria {
     flex: 1;
@@ -1968,7 +1572,6 @@
     color: var(--testo-3);
     letter-spacing: 0.02em;
   }
-
   /* ---- anteprima */
   .anteprima {
     grid-area: anteprima;
@@ -1986,7 +1589,6 @@
     margin-bottom: 18px;
     pointer-events: none;
   }
-
   /* ---- strumenti */
   .intro {
     margin-bottom: 18px;
@@ -2069,7 +1671,6 @@
     font-size: 11px;
     color: var(--testo-3);
   }
-
   /* ---- libreria con file */
   .libreria.trascino {
     outline: 2px dashed var(--accento);
@@ -2120,7 +1721,6 @@
   .aggiungi :global(.icona) {
     color: var(--testo-2);
   }
-
   /* ---- risultato nell'anteprima */
   .anteprima {
     align-items: stretch;
