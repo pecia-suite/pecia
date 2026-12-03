@@ -259,3 +259,7 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 ## 2026-12-03 · Velocità
 
 - Il nucleo ricorda le ultime 24 anteprime (chiave: file, misura, data, peso; mai le cartelle) e l'elenco dei caratteri (chiave: data delle cartelle dei caratteri). Le opzioni degli strumenti non si ricordano: dipendono da troppe cose (componenti, cartella personale, file) per un guadagno di pochi decimi. Un carattere aggiunto in una sottocartella dei caratteri si vede al riavvio.
+
+## 2026-12-03 · Il nucleo diviso in moduli
+
+- `lib.rs` (3.700 righe) è diventato: `motore` (strumenti, Python, avanzamento, motore acceso), `opzioni` (opzioni e scheda), `esecuzione`, `vista` (anteprime), `libreria`, `progetto` (sessione, `.pecia`, raccolta, recenti), `menu`, `impostazioni`, `comandi_componenti`; le prove in `prove.rs`; `lib.rs` tiene solo l'avvio. Nessun cambio di comportamento. I moduli si vedono tra loro attraverso `comuni` (scelta semplice: i confini si potranno stringere quando servirà).
