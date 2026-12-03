@@ -2,6 +2,12 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
+## Sessione di rifinitura: in attesa del tuo giro di prova (3 dicembre 2026)
+
+**Cosa è fatto.** Rieseguite tutte le prove automatiche dopo l'ultima correzione: passano (67 nel nucleo, 1 saltata di proposito; interfaccia senza errori; pacchetto 83 MB). Le due Pecia.app sono già aggiornate al codice: non serve ricostruirle. Nessun codice cambiato.
+
+**Cosa manca.** Le tre liste del messaggio di apertura sono arrivate vuote (risposte ai 16 punti, cose che non funzionano o non piacciono, cose non provate). Con quelle si parte, un punto alla volta dal più grave. Modello consigliato: **Sonnet, effort medio**.
+
 ## La pagina dell'app divisa in pezzi (3 dicembre 2026)
 
 **Cosa è fatto.** Pulizia che non si vede: la pagina principale è passata da circa 1.900 a circa 140 righe. La colonna della libreria, l'anteprima al centro e il pannello degli strumenti hanno ciascuno un file proprio, e anche la memoria dell'app (progetto, strumenti, operazioni e «Aggiorna tutto», anteprime, impostazioni, menu, tasti). L'app deve comportarsi e vedersi **come prima**.
