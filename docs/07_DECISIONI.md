@@ -256,3 +256,6 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - **Occhio**: campo `spenta` nel risultato, dentro il `.pecia` versione 2 (le versioni di Pecia di prima lo ignorano). Spenta = «Aggiorna tutto» la salta; si può sempre rifare a mano.
 - **«Aggiorna tutto»**: compare in cima alla libreria solo se c'è qualcosa di acceso e da rifare; rifà una alla volta con le scelte ricordate (senza, con quelle dell'ultima volta); «Ferma» lascia finire quella in corso.
 
+## 2026-12-03 · Velocità
+
+- Il nucleo ricorda le ultime 24 anteprime (chiave: file, misura, data, peso; mai le cartelle) e l'elenco dei caratteri (chiave: data delle cartelle dei caratteri). Le opzioni degli strumenti non si ricordano: dipendono da troppe cose (componenti, cartella personale, file) per un guadagno di pochi decimi. Un carattere aggiunto in una sottocartella dei caratteri si vede al riavvio.

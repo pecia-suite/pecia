@@ -5,6 +5,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 
 mod componenti;
@@ -465,14 +466,30 @@ fn adatta_copertina_ebook(spec: &mut serde_json::Value) {
 }
 
 /// I caratteri installati, con i loro stili: per le tendine «Carattere» e «Stile».
+/// L'elenco dei caratteri si rilegge solo se è cambiata una delle cartelle dei caratteri.
 fn caratteri_installati(motore: &Motore) -> serde_json::Value {
-    motore
+    static VISTI: Mutex<Option<(Vec<Option<std::time::SystemTime>>, serde_json::Value)>> = Mutex::new(None);
+    let casa = std::env::var("HOME").unwrap_or_default();
+    let quando: Vec<_> = ["/Library/Fonts".to_string(), format!("{casa}/Library/Fonts")]
+        .iter()
+        .map(|c| std::fs::metadata(c).and_then(|m| m.modified()).ok())
+        .collect();
+    let mut visti = VISTI.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((_, v)) = visti.as_ref().filter(|(q, _)| *q == quando) {
+        return v.clone();
+    }
+    let elenco: serde_json::Value = motore
         .comando("caratteri.py")
         .ok()
         .and_then(|mut c| c.output().ok())
         .filter(|u| u.status.success())
         .and_then(|u| serde_json::from_slice(&u.stdout).ok())
-        .unwrap_or_else(|| serde_json::json!({}))
+        .unwrap_or_else(|| serde_json::json!({}));
+    // un elenco vuoto (qualcosa non ha funzionato) non si ricorda
+    if elenco.as_object().is_none_or(|o| !o.is_empty()) {
+        *visti = Some((quando, elenco.clone()));
+    }
+    elenco
 }
 
 /// Crea copertina nell\u{2019}app: le immagini si scelgono dalla libreria (non dal Finder), i testi non citano un
@@ -695,7 +712,7 @@ fn avvia_e_ascolta(comando: &mut Command, avanza: &dyn Fn(Passo)) -> std::io::Re
     Ok(Output { status, stdout, stderr: resto })
 }
 
-#[derive(serde::Serialize, serde::Deserialize, Debug)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 struct Anteprima {
     nome: String,
     /// l'immagine come «data:image/jpeg;base64,…», pronta per l'interfaccia
@@ -731,7 +748,36 @@ fn tabelle_colore_di(motore: &Motore, profilo: &str) -> Result<serde_json::Value
     serde_json::from_slice(&uscita.stdout).map_err(|_| "Il profilo colore non si legge. Riprova.".to_string())
 }
 
+/// Le ultime anteprime fatte: tornando su un file non si ricalcolano. Un file cambiato (data o peso) si rifà.
+const ANTEPRIME_RICORDATE: usize = 24;
+type ChiaveAnteprima = (String, u32, std::time::SystemTime, u64);
+
 fn anteprime_di(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
+    static RICORDATE: Mutex<Vec<(ChiaveAnteprima, Vec<Anteprima>)>> = Mutex::new(Vec::new());
+    // solo i file: una cartella non cambia data quando un file dentro viene riscritto
+    let chiave = std::fs::metadata(percorso)
+        .ok()
+        .filter(|m| m.is_file())
+        .and_then(|m| Some((percorso.to_string(), lato, m.modified().ok()?, m.len())));
+    let prendi = || RICORDATE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(k) = &chiave {
+        if let Some((_, v)) = prendi().iter().find(|(c, _)| c == k) {
+            return v.clone();
+        }
+    }
+    let nuove = anteprime_nuove(motore, percorso, lato);
+    if let (Some(k), false) = (chiave, nuove.is_empty()) {
+        let mut r = prendi();
+        r.retain(|(c, _)| (&c.0, c.1) != (&k.0, k.1));
+        if r.len() >= ANTEPRIME_RICORDATE {
+            r.remove(0);
+        }
+        r.push((k, nuove.clone()));
+    }
+    nuove
+}
+
+fn anteprime_nuove(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
     let Ok(mut c) = motore.comando("anteprima.py") else { return vec![] };
     let Ok(uscita) = c.arg(percorso).arg(lato.clamp(100, 2000).to_string()).output() else { return vec![] };
     if !uscita.status.success() {
@@ -2969,6 +3015,12 @@ if len(sys.argv) > 2:
         let ms = copia_di_lavoro("manoscritto_esempio.docx");
         assert!(anteprime_di(&m(), &ms, 300).is_empty());
         assert!(anteprime_di(&m(), "/non/esiste.png", 300).is_empty());
+        // la seconda volta arriva dal ricordo (stessa immagine, senza rifarla); un file cambiato si rifà
+        let i = std::time::Instant::now();
+        assert_eq!(anteprime_di(&m(), &libro, 300)[0].img, a[0].img);
+        assert!(i.elapsed().as_millis() < 20, "{:?}", i.elapsed());
+        std::fs::copy(copia_di_lavoro("copertina_esempio.pdf"), &libro).unwrap();
+        assert_ne!(anteprime_di(&m(), &libro, 300)[0].img, a[0].img);
     }
 
     /// un'immagine inventata per le prove della copertina
