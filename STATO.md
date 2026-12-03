@@ -13,7 +13,7 @@
 - **Testi**: grigi più leggibili, nomi degli strumenti nella lingua dell'app, singolare e plurale giusti, sottotitoli che dicono il risultato, script senza prima persona né nomi di marchi o persone («Blu di Genova» → «Blu scuro»).
 Prove automatiche: passano tutte (`prove/prova_tutto.sh`). Immagini prima/dopo in `~/Progetti/Pecia-giro/`.
 
-**Cosa provare tu** (apri `app/src-tauri/target/release/bundle/macos/Pecia.app`):
+**Da provare al prossimo giro** (elenco che si accumula: il giro lo fai tu quando ha senso, non a ogni passo; i punti 1–10 li ho già provati io nell'app vera, sono qui come promemoria):
 1. Fai Pulisci su un .docx di prova, poi premi la × sulla sua riga: deve chiedere conferma. Premi Esc: non succede niente.
 2. Clic destro su un file, su un'operazione e su uno spazio vuoto: menu del Mac sulle righe, niente altrove.
 3. Correggi e salva il .docx in Word: al centro deve comparire «○ Da rifare», non «✓ Fatto».
@@ -25,19 +25,18 @@ Prove automatiche: passano tutte (`prove/prova_tutto.sh`). Immagini prima/dopo i
 9. Metti l'app in inglese: nomi degli strumenti in inglese.
 10. Crea copertina: il colore del titolo «Blu scuro» (i progetti vecchi con «Blu di Genova» si aprono uguali).
 
-**Da decidere tu** (raccomandazioni nel rapporto della sessione e in «Esito»): Gabarit propone KDP 6×9 come predefinito (consiglio: nessuna tipografia scelta finché non la scegli tu, o la tipografia generica); il nome ★ «Fissati» e la voce «Sempre disponibile in ogni progetto»; «Ferma» per un solo lavoro come prossimo passo della roadmap (consiglio: sì, prima della 1.0).
+**Da decidere tu, senza fretta**: il nome ★ «Fissati» e la voce «Sempre disponibile in ogni progetto» (raccomandazione: tenerli finché non scegli il nome definitivo).
 
-**Non provato**: VoiceOver; resa vera con Blender; prova prima/dopo di Gabarit con un'immagine (il confronto automatico non sa farlo senza; la prova del pacchetto passa); Tab dentro la schermata di benvenuto.
+**Non provato (va nel prossimo giro)**: VoiceOver; resa vera con Blender; prova prima/dopo di Gabarit con un'immagine (il confronto automatico non sa farlo senza; la prova del pacchetto passa); Tab dentro la schermata di benvenuto.
 
 **Prossimo passo.**
-1. **Il tuo giro di prova** (i 10 punti qui sopra, un quarto d'ora). Se trovi cose da sistemare: sessione nuova, **Sonnet 5.5, effort medio**, con l'elenco.
-2. **Sessione di sviluppo: «Ferma» per un solo lavoro**, più il valore predefinito di Gabarit. Sessione **nuova**, **Opus 5.5, effort alto** (tocca il motore sempre acceso). Cosa fare:
+1. **«Ferma» per un solo lavoro**, più il valore predefinito di Gabarit. Sessione **nuova**, **Opus 5.5, effort alto** (tocca il motore sempre acceso). Cosa fare:
    - durante un lavoro, accanto alla barra compare «Ferma». Il lavoro si interrompe, i file di prima restano com'erano e la riga torna allo stato di prima, con la scritta «Fermato»;
    - lo stesso «Ferma» dentro «Aggiorna tutto» resta com'è;
    - chiudere l'app durante un lavoro chiede conferma;
-   - Gabarit e Crea copertina partono dalla tipografia generica in 140 × 210 mm invece di KDP 6 × 9, salvo diversa risposta del curatore. Le scelte salvate nei progetti restano;
-   - prova automatica e prova nell'app vera.
-3. **Dopo**: le versioni delle fonti (v1, v2), poi Annulla/Ripeti con il pannello Storia, poi la tappa 0.4 (Mockup), poi la 0.45.
+   - Gabarit e Crea copertina partono dalla tipografia generica in 140 × 210 mm invece di KDP 6 × 9. Le scelte salvate nei progetti restano;
+   - prova automatica e prova nell'app vera fatta da Claude; ciò che non si può provare si aggiunge a «Da provare al prossimo giro».
+2. **Dopo**: le versioni delle fonti (v1, v2), poi Annulla/Ripeti con il pannello Storia, poi la tappa 0.4 (Mockup), poi la 0.45. Ogni sessione finisce col passo dopo già scritto qui, senza aspettare il giro di prova del curatore.
 
 **Roadmap aggiornata** (decisione tua, 03/12/2026): nuova tappa **0.45 · Strumenti divisi e in due lingue**, dopo i Mockup e prima di IDML e stili. Dentro ci sono anche le opzioni degli strumenti in inglese, tolte da «Dopo la 1.0». Totale stimato ora 23–32 settimane.
 
