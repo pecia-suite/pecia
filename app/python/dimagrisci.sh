@@ -21,6 +21,11 @@ rm -rf "$SP"/pdfminer/cmap "$SP"/lxml/objectify.* "$SP"/lxml/html "$SP"/lxml/iso
        "$SP"/PIL/_avif.* "$SP"/PIL/.dylibs/libavif* "$L"/pydoc_data "$L"/_pyrepl "$L"/ensurepip "$L"/venv
 #    - i sorgenti C e Cython lasciati dentro le librerie (servono solo a chi le compila)
 find "$DEST" \( -name "*.c" -o -name "*.cpp" -o -name "*.pyx" -o -name "*.pxd" -o -name "*.pxi" \) -delete
+#    - ReportLab: i disegni vettoriali (graphics) e i caratteri Type 1: Pecia usa solo la tela, i TrueType e le
+#      misure dei 14 caratteri standard, che stanno nel codice
+rm -rf "$SP"/reportlab/graphics "$SP"/reportlab/fonts/*.pfb "$SP"/reportlab/fonts/*.afm "$SP"/reportlab/fonts/*.sfd
+#    - numpy: il collegamento col Fortran, i polinomi e le trasformate di Fourier (nessuno strumento li usa)
+rm -rf "$SP"/numpy/f2py "$SP"/numpy/polynomial "$SP"/numpy/fft
 
 # 2. solo il codice compilato (.pyc) al posto dei sorgenti delle librerie e di Python: i sorgenti restano
 #    pubblici alle versioni fissate in librerie.txt (vedi CREDITI.md); gli script di Pecia restano in chiaro
@@ -39,7 +44,18 @@ if [ -n "$(cd "$L" && find . -name "*.pyc" ! -path "./site-packages/*" ! -path "
 fi
 find "$L" -mindepth 1 -type d -empty ! -path "*/site-packages*" -delete
 
-# 4. niente simboli di debug nei programmi e nelle librerie compilate, poi di nuovo la firma (su Apple
+# 4. alcune librerie arrivano «universali» (Apple Silicon e Intel insieme): l’interprete è di un tipo solo,
+#    l’altra metà non si userebbe mai
+ARCH=$(lipo -archs "$PY")
+if [ "$(echo "$ARCH" | wc -w | tr -d ' ')" = 1 ]; then
+  for f in $(find "$DEST" -name "*.so" -o -name "*.dylib"); do
+    case "$(lipo -archs "$f" 2>/dev/null)" in
+      *" "*) lipo "$f" -thin "$ARCH" -output "$f.sottile" && mv "$f.sottile" "$f" ;;
+    esac
+  done
+fi
+
+# 5. niente simboli di debug nei programmi e nelle librerie compilate, poi di nuovo la firma (su Apple
 #    Silicon un file senza firma valida non si apre)
 for f in "$DEST"/bin/python3.* $(find "$DEST" -name "*.so" -o -name "*.dylib"); do
   strip -x "$f" 2>/dev/null || true

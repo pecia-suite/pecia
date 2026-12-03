@@ -267,3 +267,7 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 ## 2026-12-03 · La pagina divisa in componenti
 
 - Dalla pagina unica sono usciti `Barra`, `Impostazioni`, `PrimoAvvio`, `Domanda` e il tipo `lavori.ts`; gli stili sono andati con loro, identici (quelli comuni delle finestrelle e la rotellina in `app.css`). La pagina è ancora circa 1.900 righe: dentro restano la logica (progetto, strumenti, operazioni) e il centro con l'anteprima, legati allo stesso stato; dividerli vuol dire spostare lo stato in moduli, un lavoro da fare a parte con calma.
+
+## 2026-12-03 · Secondo dimagrimento
+
+- Nuovi tagli in `app/python/dimagrisci.sh` (vedi `03_ARCHITETTURA.md`) e `opt-level = "s"` per il programma Rust: il lavoro pesante è in Python, la differenza di velocità non si sente. Verificati a mano: PDF cifrato AES-256 (pypdf e pdfplumber), mediane di numpy, ReportLab. Restano cryptography (serve ai PDF protetti, comuni in tipografia) e i dizionari non compressi (gli script non si toccavano in questo passo).
