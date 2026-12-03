@@ -9,6 +9,7 @@
   import { impostazioni } from './stato/impostazioni.svelte';
   import { strumenti, type VoceStrumento } from './stato/strumenti.svelte';
   import { progetto } from './stato/progetto.svelte';
+  import { SENZA } from './comune';
   import { operazioni } from './stato/operazioni.svelte';
   import { anteprima } from './stato/anteprima.svelte';
 
@@ -30,7 +31,9 @@
 </script>
 
 {#snippet pannelloAvanzamento()}
-  <Avanzamento {t} passo={operazioni.lavoroNelPannello?.passo} finito={operazioni.lavoroNelPannello?.finito} />
+  {#key operazioni.lavoroNelPannello?.id}
+    <Avanzamento {t} passo={operazioni.lavoroNelPannello?.passo} finito={operazioni.lavoroNelPannello?.finito} fermato={operazioni.lavoroNelPannello?.fermato} onferma={() => operazioni.ferma(progetto.scelto ?? SENZA)} />
+  {/key}
 {/snippet}
 
   <aside class="pannello strumenti">

@@ -13,6 +13,8 @@
     motivo?: '' | 'file' | 'scelte';
     /** l'occhio chiuso: «Aggiorna tutto» la salta */
     spenta?: boolean;
+    /** appena interrotta con «Ferma»: per un po' lo dice */
+    fermata?: boolean;
   };
 
   /** «A/B/C» → ["A", "A/B", "A/B/C"]: una cartella porta con sé quelle che la contengono. */
@@ -78,7 +80,7 @@
         : t.op_scelte_cambiate
       : t.op_apri.replace('{nome}', o.nome);
   const scrittaStato = (o: Operazione) =>
-    o.stato === 'lavoro' ? t.op_in_corso : o.spenta ? t.op_spenta : o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'errore' ? t.op_errore : '';
+    o.fermata ? t.op_fermato : o.stato === 'lavoro' ? t.op_in_corso : o.spenta ? t.op_spenta : o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'errore' ? t.op_errore : '';
 
   const chiuse = new SvelteSet<string>();
   // i file con le operazioni chiuse: il triangolino c'è da un'operazione in su, aperto in partenza, e la scelta

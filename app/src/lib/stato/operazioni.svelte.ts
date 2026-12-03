@@ -9,10 +9,15 @@ import type { Lavoro } from '../lavori';
 import { SENZA, type Esito, chiaveEsito, firmaScelte } from '../comune';
 import { strumenti } from './strumenti.svelte';
 import { progetto } from './progetto.svelte';
+import { impostazioni } from './impostazioni.svelte';
+import { conferma } from './conferma.svelte';
 
 // La barra resta almeno MINIMO ms e chiude con un breve «Fatto»: anche i lavori veloci non lampeggiano.
 const MINIMO = 400;
 const FATTO_PER = 900;
+// «Fermato» resta un po' di più: è una notizia, non una conferma
+const FERMATO_PER = 4000;
+let contatore = 0;
 
 class Operazioni {
   // i risultati, uno per file e strumento (le «operazioni» sotto ogni fonte): chiave «file\nstrumento»
@@ -72,7 +77,8 @@ class Operazioni {
     const vecchio = this.esiti[chiave];
     const spenta = vecchio?.spenta;
     const precedente = vecchio?.stato === 'ok' ? { cartella: vecchio.cartella, uscita: vecchio.uscita } : vecchio?.precedente;
-    this.lavori[file] = { strumento: quale.id, nome: quale.nome, inviato: inviato ?? '', inizio };
+    const id = `${Date.now()}-${++contatore}`;
+    this.lavori[file] = { id, strumento: quale.id, nome: quale.nome, inviato: inviato ?? '', inizio };
     this.esiti[chiave] = { stato: 'lavoro', precedente, spenta };
     let nuovo: Esito;
     const quando = Date.now();
@@ -84,9 +90,11 @@ class Operazioni {
         scelte: usate,
         progetto: progettoDelLavoro,
         precedente: conserva ? (precedente ?? null) : null,
+        lavoro: id,
       });
       nuovo = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome, quando, scelte: { ...usate }, ...(spenta ? { spenta } : {}) };
     } catch (e) {
+      if (String(e) === 'fermato') return this.fermato(file, chiave, vecchio, inizio);
       nuovo = { stato: 'errore', messaggio: String(e), precedente, spenta };
     }
     const resta = MINIMO - (performance.now() - inizio);
@@ -104,6 +112,38 @@ class Operazioni {
       if (this.lavori[file]?.inizio === inizio) delete this.lavori[file];
     }, FATTO_PER);
   }
+
+  // ---- «Ferma» per un solo lavoro: il nucleo interrompe lo script e rimette i file com'erano;
+  // qui la riga torna com'era prima del lavoro e, per un po', dice «Fermato»
+  ferma = (file: string) => {
+    const l = this.lavori[file];
+    if (l && !l.finito) invoke('ferma_strumento', { lavoro: l.id }).catch(() => {});
+  };
+  private fermato(file: string, chiave: string, vecchio: Esito | undefined, inizio: number) {
+    if (vecchio && vecchio.stato !== 'lavoro') this.esiti[chiave] = vecchio;
+    else delete this.esiti[chiave];
+    const l = this.lavori[file];
+    if (!l || l.inizio !== inizio) return;
+    l.finito = true;
+    l.fermato = true;
+    setTimeout(() => {
+      if (this.lavori[file]?.inizio === inizio) delete this.lavori[file];
+    }, FERMATO_PER);
+  }
+  /** i lavori che girano adesso */
+  inCorso = $derived(Object.values(this.lavori).filter((l) => !l.finito));
+  /** chiudere Pecia mentre lavora: si chiede, poi si fermano i lavori e si aspetta che i file siano a posto */
+  primaDiChiudere = async (): Promise<boolean> => {
+    if (!this.inCorso.length) return true;
+    const t = impostazioni.t;
+    const si = await conferma.chiedi({ titolo: t.chiudi_lavoro_titolo, testo: t.chiudi_lavoro_testo, si: t.chiudi_lavoro_si, no: t.chiudi_lavoro_no });
+    if (!si) return false;
+    if (this.aggiornando) this.aggiornando.fermare = true;
+    for (const [file, l] of Object.entries(this.lavori)) if (!l.finito) this.ferma(file);
+    // al più qualche secondo: il nucleo rimette i file e risponde
+    for (let i = 0; i < 100 && this.inCorso.length; i++) await new Promise((r) => setTimeout(r, 100));
+    return true;
+  };
 
   // ---- le operazioni sotto le fonti (struttura del progetto, passo 3): ogni strumento usato su un file è una
   // riga sotto il file, con il suo stato. «Da rifare» quando il file è cambiato dopo il lavoro o quando le scelte
@@ -143,7 +183,9 @@ class Operazioni {
       if (!file) continue;
       const motivo = this.perche(file, strumento, e);
       const stato: Operazione['stato'] = e.stato === 'lavoro' ? 'lavoro' : e.stato === 'errore' ? 'errore' : motivo ? 'da_rifare' : 'aggiornata';
-      (out[file] ??= []).push({ strumento, nome: strumenti.nomeOra(strumento, e.stato === 'ok' ? e.nome : strumento), stato, motivo, spenta: !!e.spenta });
+      const l = this.lavori[file];
+      const fermata = !!l?.fermato && l.strumento === strumento;
+      (out[file] ??= []).push({ strumento, nome: strumenti.nomeOra(strumento, e.stato === 'ok' ? e.nome : strumento), stato, motivo, spenta: !!e.spenta, fermata });
     }
     for (const v of Object.values(out)) v.sort((a, b) => a.nome.localeCompare(b.nome));
     return out;

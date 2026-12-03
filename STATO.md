@@ -2,6 +2,25 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
+## «Ferma» per un solo lavoro; Gabarit e Crea copertina neutri (3 dicembre 2026)
+
+**Cosa è fatto** (scelte e motivi in `docs/07_DECISIONI.md`):
+- **«Ferma» accanto alla barra**: mentre uno strumento lavora, sia al centro sia nel pannello c'è «Ferma». Il lavoro si interrompe insieme ai programmi che ha avviato (per esempio Blender), i file tornano com'erano e la riga torna come prima, con la scritta «Fermato» per qualche secondo; nel pannello «Fermato · I file di prima sono rimasti com'erano.». Se era la prima volta, la riga sparisce e la cartella a metà se ne va.
+- **Rifare non perde più niente**: anche quando Pecia non conosceva il risultato di prima (sessione ripartita, operazione tolta) la cartella esistente va in «Versioni precedenti» prima di essere riscritta. Prima veniva sovrascritta in silenzio.
+- **Chiudere mentre lavora** chiede «Chiudere Pecia mentre lavora?» · «Continua il lavoro» / «Ferma e chiudi»; poi, se serve, il solito «Salvare?».
+- Il «Ferma» di «Aggiorna tutto» è rimasto com'era.
+- **Gabarit e Crea copertina** partono da «Tipografia» e «140 × 210 mm» invece di Amazon KDP 6 × 9. Le scelte già salvate restano.
+
+**Provato nell'app vera** (copie inventate, cartella di prova poi messa nel Cestino): Pulisci su un manoscritto lungo fermato a metà, la prima volta (non resta niente) e rifacendolo (702 file identici a prima, nessuna copia avanzata, nessuno script acceso); il caso «Pecia non conosceva il risultato» (identici); Esci durante un lavoro con «Continua il lavoro» (prosegue) e «Ferma e chiudi» (file identici, poi «Salvare?»); Esci senza lavori (nessuna domanda in più); Gabarit e Crea copertina con i nuovi valori e anteprima dal vivo. Prove automatiche: passano tutte, con 5 nuove su «Ferma».
+
+**Da provare al prossimo giro** (si aggiungono all'elenco qui sotto):
+11. Durante «Aggiorna tutto» premi «Ferma» accanto alla barra: si ferma solo quel lavoro e si passa al successivo. Poi prova il «Ferma» in alto di «Aggiorna tutto»: finisce il lavoro in corso e salta gli altri, come prima.
+12. Copertina 3D con Blender: premi «Ferma» durante la resa. In Monitoraggio Attività non deve restare nessun Blender acceso.
+13. Metti l'app in inglese e ripeti un «Ferma»: «Stop», «Stopped», «Quit Pecia while it’s working?».
+14. Chiudi con il pallino rosso della finestra (non con ⌘Q) durante un lavoro: stessa domanda.
+
+**Prossimo passo.** **Le versioni delle fonti** (v1, v2): trascinare la nuova versione di un manoscritto o di un PDF sul suo ruolo, la precedente resta tenuta e si può riaprire; le operazioni diventano «da rifare» sulla versione nuova. Riferimenti: `docs/10_PROPOSTA_STRUTTURA.md` (tabella dei ruoli, riga «Manoscritto») e `docs/09_PASSI_AUTONOMI.md` (punto delle versioni). Sessione **nuova**, **Opus 5.5, effort alto** (cambia il file di progetto `.pecia`: serve una versione 3 che apra i progetti vecchi). Dopo: Annulla/Ripeti con il pannello Storia, poi la tappa 0.4 (Mockup), poi la 0.45.
+
 ## Giro di rifinitura UX/UI fatto (3 dicembre 2026)
 
 **Cosa è fatto.** Il giro di `docs/13_GIRO_UX.md`, provato nell'app vera in italiano e in inglese (tabella «Esito» in fondo a quel file, scelte in `docs/07_DECISIONI.md`). In breve:
@@ -29,14 +48,7 @@ Prove automatiche: passano tutte (`prove/prova_tutto.sh`). Immagini prima/dopo i
 
 **Non provato (va nel prossimo giro)**: VoiceOver; resa vera con Blender; prova prima/dopo di Gabarit con un'immagine (il confronto automatico non sa farlo senza; la prova del pacchetto passa); Tab dentro la schermata di benvenuto.
 
-**Prossimo passo.**
-1. **«Ferma» per un solo lavoro**, più il valore predefinito di Gabarit. Sessione **nuova**, **Opus 5.5, effort alto** (tocca il motore sempre acceso). Cosa fare:
-   - durante un lavoro, accanto alla barra compare «Ferma». Il lavoro si interrompe, i file di prima restano com'erano e la riga torna allo stato di prima, con la scritta «Fermato»;
-   - lo stesso «Ferma» dentro «Aggiorna tutto» resta com'è;
-   - chiudere l'app durante un lavoro chiede conferma;
-   - Gabarit e Crea copertina partono dalla tipografia generica in 140 × 210 mm invece di KDP 6 × 9. Le scelte salvate nei progetti restano;
-   - prova automatica e prova nell'app vera fatta da Claude; ciò che non si può provare si aggiunge a «Da provare al prossimo giro».
-2. **Dopo**: le versioni delle fonti (v1, v2), poi Annulla/Ripeti con il pannello Storia, poi la tappa 0.4 (Mockup), poi la 0.45. Ogni sessione finisce col passo dopo già scritto qui, senza aspettare il giro di prova del curatore.
+**Prossimo passo** (fatto: vedi sopra, «Ferma» per un solo lavoro).
 
 **Roadmap aggiornata** (decisione tua, 03/12/2026): nuova tappa **0.45 · Strumenti divisi e in due lingue**, dopo i Mockup e prima di IDML e stili. Dentro ci sono anche le opzioni degli strumenti in inglese, tolte da «Dopo la 1.0». Totale stimato ora 23–32 settimane.
 

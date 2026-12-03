@@ -404,25 +404,25 @@ fn con_un_progetto_le_uscite_vanno_nella_cartella_del_progetto() {
     let uscite = uscite_del_progetto(&altrove.join("Il mio libro.pecia"));
     assert_eq!(uscite, altrove.join("Il mio libro \u{2013} Uscite"));
     let documenti = altrove.join("documenti");
-    let r = esegui_in(&m(), "pulisci", &file, &scelte_base(), &documenti, None, Some(&uscite), &|_| {}).unwrap();
+    let r = esegui_in(&m(), "pulisci", &file, &scelte_base(), &documenti, None, Some(&uscite), &|_| {}, &Fermabile::default()).unwrap();
     assert!(r.uscita.starts_with(uscite.join("manoscritto_esempio \u{2013} Pulisci").to_str().unwrap()), "{}", r.uscita);
     assert!(Path::new(&r.uscita).is_file());
     // accanto al manoscritto non nasce niente: c'è solo lui
     let accanto: Vec<_> = std::fs::read_dir(&fonti).unwrap().flatten().collect();
     assert_eq!(accanto.len(), 1);
     // anche gli script che scelgono da soli dove scrivere: Conta parole e Prepara immagini
-    let r = esegui_in(&m(), "conta_parole", &file, &HashMap::new(), &documenti, None, Some(&uscite), &|_| {}).unwrap();
+    let r = esegui_in(&m(), "conta_parole", &file, &HashMap::new(), &documenti, None, Some(&uscite), &|_| {}, &Fermabile::default()).unwrap();
     assert_eq!(Path::new(&r.uscita), uscite.join("manoscritto_esempio_preventivo.txt"));
     let img = fonti.join("fronte.png");
     let crea = format!("from PIL import Image; Image.new('RGB', (600, 900), (200, 80, 40)).save(r'{}')", img.display());
     assert!(Command::new(&m().python).args(["-c", &crea]).status().map(|s| s.success()).unwrap_or(false));
-    let r = esegui_in(&m(), "prepara_immagini", img.to_str().unwrap(), &scelte(&[("uscita", "web")]), &documenti, None, Some(&uscite), &|_| {}).unwrap();
+    let r = esegui_in(&m(), "prepara_immagini", img.to_str().unwrap(), &scelte(&[("uscita", "web")]), &documenti, None, Some(&uscite), &|_| {}, &Fermabile::default()).unwrap();
     assert!(r.uscita.starts_with(uscite.join("fronte \u{2013} web").to_str().unwrap()), "{}", r.uscita);
     let accanto: Vec<_> = std::fs::read_dir(&fonti).unwrap().flatten().collect();
     assert_eq!(accanto.len(), 2, "accanto ai file non nasce niente");
     // senza file (Gabarit): anche lui nella cartella del progetto, non in Documenti
     let sc = scelte(&[("stampa", "kdp"), ("legatura", "brossura"), ("formato", "6x9"), ("pagine", "240")]);
-    let r = esegui_in(&m(), "gabarit", "", &sc, &documenti, None, Some(&uscite), &|_| {}).unwrap();
+    let r = esegui_in(&m(), "gabarit", "", &sc, &documenti, None, Some(&uscite), &|_| {}, &Fermabile::default()).unwrap();
     assert!(r.uscita.starts_with(uscite.to_str().unwrap()), "{}", r.uscita);
     assert!(!documenti.exists());
     // le date dei file: quelli che ci sono, in millisecondi; gli altri no
@@ -678,7 +678,7 @@ fn controlla_passi(arrivati: &[(Passo, std::time::Instant)], fine: std::time::In
 #[test]
 fn l_avanzamento_arriva_riga_per_riga_mentre_lo_script_gira() {
     let arrivati = std::sync::Mutex::new(vec![]);
-    let u = avvia_e_ascolta(&mut script_che_avanza(), &|p| arrivati.lock().unwrap().push((p, std::time::Instant::now()))).unwrap();
+    let u = avvia_e_ascolta(&mut script_che_avanza(), &|p| arrivati.lock().unwrap().push((p, std::time::Instant::now())), &Fermabile::default()).unwrap();
     let fine = std::time::Instant::now();
     assert!(u.status.success());
     assert_eq!(String::from_utf8_lossy(&u.stdout).trim(), "fatto.txt");
@@ -1273,4 +1273,116 @@ fn i_recenti_tengono_dieci_progetti_senza_doppi_ne_spariti() {
     assert_eq!(r.iter().filter(|p| **p == progetti[5]).count(), 1);
     std::fs::remove_file(&progetti[11]).unwrap();
     assert!(!leggi_recenti_da(&f).contains(&progetti[11]));
+}
+
+// ---- «Ferma» per un solo lavoro
+
+#[cfg(unix)]
+#[test]
+fn ferma_interrompe_lo_script_e_i_processi_che_ha_avviato() {
+    let d = cartella_nuova("ferma");
+    let pid_figlio = d.join("figlio.pid");
+    let f = d.join("lento.py");
+    std::fs::write(
+        &f,
+        format!(
+            "import subprocess, sys, time\np = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n\
+             open({:?}, 'w').write(str(p.pid))\ntime.sleep(60)\nprint('mai')\n",
+            pid_figlio.to_string_lossy()
+        ),
+    )
+    .unwrap();
+    let mut c = Command::new(&m().python);
+    c.args(["-B", "-E", "-s", "-X", "utf8"]).arg(&f).current_dir(&d);
+    let ferma = std::sync::Arc::new(Fermabile::default());
+    let f2 = ferma.clone();
+    let pid2 = pid_figlio.clone();
+    std::thread::spawn(move || {
+        // aspetta che lo script abbia avviato il suo processo, poi «Ferma»
+        for _ in 0..100 {
+            if std::fs::read_to_string(&pid2).is_ok_and(|t| !t.is_empty()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        f2.ferma();
+    });
+    let inizio = std::time::Instant::now();
+    let u = avvia_e_ascolta(&mut c, &|_| {}, &ferma).unwrap();
+    assert!(inizio.elapsed() < std::time::Duration::from_secs(10), "lo script si ferma subito");
+    assert!(!u.status.success());
+    assert!(ferma.fermato());
+    // anche il processo avviato dallo script non c'è più (al più dopo la spinta finale)
+    let pid: i32 = std::fs::read_to_string(&pid_figlio).unwrap().trim().parse().unwrap();
+    let mut vivo = true;
+    for _ in 0..40 {
+        // SAFETY: il segnale 0 controlla solo se il processo esiste
+        vivo = unsafe { libc::kill(pid, 0) } == 0;
+        if !vivo {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert!(!vivo, "il processo figlio è ancora acceso");
+}
+
+#[test]
+fn ferma_prima_che_parta_non_lascia_niente_accanto_al_file() {
+    let file = copia_di_lavoro("manoscritto_esempio.docx");
+    let fonti = Path::new(&file).parent().unwrap().to_path_buf();
+    std::fs::write(fonti.join("appunti.txt"), "dell'utente").unwrap();
+    let fermato = Fermabile::default();
+    fermato.ferma();
+    // Pulisci (lo script sceglie dove scrivere) e Mockup (cartella con la copia del file): nessuno dei due lascia tracce
+    let e = esegui_in(&m(), "pulisci", &file, &scelte_base(), &fonti.join("doc"), None, None, &|_| {}, &fermato).unwrap_err();
+    assert_eq!(e, FERMATO);
+    let pdf = fonti.join("libro.pdf");
+    std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../esempi/libro_esempio.pdf"), &pdf).unwrap();
+    let e = esegui_in(&m(), "mockup", pdf.to_str().unwrap(), &HashMap::new(), &fonti.join("doc"), None, None, &|_| {}, &fermato).unwrap_err();
+    assert_eq!(e, FERMATO);
+    let mut nomi: Vec<_> = std::fs::read_dir(&fonti).unwrap().flatten().map(|v| v.file_name().to_string_lossy().into_owned()).collect();
+    nomi.sort();
+    assert_eq!(nomi, ["appunti.txt", "libro.pdf", "manoscritto_esempio.docx"]);
+    // con un progetto: la cartella delle uscite nata con il lavoro se ne va, se è rimasta vuota
+    let uscite = fonti.join("Libro \u{2013} Uscite");
+    let e = esegui_in(&m(), "mockup", pdf.to_str().unwrap(), &HashMap::new(), &fonti.join("doc"), None, Some(&uscite), &|_| {}, &fermato).unwrap_err();
+    assert_eq!(e, FERMATO);
+    assert!(!uscite.exists());
+}
+
+#[test]
+fn ferma_rimette_il_risultato_di_prima() {
+    let file = copia_di_lavoro("manoscritto_esempio.docx");
+    let fonti = Path::new(&file).parent().unwrap().to_path_buf();
+    let r = esegui_in(&m(), "pulisci", &file, &scelte_base(), &fonti.join("doc"), None, None, &|_| {}, &Fermabile::default()).unwrap();
+    let cartella = PathBuf::from(&r.cartella);
+    let leggi = |c: &Path| {
+        let mut v: Vec<(String, Vec<u8>)> = std::fs::read_dir(c)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().is_file())
+            .map(|e| (e.file_name().to_string_lossy().into_owned(), std::fs::read(e.path()).unwrap()))
+            .collect();
+        v.sort();
+        v
+    };
+    let prima = leggi(&cartella);
+    // si rifà: il risultato di prima va in «Versioni precedenti», il lavoro nuovo scrive a metà, poi «Ferma»
+    let copia = conserva_precedente(Path::new(&file), &fonti, &cartella, Path::new(&r.uscita)).unwrap();
+    std::fs::write(cartella.join(Path::new(&r.uscita).file_name().unwrap()), "a metà").unwrap();
+    std::fs::write(cartella.join("nuovo_a_metà.txt"), "x").unwrap();
+    rimetti_versione(&copia, &cartella);
+    assert_eq!(leggi(&cartella), prima);
+    assert!(!cartella.join(VERSIONI).exists(), "la copia non serve più");
+}
+
+#[test]
+fn una_cartella_dei_risultati_sconosciuta_si_conserva_prima_di_rifare() {
+    let file = copia_di_lavoro("manoscritto_esempio.docx");
+    let fonti = Path::new(&file).parent().unwrap().to_path_buf();
+    assert_eq!(cartella_attesa("pulisci", Path::new(&file), &fonti), None, "non c'è ancora");
+    let r = esegui_in(&m(), "pulisci", &file, &scelte_base(), &fonti.join("doc"), None, None, &|_| {}, &Fermabile::default()).unwrap();
+    let c = cartella_attesa("pulisci", Path::new(&file), &fonti).unwrap();
+    assert_eq!(c, PathBuf::from(&r.cartella));
+    assert_eq!(cartella_attesa("mockup", Path::new(&file), &fonti), None);
 }

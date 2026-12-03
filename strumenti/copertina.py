@@ -2855,7 +2855,7 @@ def window_spec(which, files):
 
     # ---- 7. Quarta e codice
     dallo_stampatore = lambda k: {'dipende_da': 'stampa', 'predefiniti': {s: v[k] for s, v in PREDEFINITI_STAMPA.items()},
-                                  'predefinito': PREDEFINITI_STAMPA['kdp'][k]}
+                                  'predefinito': PREDEFINITI_STAMPA['tipografia'][k]}
     retro = [
         sez('Codice a barre'),
         dict({'etichetta': 'Codice a barre', 'tipo': 'popup', 'chiave': 'codice_barre', 'voci': CODICE_BARRE,

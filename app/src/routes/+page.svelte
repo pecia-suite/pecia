@@ -48,7 +48,8 @@
     // chiudere la finestra o uscire: prima si chiede se salvare
     getCurrentWindow()
       .onCloseRequested(async (e) => {
-        if (!(await progetto.primaDiChiudere())) e.preventDefault();
+        // un lavoro in corso: si chiede prima se fermarlo
+        if (!(await operazioni.primaDiChiudere()) || !(await progetto.primaDiChiudere())) e.preventDefault();
       })
       .then((f) => via.push(f));
     getCurrentWebview()

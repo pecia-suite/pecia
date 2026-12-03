@@ -8,6 +8,7 @@
   import { impostazioni } from './stato/impostazioni.svelte';
   import { strumenti } from './stato/strumenti.svelte';
   import { progetto } from './stato/progetto.svelte';
+  import { SENZA } from './comune';
   import { operazioni } from './stato/operazioni.svelte';
   import { anteprima } from './stato/anteprima.svelte';
 
@@ -99,7 +100,7 @@
         </div>
         <p class="aiuto percorso">{strumenti.inModifica ? t.modifica_dove : voceScelta ? voceScelta.percorso : t.senza_file_dove}</p>
         {#if esito?.stato === 'lavoro'}
-          <div class="lavoro"><Avanzamento {t} passo={operazioni.lavoroQui?.passo} grande /></div>
+          <div class="lavoro">{#key operazioni.lavoroQui?.id}<Avanzamento {t} passo={operazioni.lavoroQui?.passo} grande onferma={() => operazioni.ferma(progetto.scelto ?? SENZA)} />{/key}</div>
         {:else if esito?.stato === 'errore'}
           <p class="errore">{esito.messaggio}</p>
         {:else if esito?.stato === 'ok'}
@@ -160,7 +161,7 @@
           </div>
         {/if}
         {#if esito?.stato === 'lavoro'}
-          <div class="lavoro"><Avanzamento {t} passo={operazioni.lavoroQui?.passo} grande aiuto={t.in_corso_aiuto} /></div>
+          <div class="lavoro">{#key operazioni.lavoroQui?.id}<Avanzamento {t} passo={operazioni.lavoroQui?.passo} grande aiuto={t.in_corso_aiuto} onferma={() => operazioni.ferma(progetto.scelto ?? SENZA)} />{/key}</div>
         {:else if esito?.stato === 'errore'}
           <p class="vuoto-titolo">{t.errore_titolo}</p>
           <p class="errore">{esito.messaggio}</p>

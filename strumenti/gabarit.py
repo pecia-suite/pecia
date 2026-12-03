@@ -406,13 +406,13 @@ def window_spec():
         'testo': 'Copertina aperta alla misura dello stampatore.',
         'righe': [
             sez('Stampatore e legatura'),
-            {'etichetta': 'Stampa', 'tipo': 'popup', 'chiave': 'stampa', 'voci': [[k, v] for k, v in STAMPE.items()]},
+            {'etichetta': 'Stampa', 'tipo': 'popup', 'chiave': 'stampa', 'predefinito': 'tipografia', 'voci': [[k, v] for k, v in STAMPE.items()]},
             {'etichetta': 'Legatura', 'tipo': 'popup', 'chiave': 'legatura', 'predefinito': 'brossura',
              'voci': [[k, v] for k, v in LEGATURE.items()]},
             {'etichetta': 'Larghezza alette', 'tipo': 'campo', 'chiave': 'aletta', 'suggerimento': 'mm, es. 80',
              'mostra_se': {'chiave': 'legatura', 'valori': ['alette', 'sovraccoperta']}},
             sez('Libro'),
-            {'etichetta': 'Formato', 'tipo': 'popup', 'chiave': 'formato', 'predefinito': '6x9',
+            {'etichetta': 'Formato', 'tipo': 'popup', 'chiave': 'formato', 'predefinito': '140x210mm',
              'voci': [[f, f.replace('x', ' × ').replace('mm', ' mm') + ('' if 'mm' in f else ' in')] for f in formati]
              + [['altro', 'Altro: lo scrivo qui sotto']]},
             {'etichetta': 'Formato (mm o pollici)', 'tipo': 'campo', 'chiave': 'formato_altro',

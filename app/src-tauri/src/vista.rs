@@ -101,7 +101,7 @@ pub(crate) async fn anteprima_copertina(
 pub(crate) fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: &Path) -> Result<DalVivo, String> {
     let mut scelte = scelte.clone();
     scelte.insert("_vivo".into(), "1".into());
-    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir), None, &|_| {})?;
+    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir), None, &|_| {}, &Fermabile::default())?;
     // l\u{2019}immagine la fa già Crea copertina (un processo solo); se manca, come prima
     let pronta = std::fs::read_dir(dir).ok().and_then(|d| {
         d.flatten().map(|e| e.path()).find(|p| p.to_string_lossy().ends_with("_anteprima_vivo.txt"))

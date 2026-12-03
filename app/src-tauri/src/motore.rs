@@ -260,12 +260,79 @@ pub(crate) fn passo_dalla_riga(riga: &str) -> Option<Passo> {
     passo_da(&serde_json::from_str(json).ok()?)
 }
 
+/// La risposta di un lavoro interrotto con «Ferma»: l\u{2019}interfaccia la riconosce e non la mostra come errore.
+pub(crate) const FERMATO: &str = "fermato";
+
+/// Un lavoro che si può fermare da un altro filo (il pulsante «Ferma» accanto alla barra).
+/// Lo script gira in un gruppo di processi suo: fermarlo ferma anche quello che ha avviato (per esempio Blender).
+#[derive(Default)]
+pub(crate) struct Fermabile {
+    fermato: std::sync::atomic::AtomicBool,
+    /// il processo dello script mentre gira
+    pid: Mutex<Option<u32>>,
+}
+
+impl Fermabile {
+    pub(crate) fn ferma(&self) {
+        self.fermato.store(true, std::sync::atomic::Ordering::SeqCst);
+        let g = self.pid.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(pid) = *g {
+            termina_gruppo(pid);
+        }
+    }
+    pub(crate) fn fermato(&self) -> bool {
+        self.fermato.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    fn partito(&self, pid: u32) {
+        let mut g = self.pid.lock().unwrap_or_else(|e| e.into_inner());
+        *g = Some(pid);
+        // «Ferma» premuto mentre si preparavano le cartelle: si ferma subito
+        if self.fermato() {
+            termina_gruppo(pid);
+        }
+    }
+    fn finito(&self) {
+        *self.pid.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+/// Ferma lo script e i processi che ha avviato: prima con garbo, poco dopo per forza.
+#[cfg(unix)]
+fn termina_gruppo(pid: u32) {
+    let Ok(gruppo) = libc::pid_t::try_from(pid) else { return };
+    if gruppo <= 1 {
+        return;
+    }
+    // SAFETY: killpg manda solo un segnale al gruppo dello script (creato apposta all\u{2019}avvio)
+    unsafe {
+        libc::killpg(gruppo, libc::SIGTERM);
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        // SAFETY: come sopra; se il gruppo non c\u{2019}è più il segnale non va a nessuno
+        unsafe {
+            libc::killpg(gruppo, libc::SIGKILL);
+        }
+    });
+}
+
+#[cfg(not(unix))]
+fn termina_gruppo(pid: u32) {
+    let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).status();
+}
+
 /// Avvia il comando e ne legge lo stderr riga per riga mentre gira: le righe di avanzamento vanno ad `avanza`,
 /// subito; le altre restano per i messaggi d\u{2019}errore, come con `Command::output`.
-pub(crate) fn avvia_e_ascolta(comando: &mut Command, avanza: &dyn Fn(Passo)) -> std::io::Result<Output> {
+pub(crate) fn avvia_e_ascolta(comando: &mut Command, avanza: &dyn Fn(Passo), ferma: &Fermabile) -> std::io::Result<Output> {
     use std::io::{BufRead, Read};
     comando.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        comando.process_group(0);
+    }
     let mut figlio = comando.spawn()?;
+    ferma.partito(figlio.id());
     let mut out = figlio.stdout.take().ok_or_else(|| std::io::Error::other("stdout"))?;
     // l\u{2019}uscita si legge a parte, così uno script che scrive molto non si blocca mai
     let lettore = std::thread::spawn(move || {
@@ -289,7 +356,9 @@ pub(crate) fn avvia_e_ascolta(comando: &mut Command, avanza: &dyn Fn(Passo)) -> 
             }
         }
     }
-    let status = figlio.wait()?;
+    let status = figlio.wait();
+    ferma.finito();
+    let status = status?;
     let stdout = lettore.join().unwrap_or_default();
     Ok(Output { status, stdout, stderr: resto })
 }

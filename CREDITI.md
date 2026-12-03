@@ -41,6 +41,7 @@ Pecia è distribuita con licenza **GPL-3.0** (vedi `LICENSE`). Qui sono elencati
 | serde, serde_json | MIT o Apache-2.0 | https://serde.rs | Lettura e scrittura dei dati JSON nel nucleo |
 | sha2 (RustCrypto) | MIT o Apache-2.0 | https://github.com/RustCrypto/hashes | Controlla l'impronta (sha256) dei componenti scaricati |
 | trash | MIT | https://github.com/Byron/trash-rs | «Disinstalla» nelle Impostazioni › Componenti: sposta nel Cestino le copie scaricate da Pecia |
+| libc | MIT o Apache-2.0 | https://github.com/rust-lang/libc | «Ferma» un solo lavoro: interrompe lo script e i programmi che ha avviato (macOS e Linux) |
 | Svelte 5 e SvelteKit | MIT | https://svelte.dev | L'interfaccia |
 | Vite | MIT | https://vite.dev | Prepara l'interfaccia per l'app (solo sviluppo) |
 | TypeScript | Apache-2.0 | https://www.typescriptlang.org | Controllo del codice dell'interfaccia (solo sviluppo) |

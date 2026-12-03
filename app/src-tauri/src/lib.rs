@@ -42,12 +42,14 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![opzioni::leggi_opzioni, opzioni::opzioni_scheda, esecuzione::esegui_strumento, vista::anteprime, vista::tabelle_colore, vista::anteprima_copertina, esecuzione::riapri_copertina, progetto::leggi_sessione, progetto::salva_sessione, libreria::riconosci_file, esecuzione::date_dei_file, esecuzione::info_file, progetto::apri_progetto, progetto::salva_progetto, progetto::leggi_recenti, progetto::cancella_recenti, libreria::elenca_cartella, menu::aggiorna_menu, impostazioni::leggi_impostazioni, impostazioni::salva_impostazioni, impostazioni::cartella_personale, impostazioni::leggi_fissati, impostazioni::salva_fissati, progetto::raccogli_file, comandi_componenti::componenti_stato, comandi_componenti::componente_stato, comandi_componenti::componente_indica, comandi_componenti::componente_scegli, comandi_componenti::componente_browser, comandi_componenti::componente_pagine, comandi_componenti::componente_togli, comandi_componenti::componenti_lavori, comandi_componenti::componente_procura, comandi_componenti::componente_annulla])
+        .invoke_handler(tauri::generate_handler![opzioni::leggi_opzioni, opzioni::opzioni_scheda, esecuzione::esegui_strumento, esecuzione::ferma_strumento, vista::anteprime, vista::tabelle_colore, vista::anteprima_copertina, esecuzione::riapri_copertina, progetto::leggi_sessione, progetto::salva_sessione, libreria::riconosci_file, esecuzione::date_dei_file, esecuzione::info_file, progetto::apri_progetto, progetto::salva_progetto, progetto::leggi_recenti, progetto::cancella_recenti, libreria::elenca_cartella, menu::aggiorna_menu, impostazioni::leggi_impostazioni, impostazioni::salva_impostazioni, impostazioni::cartella_personale, impostazioni::leggi_fissati, impostazioni::salva_fissati, progetto::raccogli_file, comandi_componenti::componenti_stato, comandi_componenti::componente_stato, comandi_componenti::componente_indica, comandi_componenti::componente_scegli, comandi_componenti::componente_browser, comandi_componenti::componente_pagine, comandi_componenti::componente_togli, comandi_componenti::componenti_lavori, comandi_componenti::componente_procura, comandi_componenti::componente_annulla])
         .build(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra")
         .run(|app, evento| {
             // chiudendo Pecia gli scaricamenti si fermano (e riprendono da dove erano la volta dopo)
             if let tauri::RunEvent::Exit = evento {
+                // e gli strumenti ancora accesi si fermano, perché non restino a girare da soli
+                esecuzione::ferma_tutti();
                 if let Ok(attivi) = app.state::<componenti::Lavori>().attivi.lock() {
                     for (l, _) in attivi.values() {
                         l.ferma();

@@ -6,6 +6,7 @@
   // L'avanzamento di uno strumento che lavora: barra sottile nel colore d'accento, rotella minima, testo breve
   // («Pagina 3 di 12 · 25%»). Lo stesso linguaggio dei Componenti. Senza un totale la barra scorre
   // (indeterminata): mai uno 0% fermo. Finito: «✓ Fatto», per un attimo, al posto della rotella.
+  // Con `onferma`, accanto al testo c'è «Ferma»; interrotto, la barra si svuota e dice «Fermato».
   import type { Testi } from '$lib/testi';
 
   let {
@@ -14,24 +15,38 @@
     finito = false,
     grande = false,
     aiuto = '',
-  }: { t: Testi; passo?: Passo; finito?: boolean; grande?: boolean; aiuto?: string } = $props();
+    fermato = false,
+    onferma,
+  }: { t: Testi; passo?: Passo; finito?: boolean; grande?: boolean; aiuto?: string; fermato?: boolean; onferma?: () => void } = $props();
 
-  const indeterminata = $derived(!finito && !(passo && passo.totale > 0));
-  const percento = $derived(finito ? 100 : passo && passo.totale > 0 ? Math.min(100, (passo.fatto / passo.totale) * 100) : 0);
-  const testo = $derived(finito ? t.fatto : passo?.testo || t.in_corso);
+  let premuto = $state(false);
+  const indeterminata = $derived(!finito && !fermato && !(passo && passo.totale > 0));
+  const percento = $derived(fermato ? 0 : finito ? 100 : passo && passo.totale > 0 ? Math.min(100, (passo.fatto / passo.totale) * 100) : 0);
+  const testo = $derived(fermato ? t.op_fermato : finito ? t.fatto : premuto ? t.op_fermato + '…' : passo?.testo || t.in_corso);
 </script>
 
 <div class="avanzamento" class:grande role="status" aria-live="polite">
-  <div class="barra" class:indeterminata>
+  <div class="barra" class:indeterminata class:vuota={fermato}>
     <div class="riempimento" style:width={indeterminata ? undefined : `${percento}%`}></div>
   </div>
   <div class="riga">
-    {#if finito}<span class="spunta" aria-hidden="true">✓</span>{:else}<span class="rotella" aria-hidden="true"></span>{/if}
+    {#if fermato}<span class="quadrato" aria-hidden="true"></span>{:else if finito}<span class="spunta" aria-hidden="true">✓</span>{:else}<span class="rotella" aria-hidden="true"></span>{/if}
     <span class="testo"
-      >{testo}{#if !finito && !indeterminata}<span class="percento">&nbsp;· {Math.floor(percento)}%</span>{/if}</span
+      >{testo}{#if !finito && !fermato && !indeterminata && !premuto}<span class="percento">&nbsp;· {Math.floor(percento)}%</span>{/if}</span
     >
+    {#if onferma && !finito && !fermato}
+      <button
+        class="secondario ferma"
+        title={t.ferma_aiuto}
+        disabled={premuto}
+        onclick={() => {
+          premuto = true;
+          onferma();
+        }}>{t.op_ferma}</button
+      >
+    {/if}
   </div>
-  {#if aiuto && !finito}<p class="aiuto">{aiuto}</p>{/if}
+  {#if fermato}<p class="aiuto">{t.fermato_aiuto}</p>{:else if aiuto && !finito}<p class="aiuto">{aiuto}</p>{/if}
 </div>
 
 <style>
@@ -58,6 +73,10 @@
     background: var(--accento);
     transition: width 0.3s ease-out;
     box-shadow: 0 0 10px rgba(64, 90, 255, 0.55);
+  }
+  /* fermato: la barra si svuota, senza il bagliore del colore d'accento */
+  .barra.vuota .riempimento {
+    visibility: hidden;
   }
   .barra.indeterminata .riempimento {
     position: absolute;
@@ -99,6 +118,24 @@
     line-height: 12px;
     color: var(--accento);
     text-align: center;
+  }
+  .quadrato {
+    width: 8px;
+    height: 8px;
+    margin: 0 2px;
+    flex-shrink: 0;
+    border-radius: 1px;
+    background: var(--testo-2);
+  }
+  .ferma {
+    margin-left: auto;
+    flex-shrink: 0;
+    font-size: 11px;
+    padding: 2px var(--s2);
+  }
+  .ferma:disabled {
+    opacity: 0.5;
+    cursor: default;
   }
   .rotella {
     width: 12px;

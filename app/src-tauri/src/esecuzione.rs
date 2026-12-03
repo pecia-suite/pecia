@@ -25,11 +25,59 @@ pub(crate) async fn esegui_strumento(
     scelte: HashMap<String, String>,
     progetto: Option<String>,
     precedente: Option<Precedente>,
+    lavoro: Option<String>,
+) -> Result<Risultato, String> {
+    // il lavoro si può fermare con «Ferma» (vedi `ferma_strumento`) finché gira
+    let ferma = std::sync::Arc::new(Fermabile::default());
+    let id = lavoro.filter(|l| !l.is_empty());
+    if let Some(id) = &id {
+        in_corso().insert(id.clone(), ferma.clone());
+    }
+    let r = esegui_fermabile(&app, strumento, file, scelte, progetto, precedente, &ferma).await;
+    if let Some(id) = &id {
+        in_corso().remove(id);
+    }
+    r
+}
+
+/// I lavori che girano adesso, per nome (lo sceglie l\u{2019}interfaccia): servono a «Ferma».
+static IN_CORSO: std::sync::LazyLock<Mutex<HashMap<String, std::sync::Arc<Fermabile>>>> = std::sync::LazyLock::new(Default::default);
+
+fn in_corso() -> std::sync::MutexGuard<'static, HashMap<String, std::sync::Arc<Fermabile>>> {
+    IN_CORSO.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// «Ferma»: interrompe un lavoro. I file di prima tornano com\u{2019}erano e lo strumento risponde `FERMATO`.
+#[tauri::command]
+pub(crate) fn ferma_strumento(lavoro: String) {
+    let f = in_corso().get(&lavoro).cloned();
+    if let Some(f) = f {
+        f.ferma();
+    }
+}
+
+/// Pecia si chiude: si fermano gli script ancora accesi, perché non restino a girare da soli.
+pub(crate) fn ferma_tutti() {
+    let tutti: Vec<_> = in_corso().values().cloned().collect();
+    for f in tutti {
+        f.ferma();
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn esegui_fermabile(
+    app: &tauri::AppHandle,
+    strumento: String,
+    file: Option<String>,
+    scelte: HashMap<String, String>,
+    progetto: Option<String>,
+    precedente: Option<Precedente>,
+    ferma: &Fermabile,
 ) -> Result<Risultato, String> {
     let documenti = app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir());
-    let mut motore = Motore::dell_app(&app);
+    let mut motore = Motore::dell_app(app);
     if strumento == "copertina_3d" {
-        motore.blender = componenti::blender_in_uso(&luoghi(&app));
+        motore.blender = componenti::blender_in_uso(&luoghi(app));
     }
     let file = file.unwrap_or_default();
     // ogni riga di avanzamento dello script diventa subito un evento «strumento» per l\u{2019}interfaccia
@@ -49,9 +97,22 @@ pub(crate) async fn esegui_strumento(
         let originali = if copia.is_dir() { originali } else { uscita };
         Some((copia, originali))
     });
-    let r = esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, uscite.as_deref(), &avanza);
-    if let (Err(_), Some((copia, originali))) = (&r, &copia) {
-        togli_se_doppione(copia, originali);
+    // la cartella del risultato c\u{2019}è già ma l\u{2019}interfaccia non la conosce (sessione ripartita, operazione tolta
+    // dalla libreria): anche lei va prima in «Versioni precedenti», perché lo script la riscriverebbe
+    let copia = copia.or_else(|| {
+        if file.is_empty() || scelte.contains_key("_rifai_in") {
+            return None;
+        }
+        let radice = uscite.clone().or_else(|| Path::new(&file).parent().map(Path::to_path_buf))?;
+        let c = cartella_attesa(&strumento, Path::new(&file), &radice)?;
+        conserva_versione(&c).map(|v| (v, c))
+    });
+    let r = esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, uscite.as_deref(), &avanza, ferma);
+    match (&r, &copia) {
+        // fermato: il risultato di prima torna al suo posto, com\u{2019}era
+        (Err(e), Some((copia, originali))) if e == FERMATO => rimetti_versione(copia, originali),
+        (Err(_), Some((copia, originali))) => togli_se_doppione(copia, originali),
+        _ => {}
     }
     r
 }
@@ -194,6 +255,84 @@ pub(crate) fn conserva_precedente(file: &Path, radice: &Path, cartella: &Path, u
     None
 }
 
+/// La cartella dove uno strumento metterà i risultati di `file`, se c\u{2019}è già: «romanzo – Pulisci».
+/// Gli strumenti che scelgono da soli dove scrivere usano sempre lo stesso nome (vedi gli script).
+pub(crate) fn cartella_attesa(nome: &str, file: &Path, radice: &Path) -> Option<PathBuf> {
+    let etichetta = match nome {
+        "pulisci" => "Pulisci",
+        "miniatura" => "Miniatura",
+        "esporta_social" => "Social",
+        _ => strumento(nome)?.cartella?,
+    };
+    let stem = file.file_stem()?.to_string_lossy();
+    Some(radice.join(format!("{stem} \u{2013} {etichetta}"))).filter(|c| c.is_dir())
+}
+
+/// Dopo «Ferma»: quello che il lavoro interrotto ha scritto se ne va e la versione conservata torna al suo posto
+/// (una cartella intera, o il solo file); la copia in «Versioni precedenti» non serve più.
+pub(crate) fn rimetti_versione(copia: &Path, originali: &Path) {
+    if copia.is_dir() {
+        if let Ok(d) = std::fs::read_dir(originali) {
+            for v in d.flatten() {
+                let nome = v.file_name();
+                if nome == VERSIONI || nome.to_string_lossy().starts_with('.') {
+                    continue;
+                }
+                let _ = if v.path().is_dir() { std::fs::remove_dir_all(v.path()) } else { std::fs::remove_file(v.path()) };
+            }
+        }
+        if copia_tutto(copia, originali).is_err() {
+            return; // meglio tenere la copia che perderla
+        }
+        let _ = std::fs::remove_dir_all(copia);
+    } else {
+        if std::fs::copy(copia, originali).is_err() {
+            return;
+        }
+        let _ = std::fs::remove_file(copia);
+    }
+    if let Some(p) = copia.parent() {
+        let _ = std::fs::remove_dir(p);
+    }
+}
+
+/// Quello che c\u{2019}era nella cartella dove nascono le uscite prima di un lavoro: dopo «Ferma» si toglie solo
+/// quello che il lavoro ha creato per questo file (le cartelle «romanzo – …», i file «romanzo_…»).
+pub(crate) struct Prima {
+    radice: PathBuf,
+    esisteva: bool,
+    nomi: std::collections::HashSet<std::ffi::OsString>,
+    /// l\u{2019}inizio dei nomi creati per il file («romanzo»); vuoto se lo strumento gira senza file
+    stem: String,
+}
+
+impl Prima {
+    pub(crate) fn di(radice: &Path, stem: &str) -> Prima {
+        let nomi = std::fs::read_dir(radice).map(|d| d.flatten().map(|v| v.file_name()).collect()).unwrap_or_default();
+        Prima { radice: radice.to_path_buf(), esisteva: radice.is_dir(), nomi, stem: stem.to_string() }
+    }
+    /// `anche`: una cartella creata dal lavoro che non comincia con il nome del file (senza file: «Gabarit 2»)
+    pub(crate) fn togli_il_nuovo(&self, anche: Option<&Path>) {
+        let Ok(d) = std::fs::read_dir(&self.radice) else { return };
+        for v in d.flatten() {
+            let nome = v.file_name();
+            if self.nomi.contains(&nome) {
+                continue;
+            }
+            let n = nome.to_string_lossy();
+            let del_file = !self.stem.is_empty()
+                && [" \u{2013} ", "_", "."].iter().any(|dopo| n.starts_with(&format!("{}{dopo}", self.stem)));
+            if del_file || anche.is_some_and(|a| a == v.path()) {
+                let _ = if v.path().is_dir() { std::fs::remove_dir_all(v.path()) } else { std::fs::remove_file(v.path()) };
+            }
+        }
+        // la cartella delle uscite nata con questo lavoro, rimasta vuota
+        if !self.esisteva {
+            let _ = std::fs::remove_dir(&self.radice);
+        }
+    }
+}
+
 /// Se il lavoro nuovo non è riuscito e non ha toccato niente, la copia appena fatta si toglie (è un doppione).
 pub(crate) fn togli_se_doppione(copia: &Path, originali: &Path) {
     fn uguali(a: &Path, b: &Path) -> bool {
@@ -313,7 +452,7 @@ pub(crate) fn esegui(
     scelte: &HashMap<String, String>,
     senza_file_in: &Path,
 ) -> Result<Risultato, String> {
-    esegui_in(motore, nome, file, scelte, senza_file_in, None, None, &|_| {})
+    esegui_in(motore, nome, file, scelte, senza_file_in, None, None, &|_| {}, &Fermabile::default())
 }
 
 /// `prova`: una cartella provvisoria dove fare una prova (l\u{2019}anteprima dal vivo della copertina): niente copie,
@@ -329,6 +468,7 @@ pub(crate) fn esegui_in(
     prova: Option<&Path>,
     uscite: Option<&Path>,
     avanza: &dyn Fn(Passo),
+    ferma: &Fermabile,
 ) -> Result<Risultato, String> {
     let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
     let mut scelte = scelte.clone();
@@ -359,6 +499,17 @@ pub(crate) fn esegui_in(
         return Err("Il file non si trova più: è stato spostato o cancellato? Rimettilo dov\u{2019}era, oppure rimuovilo dalla libreria e aggiungilo di nuovo.".into());
     }
     let errore_cartella = || "La cartella dei risultati non si può creare. Controlla lo spazio sul disco.".to_string();
+    // com\u{2019}era la cartella delle uscite prima del lavoro, per rimetterla così se si preme «Ferma»
+    let prima = if prova.is_some() || rifai_in.is_some() {
+        None
+    } else if file.is_empty() {
+        Some(Prima::di(uscite.unwrap_or(senza_file_in), ""))
+    } else {
+        let radice = uscite.map(Path::to_path_buf).unwrap_or_else(|| Path::new(file).parent().unwrap_or(Path::new(".")).to_path_buf());
+        let stem = Path::new(file).file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Some(Prima::di(&radice, &stem))
+    };
+    let mut versione_rifatta: Option<(PathBuf, PathBuf)> = None;
     // dove lavora: una cartella nuova accanto al file, con le copie; senza file, in Documenti/Pecia
     let mut lavoro: Option<PathBuf> = None;
     let mut primo: Option<PathBuf> = if file.is_empty() { None } else { Some(PathBuf::from(file)) };
@@ -369,7 +520,7 @@ pub(crate) fn esegui_in(
         scelte.insert("_uscita".into(), c.join(stem.unwrap_or_else(|| "copertina".into())).to_string_lossy().into_owned());
         lavoro = Some(c.to_path_buf());
     } else if let Some(c) = &rifai_in {
-        conserva_versione(c);
+        versione_rifatta = conserva_versione(c).map(|v| (v, c.clone()));
         lavoro = Some(c.clone());
     } else if let Some(etichetta) = s.cartella {
         if let Some(originale) = primo.clone() {
@@ -490,10 +641,23 @@ pub(crate) fn esegui_in(
     let veloce = if prova.is_some() { acceso::esegui(motore, &comando, avanza) } else { None };
     let uscita = match veloce {
         Some(u) => Ok(u),
-        None => avvia_e_ascolta(&mut comando, avanza),
+        // «Ferma» premuto mentre si preparavano le copie: lo script non parte nemmeno
+        None if ferma.fermato() => Err(std::io::Error::other(FERMATO)),
+        None => avvia_e_ascolta(&mut comando, avanza, ferma),
     };
     if let Some(c) = &provvisoria {
         let _ = std::fs::remove_dir_all(c);
+    }
+    if ferma.fermato() {
+        // tutto com\u{2019}era prima: via quello che il lavoro ha creato, e la copertina rifatta torna quella di prima
+        let senza_file = if file.is_empty() { lavoro.as_deref() } else { None };
+        if let Some(p) = &prima {
+            p.togli_il_nuovo(senza_file);
+        }
+        if let Some((v, c)) = &versione_rifatta {
+            rimetti_versione(v, c);
+        }
+        return Err(FERMATO.into());
     }
     let uscita =
         uscita.map_err(|_| "Lo strumento non si avvia. Riprova; se continua, riavvia Pecia.".to_string())?;
