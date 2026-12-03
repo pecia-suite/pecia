@@ -48,6 +48,7 @@ Otto tappe. Ognuna si chiude con un risultato che si può provare; si passa alla
 15. Mockup di collana con le copertine di più progetti; catalogo delle novità di un editore; card con una citazione dal libro per i social.
 16. Piccoli stampati del libro, ognuno con file per la tipografia e mockup: segnalibro, fascetta, cartolina e volantino di presentazione.
 17. Dati n-grammi di LanguageTool (controlli più fini, molti GB) come download facoltativo.
+18. «Versioni precedenti»: tenere solo le ultime N, o mostrarle nell'app. Dizionari compressi per alleggerire il pacchetto.
 
 ## Rischi principali
 

@@ -2,9 +2,81 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
-## Rapporto della notte (in corso)
+## Rapporto della notte (3 dicembre 2026)
 
-*Sessione in autonomia secondo `docs/09_PASSI_AUTONOMI.md`. Si aggiorna dopo ogni passo.*
+L'app da aprire: `app/src-tauri/target/release/bundle/macos/Pecia.app` (quella definitiva) o `app/src-tauri/target/debug/bundle/macos/Pecia.app`. Sono ricostruite tutte e due con il lavoro di stanotte.
+
+### 1. Cosa è fatto
+
+- **Pannello degli strumenti e Componenti**: meno parole, spiegazioni nel «?», errori più corti che dicono cosa fare.
+- **Testi**: tutta l'interfaccia ripassata in italiano e inglese; niente più frasi in prima persona, anche nei messaggi d'errore e in dodici scritte delle opzioni degli strumenti.
+- **Aspetto**: titolo dello strumento più grande, un colore per significato (verde a posto, ambra da guardare, salmone errore), «✓ Fatto» verde, un .docx dice «Nessuna anteprima», pulsanti della libreria solo al passaggio, operazioni richiudibili quando sono più di tre.
+- **Scorciatoie**: menu nuovi **Strumenti** e **Vista**; ⌘K cerca uno strumento; ↑/↓ scorrono i file; Spazio anteprima grande; ⌘+ ⌘− ⌘0 zoom; Esc chiude; ⌘↩ avvia; Impostazioni › **Scorciatoie** per cambiarle.
+- **Operazioni**: rifare non cancella più (copia in **«Versioni precedenti»**); **occhio** per spegnere un'operazione; **«Aggiorna tutto»** in cima alla libreria.
+- **Velocità**: era già buona; ora tornando su un file l'anteprima è immediata.
+- **Pulizia del codice** (non si vede): nucleo diviso in nove file, barra, Impostazioni e finestrelle in file propri.
+- **Dimagrimento**: l'app passa da 94 a 83 MB.
+
+### 2. Cosa provare domattina (in ordine di importanza)
+
+1. Apri un tuo progetto di prova (non di un cliente, per la prima volta), fai **Pulisci** su un .docx, correggi il file in Word, salva e torna su Pecia: compare **«Aggiorna tutto 1»**. Premilo: nella cartella dei risultati deve esserci «Versioni precedenti › Versione 1» con il file di prima.
+2. Passa il mouse sulla riga dell'operazione: clicca l'**occhio**. La riga dice «Spenta» e «Aggiorna tutto» non la conta più. Salva, chiudi, riapri: è ancora spenta.
+3. Premi **⌘K**, scrivi «coper», Invio, poi Esc. Premi ↑ e ↓ nella libreria, poi **Spazio** su un PDF (e ancora Spazio per chiudere).
+4. Impostazioni › **Scorciatoie**: cambia «Cerca strumento» e prova la nuova; poi «Ripristina predefinite».
+5. Premi davvero **⌘R**, **⌘I**, **⌘↩**, **⌘+** e **⌘⌫** (quest'ultimo toglie il file dalla libreria, non dal disco).
+6. Scorri gli strumenti e le Impostazioni › Componenti: i testi ti suonano bene? (lista qui sotto)
+7. Metti l'app in **inglese** e guarda libreria, «Aggiorna tutto» e Scorciatoie.
+
+### 3. Da confermare (gusto): rispondi sì, no o con l'alternativa
+
+1. Schede dei Componenti senza la riga «per…», con «Facoltativo» accanto al nome.
+2. Spiegazioni di salvataggio automatico e cartella personale dentro il «?».
+3. La riga «Scegli un file…» solo quando non c'è un file scelto.
+4. I nuovi sottotitoli corti degli strumenti.
+5. «Seleziona» per i file della libreria, «Scegli» per le opzioni.
+6. Errori riformulati («Operazione non riuscita», «Il file non si trova più: …»).
+7. Titolo dello strumento più grande e non tutto maiuscolo.
+8. «‹ Strumenti», «Riprova», «Mostra nel Finder» in grigio invece che blu.
+9. «✓ Fatto» in verde.
+10. Operazioni aperte in partenza, col triangolino solo se sono più di tre.
+11. Icona e «Nessuna anteprima» per i file senza anteprima.
+12. Pulsanti della riga in libreria visibili solo al passaggio.
+13. Le scorciatoie scelte (tabella in Impostazioni) e i nomi dei menu «Strumenti» e «Vista».
+14. «Versioni precedenti» come **copia** completa (occupa spazio; l'alternativa è tenere solo le ultime tre).
+15. Occhio, parola «Spenta», pulsante «Aggiorna tutto» con il numero.
+16. Le dodici scritte delle opzioni accorciate (per esempio «Va bene anche la copertina aperta: si ritaglia il fronte»).
+
+### 4. Non provato, bloccato o lasciato
+
+- Premuti davvero sui menu: le combinazioni con ⌘ (le voci le ho scelte dai menu); ⌘R e ⌘⌫.
+- **«Ferma»** di «Aggiorna tutto»; l'occhio dopo chiudi e riapri; rifare una **copertina** dall'app (le versioni sono provate in automatico).
+- L'**inglese** dei passi da 4 in poi. In inglese restano in italiano le opzioni degli strumenti e i messaggi d'errore.
+- Finestre di scelta file, menu a tendina e doppio clic: dal fondo non si comandano.
+- **Pulizia a metà**: la pagina principale dell'interfaccia è ancora circa 1.900 righe; va divisa con calma.
+- **Non fatte**: le versioni delle fonti (v1, v2).
+- Nessun passo si è bloccato o è stato annullato.
+
+### 5. Numeri
+
+| | prima | dopo |
+|---|---|---|
+| App definitiva su disco | 94 MB | 83 MB |
+| Download compresso | 43 MB | 38 MB |
+| Python incluso | 82 MB | 71 MB |
+| File più grande del nucleo | 3.511 righe | 1.832 righe |
+| Pagina principale dell'interfaccia | 2.102 righe | 1.936 righe (con dentro le funzioni nuove) |
+| Righe di codice dell'app, totale | 10.954 | circa 12.200 |
+| Anteprima tornando su un PDF | 0,11 s | immediata |
+
+Avvio sotto 1,5 secondi; opzioni di uno strumento tra 0,04 e 0,31 secondi (misurati sulla versione di sviluppo). Copertina 3D con l'app dimagrita: provata in qualità Lampo, 4 immagini in 40 secondi.
+
+Le tue impostazioni e la libreria sono rimesse com'erano; la cartella di prova è nel Cestino. Immagini prima e dopo in `prove/uscite/notte/` (si cancellano alla prossima esecuzione delle prove automatiche).
+
+### 6. Prossimo passo
+
+Prima il tuo giro di prova e le risposte al punto 3: le rifiniture si fanno con **Sonnet, effort medio**. Dopo, per le **versioni delle fonti** o per finire di dividere la pagina: **Opus, effort alto** (`/model opus`, `/effort high`), in una sessione nuova.
+
+### Diario dei passi
 
 - ✅ **Passo 1, pannello degli strumenti**: schede dei Componenti con meno parole (via la prima persona: «Trovato nei Download: …», «Rete interrotta · ripresa automatica»); nelle Impostazioni le spiegazioni di salvataggio automatico, cartella personale e «Scarica dal browser» stanno nel «?»; la riga «Scegli un file…» sopra gli strumenti compare solo se non c'è un file scelto; l'errore di Modifica copertina è più corto e dice cosa fare. Provato nell'app vera (Impostazioni, Componenti, Gabarit, Pulisci); prove automatiche passate
 - ✅ **Passo 2, testi di tutta l'app**: passata su tutti i testi dell'interfaccia, italiano e inglese (sottotitoli degli strumenti corti, stati al posto delle frasi in prima persona, numeri e unità che non vanno a capo); il pannello delle opzioni e il selettore colore ora sono bilingui; anche i messaggi d'errore del nucleo non parlano più in prima persona («Il file non si trova più: …»). Provato nell'app in italiano e in inglese. Restano in italiano anche in inglese: le opzioni degli strumenti (sono negli script) e i messaggi d'errore del nucleo
@@ -41,7 +113,7 @@
 - **Prossimo passo**: **struttura del progetto, passo 3, secondo pezzo**: «Versioni precedenti» quando si rifà un'operazione (niente più sovrascritture), occhio per spegnere un'operazione e «Aggiorna tutto» che rifà solo quelle da rifare; oppure, se preferisci, le **versioni** delle fonti (v1, v2: «trascina la nuova versione sul ruolo»). Poi, alternando, i passi 2–4 del rinnovo dell'interfaccia. **Da te**: i nomi ★ del glossario e le scelte «da confermare» qui sopra
 - **Richiesta del curatore (02/12/2026, interfaccia)**: ridurre e bilanciare i testi; icone al posto delle parole per i comandi ovvi; termini standard e professionali (un glossario unico); «?» grigio accanto a funzioni e strumenti che con un clic fa apparire una piccola didascalia con la spiegazione, al posto di parte degli aiuti sempre visibili; scorciatoie da tastiera sensate e personalizzabili nelle Impostazioni. Scritta in `docs/07_DECISIONI.md`; **piano scritto** in `docs/11_PIANO_INTERFACCIA.md` (regole dei testi, glossario, «?», icone Lucide, tabella delle scorciatoie, quattro passi), da approvare. Ordine scelto da me su tua delega: prima le fondamenta dell'interfaccia, poi il passo 2 della struttura
 - **Sessione della notte (03/12/2026)**: piano in `docs/09_PASSI_AUTONOMI.md` (permessi subito, poi pannello, testi, coerenza visiva, scorciatoie, operazioni secondo pezzo, velocità, pulizia del codice, dimagrimento), con **Sonnet 5.5, effort medio**.
-- **Modello per la prossima sessione**: per il secondo pezzo delle operazioni o per le versioni delle fonti: **Opus con effort alto** (`/model opus`, `/effort high`), sessione nuova. Per i passi 2–4 dell'interfaccia (testi e scorciatoie) basta **Sonnet con effort medio**
+- **Modello per la prossima sessione**: vedi il punto 6 del rapporto della notte, in cima
 - **Passo prima** (02/12/2026): **avanzamento per ogni esportazione**. Ogni strumento mostra a che punto è (barra nel pannello, testo al centro, pillola in alto con clic che riporta al lavoro); script che parlano: Copertina 3D, Mockup 2D, Prepara immagini, Pulisci, Ebook. Provato nell'app vera; da confermare i testi delle fasi e le durate (vedi `docs/07_DECISIONI.md`). Limiti: le doppie pagine del Mockup scorrono in un attimo, Blender scrive i campioni a scatti, Blender 4.x non provato
 - **Da provare (avanzamento)**, con Pecia.app in `app/src-tauri/target/debug/bundle/macos/`: (a) scegli `libro_esempio.pdf`, Mockup › **Mockup 2D**, premi Crea mockup: nel pannello il pulsante diventa una barra con il testo, al centro lo stesso, in alto la pillola «Mockup 2D»; alla fine «✓ Fatto» per un attimo e torna il pulsante. (b) Mentre lavora, scegli un altro file nella libreria e poi **clicca la pillola** in alto: deve tornare al libro e al Mockup 2D. (c) Copertina 3D su `copertina_esempio.pdf` (meglio in qualità Lampo): devi vedere scena e campioni che avanzano. (d) **Da confermare (gusto)**: i testi delle fasi, la durata minima (0,4 s) e del «Fatto» (0,9 s), la pillola che mostra solo il nome quando non si sa quanto manca. Scelte prese neutre e scritte in `docs/07_DECISIONI.md`
 - **Passo prima** (02/12/2026): tappa 0.4, **passo 2: Componenti**. Impostazioni (⌘,) › nuova scheda **Componenti** con una scheda per **Blender** e una per **LanguageTool (con Java)**: a cosa serve, «Facoltativo», chi lo usa, stato (Trovato con versione e percorso · Non installato · Troppo vecchio · Manca Java · Scarico…), peso. La stessa scheda, piccola, compare in **Mockup › Copertina 3D** (strumento nuovo, lo script di sempre) quando Blender manca; il resto dell'app funziona sempre. Ricerca sul Mac automatica, senza rete, in circa 0,2 s (Spotlight, Applicazioni, Steam, Homebrew, comando, Java anche quello di Homebrew che il Mac non vede). **Scarica e installa**: ultima stabile ufficiale giusta per il processore (Blender 5.3.0 da blender.org; LanguageTool 6.8 dalla pubblicazione ufficiale su Maven Central, perché il sito ha solo la 6.6 senza impronta; Java Temurin 25 da Adoptium), controllo dell'impronta sha256, barra con percentuale, MB, tempo che manca, Annulla, ripresa se la rete cade e anche dopo aver chiuso Pecia, controllo dello spazio. Pillola «Scarico … %» nella barra in alto (clic = Impostazioni › Componenti). **Preferisco scaricarlo dal browser**: apre le pagine ufficiali; tornando su Pecia ricontrolla e propone «Ho trovato … nei Download. Lo installo io?» (per questi file controlla la firma: Blender della Blender Foundation, Java di uno sviluppatore riconosciuto). **Trova…**, **Controlla di nuovo**, menu per scegliere la copia quando ce n'è più d'una, **Togli** (solo le copie di Pecia, nel Cestino, con domanda). Il Blender in Applicazioni si usa così com'è. Dettagli tecnici in `docs/07_DECISIONI.md`
