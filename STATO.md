@@ -2,11 +2,11 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
-## Sessione di rifinitura: in attesa del tuo giro di prova (3 dicembre 2026)
+## Giro di rifinitura UX/UI preparato (3 dicembre 2026)
 
-**Cosa è fatto.** Rieseguite tutte le prove automatiche dopo l'ultima correzione: passano (67 nel nucleo, 1 saltata di proposito; interfaccia senza errori; pacchetto 83 MB). Le due Pecia.app sono già aggiornate al codice: non serve ricostruirle. Nessun codice cambiato.
+**Cosa è fatto.** Prove automatiche rieseguite: passano tutte. Scritto `docs/13_GIRO_UX.md`: criteri, controlli, i 16 punti «da confermare» già decisi (si cambiano il 10, l'11 e il 15; aggiunte al 12) e il messaggio da incollare. Nessun codice cambiato.
 
-**Cosa manca.** Le tre liste del messaggio di apertura sono arrivate vuote (risposte ai 16 punti, cose che non funzionano o non piacciono, cose non provate). Con quelle si parte, un punto alla volta dal più grave. Modello consigliato: **Sonnet, effort medio**.
+**Prossimo passo.** Sessione **nuova**, **Opus 5.5, effort alto**: incolla il messaggio in cima a `docs/13_GIRO_UX.md` e resta davanti al Mac i primi minuti per i permessi. Poi lascia il Mac libero. Il tuo giro di prova viene dopo.
 
 ## La pagina dell'app divisa in pezzi (3 dicembre 2026)
 
