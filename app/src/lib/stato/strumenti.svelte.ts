@@ -258,12 +258,14 @@ class Strumenti {
     }
     const f = progetto.scelto;
     this.specDi = f;
+    // intanto si può passare a un altro strumento (riga della libreria): la risposta allora non serve più
+    const strumento = this.aperto;
     try {
-      const nuova = this.conScheda(this.aperto.id, await invoke<Spec>('leggi_opzioni', { strumento: this.aperto.id, file: f }));
-      if (f !== progetto.scelto || !this.aperto) return;
-      await this.mostra(this.aperto.id, nuova, f, tieni);
+      const nuova = this.conScheda(strumento.id, await invoke<Spec>('leggi_opzioni', { strumento: strumento.id, file: f }));
+      if (f !== progetto.scelto || this.aperto !== strumento) return;
+      await this.mostra(strumento.id, nuova, f, tieni);
     } catch (e) {
-      this.errore = String(e);
+      if (this.aperto === strumento) this.errore = String(e);
     }
   }
 

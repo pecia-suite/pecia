@@ -10,9 +10,9 @@
 
 **Cosa provare tu** (cinque minuti, apri `app/src-tauri/target/release/bundle/macos/Pecia.app`): trascina un file nella finestra; prova il doppio clic dove di solito lo usi; scegli un file con «Aggiungi file…»; cambia una voce da un menu a tendina; scrivi un titolo **con più parole** nella Scheda del libro. Sono le cose che da fuori non si possono comandare. Non riprovati dopo la divisione: «Ferma», «Modifica copertina», «Raccogli i file…», l'app in inglese.
 
-**Un difetto trovato** (c'era già prima, non è stato toccato): con **Crea copertina** aperto sull'interno, se si clicca la riga di un'operazione **Pulisci** sotto un altro file, il pannello dice «Pulisci» ma mostra le opzioni e il pulsante di Crea copertina. Si sistema in poco; è il primo passo consigliato.
+**Un difetto corretto** (c'era già prima della divisione): con Crea copertina aperto, cliccando la riga di un'operazione sotto un altro file, il pannello mostrava le opzioni sbagliate. Riprovato nell'app: ora compare Pulisci con le sue opzioni, e cambiando file con Crea copertina aperto l'anteprima si aggiorna come prima. Per provarlo: fai Pulisci su un .docx, apri Crea copertina su un PDF, poi clicca la riga «Pulisci».
 
-**Prossimo passo.** Correggere quel difetto, con **Sonnet, effort medio**, in una **sessione nuova**. Poi il tuo giro di prova e le risposte al punto 3 qui sotto; dopo, le versioni delle fonti con **Opus, effort alto**.
+**Prossimo passo.** Il tuo giro di prova qui sopra e le risposte al punto 3 qui sotto (rifiniture con **Sonnet, effort medio**); dopo, le versioni delle fonti con **Opus, effort alto**. In tutti e due i casi in una **sessione nuova**.
 
 ## Rapporto della notte (3 dicembre 2026)
 
