@@ -794,8 +794,7 @@ fn riapri_copertina(percorso: String) -> Result<Riapertura, String> {
 
 fn riapri(percorso: &Path) -> Result<Riapertura, String> {
     let non_pecia = || {
-        "Non trovo le scelte di questa copertina: Modifica copertina riapre le copertine fatte con Pecia \
-         (scegli nella libreria l\u{2019}IDML, il PDF d\u{2019}anteprima o il file «….pecia» della sua cartella)."
+        "Questa non è una copertina fatta con Pecia. Scegli nella libreria il suo IDML, il PDF d\u{2019}anteprima o il file «.pecia» della sua cartella."
             .to_string()
     };
     let cartella = if percorso.is_dir() { percorso.to_path_buf() } else { percorso.parent().ok_or_else(non_pecia)?.to_path_buf() };

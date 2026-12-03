@@ -2,6 +2,12 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
+## Rapporto della notte (in corso)
+
+*Sessione in autonomia secondo `docs/09_PASSI_AUTONOMI.md`. Si aggiorna dopo ogni passo.*
+
+- ✅ **Passo 1, pannello degli strumenti**: schede dei Componenti con meno parole (via la prima persona: «Trovato nei Download: …», «Rete interrotta · ripresa automatica»); nelle Impostazioni le spiegazioni di salvataggio automatico, cartella personale e «Scarica dal browser» stanno nel «?»; la riga «Scegli un file…» sopra gli strumenti compare solo se non c'è un file scelto; l'errore di Modifica copertina è più corto e dice cosa fare. Provato nell'app vera (Impostazioni, Componenti, Gabarit, Pulisci); prove automatiche passate
+
 ## Adesso
 
 - **Tappa**: **0.4 · Mockup, in corso**, con in mezzo la **struttura del progetto** (ordine confermato da te: prima i Componenti, poi la struttura, poi il resto dei mockup). Struttura: **passo 3 di 5–6 cominciato** (scheda del libro, fonti con un ruolo, primo pezzo delle operazioni sotto le fonti). Rinnovo dell'interfaccia: **passo 1 di 4 fatto** (fondamenta). La 0.3 è fatta e provata tutta nell'app vera (vedi `prove/REVISIONE_2026-12-02.md`): da te restano solo i giudizi di gusto. La 0.2 resta da guardare a mano quando vorrai fare la grande sessione di prova

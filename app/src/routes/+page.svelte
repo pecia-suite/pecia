@@ -1191,21 +1191,19 @@
             {#each profili as p (p)}<option value={p}>{t[`p_${p}`]}</option>{/each}
           </select>
         </label>
-        <label class="campo">
-          <span class="etichetta">{t.imp_auto}</span>
-          <select value={imp.autosalvataggio} onchange={(e) => salvaImp({ autosalvataggio: e.currentTarget.value })}>
+        <div class="campo">
+          <span class="etichetta">{t.imp_auto}<Aiuto testo={t.imp_auto_aiuto} etichetta={`${t.aiuto}: ${t.imp_auto}`} /></span>
+          <select aria-label={t.imp_auto} value={imp.autosalvataggio} onchange={(e) => salvaImp({ autosalvataggio: e.currentTarget.value })}>
             <option value="">{t.imp_auto_ogni.replace('{n}', '2')}</option>
             <option value="1">{t.imp_auto_ogni_1}</option>
             <option value="5">{t.imp_auto_ogni.replace('{n}', '5')}</option>
             <option value="10">{t.imp_auto_ogni.replace('{n}', '10')}</option>
             <option value="0">{t.imp_auto_mai}</option>
           </select>
-          <p class="aiuto">{t.imp_auto_aiuto}</p>
-        </label>
+        </div>
         <div class="campo">
-          <span class="etichetta">{t.imp_cartella}</span>
+          <span class="etichetta">{t.imp_cartella}<Aiuto testo={t.imp_cartella_aiuto} etichetta={`${t.aiuto}: ${t.imp_cartella}`} /></span>
           <p class="percorso-cartella">{imp.cartella_in_uso}</p>
-          <p class="aiuto">{t.imp_cartella_aiuto}</p>
           <div class="azioni">
             <button class="secondario" onclick={mostraCartella}>{t.imp_cartella_apri}</button>
             <button class="secondario" onclick={cambiaCartella}>{t.imp_cartella_cambia}</button>
@@ -1366,7 +1364,7 @@
       {/if}
     {:else}
     <h2 class="titolo-sezione">{t.strumenti_titolo}</h2>
-    <p class="aiuto intro">{t.strumenti_aiuto}</p>
+    {#if !scelto}<p class="aiuto intro">{t.strumenti_aiuto}</p>{/if}
 
     {#each moduliVisibili as m (m.titolo)}
       <section class="modulo">

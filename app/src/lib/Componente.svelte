@@ -4,6 +4,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { open as scegliFile, ask as chiedi } from '@tauri-apps/plugin-dialog';
   import type { Testi } from '$lib/testi';
+  import Aiuto from '$lib/Aiuto.svelte';
   import { componenti, mb, nomi, type Avanzamento, type StatoComponente } from '$lib/componenti.svelte';
 
   let {
@@ -27,7 +28,6 @@
   onDestroy(() => componenti.visibili--);
 
   const dove = (d: string) => (t as unknown as Record<string, string>)[`comp_dove_${d}`] ?? d;
-  const per = $derived(id === 'blender' ? t.comp_blender_per : t.comp_lt_per);
   const testo = $derived(id === 'blender' ? t.comp_blender_testo : t.comp_lt_testo);
   const usato = $derived(id === 'blender' ? t.comp_blender_usato : t.comp_lt_usato);
   const pesoStimato = $derived(id === 'blender' ? t.comp_blender_peso : t.comp_lt_peso);
@@ -107,7 +107,7 @@
   <header>
     <div class="titoli">
       <h3>{nome}</h3>
-      {#if !piccola}<p class="per">{t.comp_facoltativo} · {per}</p>{/if}
+      {#if !piccola}<span class="facoltativo">{t.comp_facoltativo}</span>{/if}
     </div>
     <span class="chip {chip.classe}">
       {#if lavoro}<span class="rotella" aria-hidden="true"></span>{:else}<span class="pallino" aria-hidden="true"></span>{/if}
@@ -221,8 +221,8 @@
       <label class="spunta">
         <input type="checkbox" checked={s?.browser ?? false} onchange={(e) => componenti.esegui(id, 'componente_browser', { si: e.currentTarget.checked })} />
         <span>{t.comp_browser}</span>
+        {#if !piccola}<Aiuto testo={t.comp_browser_aiuto} etichetta={`${t.aiuto}: ${t.comp_browser}`} />{/if}
       </label>
-      {#if !piccola && s?.browser}<p class="nota rientro">{t.comp_browser_aiuto}</p>{/if}
     {/if}
     {#if piccola && onimpostazioni}
       <button class="collegamento" onclick={onimpostazioni}>{t.comp_altre_scelte}</button>
@@ -258,12 +258,15 @@
   .piccola h3 {
     font-size: 13px;
   }
-  .per {
+  .titoli {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+  .facoltativo {
     font-size: 11px;
     color: var(--testo-3);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    margin-top: 2px;
   }
   .testo {
     font-size: 12px;
@@ -525,6 +528,7 @@
   }
   .spunta {
     display: flex;
+    align-self: flex-start;
     align-items: center;
     gap: 7px;
     font-size: 12px;
@@ -534,10 +538,6 @@
   .spunta input {
     accent-color: var(--accento);
     margin: 0;
-  }
-  .rientro {
-    margin-left: 21px;
-    margin-top: -4px;
   }
   .collegamento {
     align-self: flex-start;
