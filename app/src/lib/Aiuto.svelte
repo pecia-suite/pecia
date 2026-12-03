@@ -124,7 +124,7 @@
   .punto:hover,
   .punto.aperto {
     color: var(--testo);
-    background: #3a3a3a;
+    background: var(--bordo-forte);
   }
   .punto:focus-visible {
     outline: 2px solid var(--accento);
@@ -142,8 +142,8 @@
     letter-spacing: normal;
     text-transform: none;
     color: var(--testo);
-    background: #2a2a2a;
-    border: 1px solid #3a3a3a;
+    background: var(--alzato);
+    border: 1px solid var(--bordo-forte);
     border-radius: var(--raggio);
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
     -webkit-user-select: text;
@@ -157,9 +157,9 @@
     top: -6px;
     width: 9px;
     height: 9px;
-    background: #2a2a2a;
-    border-left: 1px solid #3a3a3a;
-    border-top: 1px solid #3a3a3a;
+    background: var(--alzato);
+    border-left: 1px solid var(--bordo-forte);
+    border-top: 1px solid var(--bordo-forte);
     transform: rotate(45deg);
   }
   .didascalia.sopra::before {

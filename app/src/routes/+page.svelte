@@ -11,7 +11,7 @@
   import Libreria, { type Voce, type Operazione, conGenitori, ordina } from '$lib/Libreria.svelte';
   import { aHex, daHex, ritocca } from '$lib/colore';
   import Componente from '$lib/Componente.svelte';
-  import Icona from '$lib/Icona.svelte';
+  import Icona, { type NomeIcona } from '$lib/Icona.svelte';
   import Aiuto from '$lib/Aiuto.svelte';
   import Avanzamento, { type Passo } from '$lib/Avanzamento.svelte';
   import { componenti, nomi as nomiComponenti } from '$lib/componenti.svelte';
@@ -1048,10 +1048,13 @@
   // (un'immagine, la prima pagina di un PDF, le immagini di una cartella). Per il resto non si vede nulla.
   type Vista = { nome: string; img: string };
   let viste = $state<Vista[]>([]);
+  // il file scelto non ha un'anteprima (un .docx, un .idml…)
+  let senzaVista = $state(false);
   let giro = 0;
   async function carica(percorsi: string[], lato: number) {
     const mio = ++giro;
     viste = [];
+    senzaVista = false;
     for (const p of percorsi) {
       try {
         const r = await invoke<Vista[]>('anteprime', { percorso: p, lato });
@@ -1064,6 +1067,7 @@
         // l'anteprima è solo un aiuto: se manca non è un errore
       }
     }
+    if (mio === giro) senzaVista = true;
   }
   $effect(() => {
     const e = esito;
@@ -1320,6 +1324,11 @@
         {/if}
         {#if !esito && viste.length}
           <div class="viste"><figure><img src={viste[0].img} alt={viste[0].nome} /></figure></div>
+        {:else if !esito && senzaVista && voceScelta}
+          <div class="senza-vista">
+            <Icona nome={`ruolo-${voceScelta.ruolo || 'altri'}` as NomeIcona} size={40} />
+            <p class="aiuto">{t.anteprima_assente}</p>
+          </div>
         {/if}
         {#if esito?.stato === 'lavoro'}
           <div class="lavoro"><Avanzamento {t} passo={lavoroQui?.passo} grande aiuto={t.in_corso_aiuto} /></div>
@@ -1348,7 +1357,7 @@
   <aside class="pannello strumenti">
     {#if aperto}
       <button class="indietro" onclick={chiudi}><Icona nome="indietro" />{t.indietro}</button>
-      <h2 class="titolo-sezione titolo-strumento">{aperto.nome}{#if spec?.testo && !carico}<Aiuto testo={spec.testo} etichetta={`${t.aiuto}: ${aperto.nome}`} />{/if}</h2>
+      <h2 class="titolo-strumento">{aperto.nome}{#if spec?.testo && !carico}<Aiuto testo={spec.testo} etichetta={`${t.aiuto}: ${aperto.nome}`} />{/if}</h2>
       {#if componenteAperto && componenteManca && !carico}
         <Componente id={componenteAperto} {t} lingua={imp.lingua || linguaDiSistema()} piccola onimpostazioni={apriComponenti} />
       {:else if carico}
@@ -1501,8 +1510,8 @@
     font-size: 11px;
     font-variant-numeric: tabular-nums;
     color: var(--testo-2);
-    background: rgba(64, 90, 255, 0.1);
-    border: 1px solid rgba(64, 90, 255, 0.35);
+    background: var(--accento-velo);
+    border: 1px solid var(--accento-linea);
     border-radius: 999px;
     padding: 2px 10px 2px 8px;
     cursor: pointer;
@@ -1526,7 +1535,7 @@
     width: 48px;
     height: 3px;
     border-radius: 999px;
-    background: rgba(239, 230, 210, 0.1);
+    background: var(--binario);
     overflow: hidden;
   }
   .barra-mini span {
@@ -1556,7 +1565,7 @@
     width: 9px;
     height: 9px;
     border-radius: 50%;
-    border: 1.5px solid rgba(64, 90, 255, 0.25);
+    border: 1.5px solid var(--accento-anello);
     border-top-color: var(--accento);
     animation: gira-mini 0.8s linear infinite;
   }
@@ -1714,25 +1723,6 @@
   .azioni.fine {
     justify-content: flex-end;
   }
-  .secondario,
-  .primario {
-    font: inherit;
-    font-size: 12px;
-    border-radius: var(--raggio);
-    padding: 7px 12px;
-    cursor: pointer;
-  }
-  .secondario {
-    color: var(--testo);
-    background: var(--rilievo);
-    border: 1px solid var(--bordo);
-  }
-  .primario {
-    color: #fff;
-    background: var(--accento);
-    border: 1px solid var(--accento);
-  }
-
   /* ---- pannelli laterali */
   .pannello {
     background: var(--pannello);
@@ -1812,7 +1802,7 @@
     margin-bottom: 18px;
   }
   .modulo {
-    padding: 12px 0;
+    padding: var(--s3) 0 var(--s2);
     border-top: 1px solid var(--bordo);
   }
   .titolo-modulo {
@@ -1836,7 +1826,7 @@
     display: flex;
     flex-direction: column;
     gap: 1px;
-    padding: 7px 10px;
+    padding: 5px 10px;
     margin: 0 -10px;
     border-radius: var(--raggio);
   }
@@ -1853,6 +1843,9 @@
   .titolo-strumento {
     display: flex;
     align-items: center;
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: var(--s3);
   }
   .indietro {
     display: inline-flex;
@@ -1860,18 +1853,18 @@
     gap: 4px;
     font: inherit;
     font-size: 12px;
-    color: var(--accento);
+    color: var(--testo-2);
     background: none;
     border: 0;
     padding: 0;
-    margin-bottom: 12px;
+    margin-bottom: var(--s3);
     cursor: pointer;
   }
+  .indietro:hover {
+    color: var(--testo);
+  }
   .errore {
-    font-size: 13px;
-    color: #e8a07a;
-    line-height: 1.4;
-    margin-bottom: 10px;
+    margin-bottom: var(--s2);
   }
   .futuro {
     display: flex;
@@ -1962,6 +1955,15 @@
     margin: 2px 0 18px;
     word-break: break-all;
   }
+  .senza-vista {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s3);
+    margin-top: 15vh;
+    color: var(--testo-3);
+    text-align: center;
+  }
   .barra-esito {
     display: flex;
     align-items: center;
@@ -1974,7 +1976,7 @@
   .fatto {
     font-size: 13px;
     font-weight: 600;
-    color: var(--accento);
+    color: var(--ok-testo);
   }
   .viste {
     margin: 0 0 20px;

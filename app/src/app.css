@@ -18,6 +18,30 @@
   --testo-2: #b3ab9b;
   --testo-3: #7f796e;
 
+  /* superfici sopra il resto (didascalie, schede che galleggiano) e linee più marcate */
+  --alzato: #2a2a2a;
+  --bordo-forte: #3a3a3a;
+
+  /* stati: ogni colore ha un solo significato in tutta l'app */
+  --ok: #7fc372; /* a posto, aggiornato, trovato */
+  --ok-testo: #b9d8b0;
+  --attenzione: #d9a441; /* da rifare, da guardare */
+  --attenzione-testo: #e8c48a;
+  --errore: #e8a07a;
+
+  /* l'accento in trasparenza (barre, pillole, riquadri attivi) e il binario delle barre */
+  --accento-velo: rgba(64, 90, 255, 0.1);
+  --accento-linea: rgba(64, 90, 255, 0.4);
+  --accento-anello: rgba(64, 90, 255, 0.25);
+  --binario: rgba(239, 230, 210, 0.08);
+
+  /* una sola scala di spazi */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+
   --raggio: 6px;
   --barra: 38px; /* altezza della barra in alto (sotto i pulsanti della finestra) */
 
@@ -53,4 +77,44 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+/* il fuoco da tastiera si vede sempre, uguale ovunque (il clic del mouse non lo mostra) */
+:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 1px;
+}
+
+/* i due pulsanti dell'app: l'azione principale e quelle secondarie */
+.primario,
+.secondario {
+  font: inherit;
+  font-size: 12px;
+  border-radius: var(--raggio);
+  padding: 6px var(--s3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.primario {
+  color: #fff;
+  background: var(--accento);
+  border: 1px solid var(--accento);
+}
+.primario:hover {
+  filter: brightness(1.08);
+}
+.secondario {
+  color: var(--testo);
+  background: var(--rilievo);
+  border: 1px solid var(--bordo);
+}
+.secondario:hover {
+  border-color: var(--bordo-forte);
+}
+
+/* un messaggio d'errore si presenta sempre allo stesso modo */
+.errore {
+  font-size: 12px;
+  color: var(--errore);
+  line-height: 1.45;
 }

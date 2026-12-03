@@ -296,27 +296,27 @@
     border: 1.5px solid var(--testo-3);
   }
   .chip.ok {
-    color: #b9d8b0;
+    color: var(--ok-testo);
     border-color: rgba(120, 190, 110, 0.35);
     background: rgba(120, 190, 110, 0.08);
   }
   .chip.ok .pallino {
-    background: #7fc372;
-    border-color: #7fc372;
+    background: var(--ok);
+    border-color: var(--ok);
   }
   .chip.attenzione {
-    color: #e8c48a;
+    color: var(--attenzione-testo);
     border-color: rgba(232, 180, 100, 0.35);
     background: rgba(232, 180, 100, 0.08);
   }
   .chip.attenzione .pallino {
-    background: #e0a858;
-    border-color: #e0a858;
+    background: var(--attenzione);
+    border-color: var(--attenzione);
   }
   .chip.lavoro {
     color: #c9d0ff;
-    border-color: rgba(64, 90, 255, 0.45);
-    background: rgba(64, 90, 255, 0.12);
+    border-color: var(--accento-linea);
+    background: var(--accento-velo);
   }
 
   dl {
@@ -360,16 +360,11 @@
   }
   .avviso {
     font-size: 12px;
-    color: #e8c48a;
-  }
-  .errore {
-    font-size: 12px;
-    color: #e8a07a;
-    line-height: 1.45;
+    color: var(--attenzione-testo);
   }
   .fatto {
     font-size: 12px;
-    color: #b9d8b0;
+    color: var(--ok-testo);
   }
 
   /* ---- avanzamento: barra sottile nel colore d'accento e una rotella minima */
@@ -386,7 +381,7 @@
     position: relative;
     height: 4px;
     border-radius: 999px;
-    background: rgba(239, 230, 210, 0.08);
+    background: var(--binario);
     overflow: hidden;
   }
   .riempimento {
@@ -452,7 +447,7 @@
     height: 12px;
     flex-shrink: 0;
     border-radius: 50%;
-    border: 1.5px solid rgba(64, 90, 255, 0.25);
+    border: 1.5px solid var(--accento-anello);
     border-top-color: var(--accento);
     animation: gira 0.8s linear infinite;
   }
@@ -478,8 +473,8 @@
     gap: 12px;
     padding: 10px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(64, 90, 255, 0.4);
-    background: rgba(64, 90, 255, 0.08);
+    border: 1px solid var(--accento-linea);
+    background: var(--accento-velo);
     font-size: 12px;
   }
   .proposta p {
@@ -497,33 +492,12 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .secondario,
-  .primario {
-    font: inherit;
-    font-size: 12px;
-    border-radius: var(--raggio);
-    padding: 6px 12px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .secondario {
-    color: var(--testo);
+  .azioni .secondario,
+  .avanzamento .secondario {
     background: var(--pannello);
-    border: 1px solid var(--bordo);
-  }
-  .secondario:hover {
-    border-color: #444;
-  }
-  .primario {
-    color: #fff;
-    background: var(--accento);
-    border: 1px solid var(--accento);
-  }
-  .primario:hover {
-    filter: brightness(1.08);
   }
   .pericolo:hover {
-    color: #e8a07a;
+    color: var(--errore);
     border-color: rgba(232, 160, 122, 0.5);
   }
   .spunta {

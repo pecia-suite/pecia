@@ -66,6 +66,12 @@
     o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'lavoro' ? t.op_in_corso : o.stato === 'errore' ? t.op_errore : '';
 
   const chiuse = new SvelteSet<string>();
+  // i file con le operazioni chiuse (il triangolino compare quando sono più di tre)
+  const opChiuse = new SvelteSet<string>();
+  const MOLTE = 3;
+  // chiuse, si vede lo stato che chiede più attenzione
+  const peggiore = (ops: Operazione[]) =>
+    (['lavoro', 'errore', 'da_rifare', 'aggiornata'] as const).find((s) => ops.some((o) => o.stato === s)) ?? 'aggiornata';
   // la cartella col nome in modifica (rinomina, o appena creata)
   let inModifica = $state<string | null>(null);
   let nomeNuovo = $state('');
@@ -265,7 +271,22 @@
       <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><Icona nome="puntina" /></button>
       <button class="togli" onclick={() => ontogli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}><Icona nome="rimuovi" /></button>
     </li>
-    {#each operazioni[v.percorso] ?? [] as o (o.strumento)}
+    {@const ops = operazioni[v.percorso] ?? []}
+    {#if ops.length > MOLTE}
+      {@const chiusa = opChiuse.has(v.percorso)}
+      <li class="operazione gruppo" style:--livello={livello}>
+        <button
+          aria-expanded={!chiusa}
+          title={chiusa ? t.op_mostra : t.op_nascondi}
+          onclick={() => (chiusa ? opChiuse.delete(v.percorso) : opChiuse.add(v.percorso))}
+        >
+          <span class="freccia" class:aperta={!chiusa} aria-hidden="true"></span>
+          <span class="nome">{t.op_quante.replace('{n}', String(ops.length))}</span>
+          {#if chiusa}<span class="stato {peggiore(ops)}" aria-hidden="true"></span>{/if}
+        </button>
+      </li>
+    {/if}
+    {#each ops.length > MOLTE && opChiuse.has(v.percorso) ? [] : ops as o (o.strumento)}
       <li class="operazione" class:attiva={v.percorso === scelto && o.strumento === operazioneAperta} style:--livello={livello}>
         <button onclick={() => onoperazione(v.percorso, o.strumento)} title={titoloOperazione(o)}>
           <span class="stato {o.stato}" aria-hidden="true"></span>
@@ -450,17 +471,23 @@
   .togli,
   .puntina {
     color: var(--testo-3);
-    visibility: hidden;
+  }
+  .voce .menu,
+  .voce .togli,
+  .voce .puntina:not(.fissata),
+  .riga .menu {
+    display: none;
   }
   .voce:hover .menu,
   .voce:hover .togli,
-  .voce:hover .puntina,
+  .voce:hover .puntina:not(.fissata),
   .voce.attivo .menu,
   .voce.attivo .togli,
-  .voce.attivo .puntina,
+  .voce.attivo .puntina:not(.fissata),
   .riga:hover .menu,
-  .puntina.fissata {
-    visibility: visible;
+  .voce .menu:focus-within,
+  .riga .menu:focus-within {
+    display: flex;
   }
   .puntina {
     background: none;
@@ -515,6 +542,13 @@
     border-radius: var(--raggio);
     cursor: pointer;
   }
+  .operazione.gruppo button {
+    padding-left: calc(24px + var(--rientro));
+    color: var(--testo-3);
+  }
+  .operazione.gruppo .nome {
+    font-size: 11px;
+  }
   .operazione button:hover {
     color: var(--testo);
   }
@@ -538,14 +572,14 @@
     background: var(--testo-3);
   }
   .stato.aggiornata {
-    background: #79b38a;
+    background: var(--ok);
   }
   .stato.da_rifare {
     background: none;
-    box-shadow: inset 0 0 0 1.5px #d9a441;
+    box-shadow: inset 0 0 0 1.5px var(--attenzione);
   }
   .stato.errore {
-    background: #e8a07a;
+    background: var(--errore);
   }
   .stato.lavoro {
     background: var(--accento);
@@ -565,15 +599,12 @@
     color: var(--testo-3);
   }
   .scritta.da_rifare {
-    color: #d9a441;
+    color: var(--attenzione);
   }
   .scritta.errore {
-    color: #e8a07a;
+    color: var(--errore);
   }
   .errore {
-    font-size: 12px;
-    color: #e8a07a;
-    line-height: 1.4;
-    margin: 6px 0 0;
+    margin-top: var(--s2);
   }
 </style>

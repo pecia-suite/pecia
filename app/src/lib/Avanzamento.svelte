@@ -49,7 +49,7 @@
     position: relative;
     height: 4px;
     border-radius: 999px;
-    background: rgba(239, 230, 210, 0.08);
+    background: var(--binario);
     overflow: hidden;
   }
   .riempimento {
@@ -105,7 +105,7 @@
     height: 12px;
     flex-shrink: 0;
     border-radius: 50%;
-    border: 1.5px solid rgba(64, 90, 255, 0.25);
+    border: 1.5px solid var(--accento-anello);
     border-top-color: var(--accento);
     animation: gira 0.8s linear infinite;
   }

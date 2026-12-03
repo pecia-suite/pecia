@@ -10,6 +10,7 @@ const it = {
   libreria_formati: 'DOCX, DOC, ODT, RTF, PDF, TXT, IDML, immagini',
 
   anteprima_vuota_titolo: 'Nessun file selezionato',
+  anteprima_assente: 'Nessuna anteprima per questo tipo di file.',
   anteprima_vuota_aiuto: 'Seleziona un file nella libreria per vederlo qui, con i risultati degli strumenti.',
 
   strumenti_titolo: 'Strumenti',
@@ -174,6 +175,9 @@ const it = {
   op_file_cambiato: 'File cambiato dopo l’ultima volta: apri e rifai',
   op_scelte_cambiate: 'Scelte cambiate dopo l’ultima volta: apri e rifai',
   op_apri: '{nome}: apri scelte e risultato',
+  op_quante: '{n} operazioni',
+  op_mostra: 'Mostra le operazioni',
+  op_nascondi: 'Nascondi le operazioni',
   pagine_dal_pdf: 'Dall’interno impaginato «{nome}». Un numero scritto qui lo sostituisce.',
   sposta_radice: 'Libreria (fuori dalle cartelle)',
   cartella_aiuto: 'Cartelle del progetto: non spostano i file sul disco.',
@@ -316,6 +320,7 @@ const en: Testi = {
   libreria_formati: 'DOCX, DOC, ODT, RTF, PDF, TXT, IDML, images',
 
   anteprima_vuota_titolo: 'No file selected',
+  anteprima_assente: 'No preview for this kind of file.',
   anteprima_vuota_aiuto: 'Select a file in the library to see it here, with the tool results.',
 
   strumenti_titolo: 'Tools',
@@ -480,6 +485,9 @@ const en: Testi = {
   op_file_cambiato: 'File changed since the last run: open and run again',
   op_scelte_cambiate: 'Settings changed since the last run: open and run again',
   op_apri: '{nome}: open settings and result',
+  op_quante: '{n} operations',
+  op_mostra: 'Show operations',
+  op_nascondi: 'Hide operations',
   pagine_dal_pdf: 'From the typeset interior “{nome}”. A number typed here replaces it.',
   sposta_radice: 'Library (outside folders)',
   cartella_aiuto: 'Project folders: files on disk are not moved.',
