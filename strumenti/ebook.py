@@ -437,7 +437,7 @@ def window_spec(pdf=None):
                  'voci': [['auto', 'Quella selezionata, o con «copertina» nel nome'],
                           ['scegli', 'Scelgo un file (anche la copertina aperta)'],
                           ['no', 'Nessuna']],
-                 'aiuto': 'Anche la copertina aperta (quarta, dorso e fronte): il fronte lo ritaglio io'},
+                 'aiuto': 'Va bene anche la copertina aperta: si ritaglia il fronte'},
                 {'etichetta': 'Rientro dei paragrafi', 'tipo': 'popup', 'chiave': 'rientro',
                  'voci': [['dopo', 'Non dopo titoli e immagini (uso ebook)'], ['tutti', 'Su tutti (come il libro)']]},
             ]}

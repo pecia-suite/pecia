@@ -52,7 +52,7 @@ def window_spec():
             {'tipo': 'sezione', 'etichetta': 'Vetrina'},
             {'etichetta': 'Accanto a copertine di', 'tipo': 'popup', 'chiave': 'genere', 'predefinito': 'misti',
              'voci': [[k, v[0]] for k, v in GENERI.items()],
-             'aiuto': 'Copertine inventate, solo colori e forme: servono a vedere se la tua si distingue'},
+             'aiuto': 'Copertine inventate (solo colori e forme), per il confronto'},
             {'etichetta': 'L’immagine è', 'tipo': 'popup', 'chiave': 'parte', 'predefinito': 'auto',
              'voci': [['auto', 'Riconoscila da sola'], ['fronte', 'Solo il fronte'],
                       ['aperta', 'La copertina aperta: prendi il fronte a destra']],

@@ -282,7 +282,7 @@ pub(crate) fn adatta_copertina(spec: &mut serde_json::Value, caratteri: serde_js
                     }
                 }
                 if r["tipo"] == "info" && r["etichetta"].as_str().is_some_and(|t| t.starts_with("Nessuna immagine")) {
-                    r["etichetta"] = json!("Nessuna immagine: la copertina avrà cornici vuote da riempire. Puoi sceglierne qui sotto, dalla libreria o dal Mac.");
+                    r["etichetta"] = json!("Nessuna immagine: restano cornici vuote. Si scelgono qui sotto, dalla libreria o dal Mac.");
                 }
                 if r["slot"] == true {
                     let n = r["slot_n"].as_u64().unwrap_or(1);

@@ -426,7 +426,7 @@ def window_spec():
             {'etichetta': 'Dorso', 'tipo': 'campo', 'chiave': 'dorso', 'suggerimento': 'mm, dal template ufficiale'},
             {'etichetta': 'Misure totali', 'tipo': 'campo', 'chiave': 'totale', 'suggerimento': 'es. 330.5x235mm'},
             {'etichetta': 'Abbondanza', 'tipo': 'campo', 'chiave': 'abbondanza',
-             'suggerimento': 'mm (vuoto = quella dello stampatore)'},
+             'suggerimento': 'mm · vuoto: dello stampatore'},
             {'tipo': 'info', 'etichetta': 'Se le scrivi, vincono sui calcoli.'},
         ]}
 

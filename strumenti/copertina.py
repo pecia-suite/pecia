@@ -2718,8 +2718,7 @@ def window_spec(which, files):
         immagini.append({'tipo': 'immagine', 'chiave': 'img%d' % (i + 1), 'percorso': os.path.abspath(f),
                          'etichetta': os.path.basename(f), 'voci': ruoli, 'predefinito': roles[f]})
     if not imgs:
-        immagini.append({'tipo': 'info', 'etichetta': 'Nessuna immagine: la copertina avrà cornici vuote da riempire '
-                                                      'in Affinity. Puoi aggiungerle qui sotto.', 'altezza': 2})
+        immagini.append({'tipo': 'info', 'etichetta': 'Nessuna immagine: restano cornici vuote da riempire.', 'altezza': 2})
     for k in range(4):                      # posti per le immagini aggiunte con «Aggiungi immagine…»
         immagini.append({'tipo': 'immagine', 'chiave': 'img%d' % (len(imgs) + k + 1), 'voci': ruoli,
                          'slot': True, 'slot_n': k + 1, 'predefinito': 'quarta'})
@@ -2729,8 +2728,7 @@ def window_spec(which, files):
                  {'etichetta': 'Fondo dei disegni', 'tipo': 'popup', 'chiave': 'scontorna',
                   'voci': [['auto', 'Staccalo se è uniforme (disegni, scansioni)'],
                            ['tieni', 'Tienilo (foto e dipinti)'], ['togli', 'Staccalo sempre']],
-                  'aiuto': 'Con il fondo «Automatico» la copertina prende il colore della carta del disegno; '
-                           'con un altro fondo il disegno resta scontornato sopra'},
+                  'aiuto': 'Con il fondo «Automatico» la copertina prende il colore della carta del disegno'},
                  {'etichetta': 'Inquadratura', 'tipo': 'popup', 'chiave': 'focus',
                   'voci': [['centro', 'Al centro'], ['alto', 'Tieni la parte alta'], ['basso', 'Tieni la parte bassa'],
                            ['sinistra', 'Tieni il lato sinistro'], ['destra', 'Tieni il lato destro']],
@@ -2761,7 +2759,7 @@ def window_spec(which, files):
     by['legatura']['predefinito'] = 'brossura'
     by['dorso'].update(etichetta='Dorso', suggerimento='mm, dal template ufficiale')
     by['totale'].update(etichetta='Misure totali', suggerimento='es. 330.5x235mm')
-    by['abbondanza'].update(etichetta='Abbondanza', suggerimento='mm (vuoto = quella dello stampatore)')
+    by['abbondanza'].update(etichetta='Abbondanza', suggerimento='mm · vuoto: dello stampatore')
     by['pagine']['etichetta'] = 'Pagine'
     stampa = [sez('Stampatore e legatura'), by['stampa'], by['legatura'], by['aletta'],
               sez('Libro'), by['formato'], by['formato_altro'], by['pagine'], by['carta'], by['spessore'],
@@ -2810,11 +2808,9 @@ def window_spec(which, files):
                        ['tono', 'Tono su tono'], ['accento', 'Il colore dell’illustrazione'],
                        ['genova', 'Blu di Genova'], ['rosso', 'Rosso classico'], ['hex', 'Personalizzato (HEX)']],
               'colori': {'genova': hexs(GENOVA), 'rosso': hexs(ROSSO)}, 'nome_rapporto': 'Titolo'}, **selettore),
-        {'tipo': 'info', 'etichetta': 'Con + scegli un colore qualsiasi, in RGB, HSB, CMYK o Lab: il CMYK che vedi '
-                                      'è quello che finisce nell’IDML.', 'altezza': 2},
-        {'tipo': 'info', 'etichetta': 'Tre colori al massimo: testo, fondo e un accento. «Automatico» li prende '
-                                      'dall’immagine e dall’impaginazione; i testi piccoli restano in nero pieno.',
+        {'tipo': 'info', 'etichetta': '+ per un colore a scelta (RGB, HSB, CMYK, Lab). Il CMYK mostrato va nell’IDML.',
          'altezza': 2},
+        {'tipo': 'info', 'etichetta': 'Testo, fondo e accento. I testi piccoli restano in nero pieno.', 'altezza': 2},
     ]
 
     # ---- 5. Caratteri
@@ -2829,8 +2825,8 @@ def window_spec(which, files):
         {'etichetta': 'Carattere', 'tipo': 'font', 'chiave': 'font', 'predefinito': 'EB Garamond',
          'consigliati': CARATTERI_CONSIGLIATI},
         {'etichetta': 'Stile', 'tipo': 'peso', 'chiave': 'peso_testo', 'di': 'font', 'predefinito': 'Regular'},
-        {'tipo': 'info', 'etichetta': 'In cima alla tendina: i caratteri consigliati che hai installato.' +
-         (' Gratuiti che ti mancano (Google Fonts): %s.' % ', '.join(mancano[:8]) if mancano else ''), 'altezza': 3},
+        {'tipo': 'info', 'etichetta': 'In cima: i consigliati installati.' +
+         (' Da installare (Google Fonts): %s.' % ', '.join(mancano[:8]) if mancano else ''), 'altezza': 3},
     ]
 
     # ---- 6. Testi
@@ -2894,7 +2890,7 @@ def window_spec(which, files):
          'mostra_se': {'chiave': 'legatura', 'valori': ['alette', 'sovraccoperta']}},
     ]
     return {'titolo': 'Crea copertina %s' % VERSIONE, 'bottone': 'Crea copertina',
-            'testo': 'Tutto è già proposto dai file e dall’ultima volta: controlla le schede e premi Crea copertina.',
+            'testo': 'Valori proposti dai file e dall’ultima volta.',
             'schede': [{'titolo': 'Immagini', 'righe': immagini},
                        {'titolo': 'Stampa', 'righe': stampa},
                        {'titolo': 'Impaginazione', 'righe': impag},

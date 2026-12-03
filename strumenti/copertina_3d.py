@@ -367,7 +367,7 @@ def window_spec(path=None, interno=None):
              [['hex', 'Codice hex…'], ['trasparente', 'Trasparente (PNG, solo libro e ombre)']]
     libro_ = [
         sez('Libro'),
-        {'tipo': 'info', 'etichetta': info or 'Formato e dorso: li ricavo dalle misure della copertina.'},
+        {'tipo': 'info', 'etichetta': info or 'Formato e dorso vengono dalle misure della copertina.'},
         {'etichetta': 'Formato', 'tipo': 'campo', 'chiave': 'formato', 'suggerimento': 'vuoto = riconosciuto',
          'aiuto': 'Solo se quello riconosciuto è sbagliato, es. 140x210mm'},
         {'etichetta': 'Dorso (mm)', 'tipo': 'campo', 'chiave': 'dorso', 'suggerimento': 'vuoto = riconosciuto'},

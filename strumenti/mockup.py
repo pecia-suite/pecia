@@ -530,7 +530,7 @@ def window_spec():
              'voci': [['4', '4 – griglia 2×2'], ['2', '2 – affiancate'], ['1', '1 – una sola, grande']]},
             {'etichetta': 'Pagine', 'tipo': 'campo', 'chiave': 'pagine',
              'suggerimento': 'es. 8, 20, 42, 60',
-             'aiuto': 'Vuoto = le scelgo io: apertura di capitolo, immagine, note, testo pieno'},
+             'aiuto': 'Vuoto: apertura di capitolo, immagine, note, testo pieno'},
             {'tipo': 'sezione', 'etichetta': 'Immagine'},
             {'etichetta': 'Formato', 'tipo': 'popup', 'chiave': 'formato',
              'voci': [['fiverr', 'Orizzontale – 1280×769, gallerie Fiverr e Reedsy (+ PNG 4000×2403)'],
