@@ -13,16 +13,19 @@
   import Componente from '$lib/Componente.svelte';
   import Icona, { type NomeIcona } from '$lib/Icona.svelte';
   import Aiuto from '$lib/Aiuto.svelte';
+  import Cerca from '$lib/Cerca.svelte';
+  import Scorciatoie from '$lib/Scorciatoie.svelte';
+  import { COMANDI, daTasto, effettiva, simboli } from '$lib/scorciatoie';
   import Avanzamento, { type Passo } from '$lib/Avanzamento.svelte';
   import { componenti, nomi as nomiComponenti } from '$lib/componenti.svelte';
 
   // ---- impostazioni (lingua, profilo, cartella personale): salvate dal nucleo fuori dall'app
-  type Imp = { lingua: string; profilo: string; cartella: string; autosalvataggio: string; cartella_in_uso?: string };
-  let imp = $state<Imp>({ lingua: '', profilo: '', cartella: '', autosalvataggio: '' });
+  type Imp = { lingua: string; profilo: string; cartella: string; autosalvataggio: string; scorciatoie?: Record<string, string>; cartella_in_uso?: string };
+  let imp = $state<Imp>({ lingua: '', profilo: '', cartella: '', autosalvataggio: '', scorciatoie: {} });
   let caricate = $state(false);
   let impostazioniAperte = $state(false);
   // la scheda delle Impostazioni: «generali» o «componenti»
-  let schedaImp = $state<'generali' | 'componenti'>('generali');
+  let schedaImp = $state<'generali' | 'scorciatoie' | 'componenti'>('generali');
   function apriComponenti() {
     schedaImp = 'componenti';
     impostazioniAperte = true;
@@ -45,7 +48,7 @@
     imp = { ...imp, ...nuove };
     try {
       await invoke('salva_impostazioni', {
-        nuove: { lingua: imp.lingua, profilo: imp.profilo, cartella: imp.cartella, autosalvataggio: imp.autosalvataggio },
+        nuove: { lingua: imp.lingua, profilo: imp.profilo, cartella: imp.cartella, autosalvataggio: imp.autosalvataggio, scorciatoie: imp.scorciatoie ?? {} },
       });
       avvisoImp = '';
       if (nuove.cartella !== undefined) await caricaImpostazioni();
@@ -682,18 +685,105 @@
   async function aggiornaMenu() {
     try {
       const recenti = await invoke<string[]>('leggi_recenti');
-      await invoke('aggiorna_menu', { voci: t.menu, recenti });
+      const strumenti = tuttiGliStrumenti.map((s) => [s.id, s.nome]);
+      // quelle che nei menu non possono stare (rovinerebbero la scrittura) le gestisce l'interfaccia; mentre se ne
+      // sta scegliendo una nuova i menu restano senza, così il tasto arriva alle Impostazioni
+      const scorciatoie = cattura
+        ? {}
+        : Object.fromEntries(
+            [...COMANDI.filter((c) => c.menu).map((c) => c.id), ...strumenti.map(([id]) => 'strumento:' + id)].map((id) => [id, tasti(id)]),
+          );
+      await invoke('aggiorna_menu', { voci: t.menu, recenti, scorciatoie, strumenti });
     } catch {
       // senza il menu nuovo resta quello di prima
     }
   }
   $effect(() => {
     void t;
-    aggiornaMenu();
+    void JSON.stringify(imp.scorciatoie ?? {});
+    void cattura;
+    untrack(aggiornaMenu);
   });
+  // ---- scorciatoie e comandi
+  const tasti = (id: string) => effettiva(id, imp.scorciatoie ?? {});
+  const segno = (id: string) => simboli(tasti(id), t.sc_spazio);
+  /** «Mostra nel Finder ⌘R», per i suggerimenti dei pulsanti */
+  const conTasti = (nome: string, id: string) => [nome, segno(id)].filter(Boolean).join(' ');
+  let cattura = $state(false);
+  let cercaAperta = $state(false);
+  // l'anteprima grande (come la Visualizzazione rapida del Mac) e lo zoom di quella al centro
+  let grande = $state('');
+  let zoom = $state(1);
+  const ZOOM = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+  function zooma(passo: number) {
+    zoom = ZOOM[Math.min(ZOOM.length - 1, Math.max(0, ZOOM.indexOf(zoom) + passo))];
+  }
+  $effect(() => {
+    void scelto;
+    void aperto;
+    zoom = 1;
+  });
+  function anteprimaGrande() {
+    grande = grande ? '' : ((dalVivo ? vivo?.img : viste[0]?.img) ?? '');
+  }
+  function mostraNelFinder() {
+    const p = esito?.stato === 'ok' ? esito.uscita : scelto;
+    if (p) revealItemInDir(p);
+  }
+  function rimuoviScelto() {
+    if (!scelto) return;
+    if (fissati.some((v) => v.percorso === scelto)) {
+      fissati = fissati.filter((v) => v.percorso !== scelto);
+      scelto = libreria[0]?.percorso ?? null;
+    } else togli(scelto);
+  }
+  // ↑/↓: il file prima o dopo, nell'ordine in cui si vedono nella libreria (le cartelle chiuse si saltano)
+  function fileAccanto(passo: number) {
+    const righe = [...document.querySelectorAll<HTMLButtonElement>('.libreria button.file')];
+    if (!righe.length) return;
+    const ora = righe.findIndex((b) => b.title === scelto);
+    const nuovo = righe[Math.min(righe.length - 1, Math.max(0, ora < 0 ? 0 : ora + passo))];
+    scelto = nuovo.title;
+    nuovo.scrollIntoView({ block: 'nearest' });
+  }
+  async function apriPerNome(id: string) {
+    cercaAperta = false;
+    const s = tuttiGliStrumenti.find((x) => x.id === id);
+    if (s) await apri(s);
+  }
+  function premuto(e: KeyboardEvent) {
+    if (e.defaultPrevented || cattura) return;
+    const n = e.target as HTMLElement;
+    const inCampo = !!n.closest?.('input, textarea, select, [contenteditable="true"]');
+    if (e.key === 'Escape') {
+      if (domanda) rispondi('annulla');
+      else if (prendiColore) prendiColore = null;
+      else if (document.querySelector('.didascalia')) return; // la chiude il «?»
+      else if (grande) grande = '';
+      else if (cercaAperta) cercaAperta = false;
+      else if (impostazioniAperte) impostazioniAperte = false;
+      else if (inCampo) n.blur();
+      else if (aperto) chiudi();
+      return;
+    }
+    if (domanda || impostazioniAperte || cercaAperta || primoAvvio) return;
+    const combo = daTasto(e);
+    if (inCampo) return;
+    if (combo && combo === tasti('rimuovi')) {
+      e.preventDefault();
+      rimuoviScelto();
+    } else if (combo && combo === tasti('anteprima_grande') && (!n.closest?.('button, summary') || n.closest('button.file'))) {
+      e.preventDefault();
+      anteprimaGrande();
+    } else if (!combo && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      fileAccanto(e.key === 'ArrowUp' ? -1 : 1);
+    }
+  }
   async function daMenu(voce: string) {
-    if (domanda) return;
+    if (domanda || cattura) return;
     if (voce.startsWith('recente:')) return apriProgetto(voce.slice('recente:'.length));
+    if (voce.startsWith('strumento:')) return apriPerNome(voce.slice('strumento:'.length));
     switch (voce) {
       case 'nuovo':
       case 'chiudi_progetto':
@@ -712,6 +802,28 @@
         return raccogli();
       case 'impostazioni':
         impostazioniAperte = true;
+        return;
+      case 'scheda':
+        return apriPerNome('scheda');
+      case 'mostra_finder':
+        return mostraNelFinder();
+      case 'rimuovi':
+        return rimuoviScelto();
+      case 'cerca_strumento':
+        cercaAperta = !cercaAperta;
+        return;
+      case 'avvia':
+        // lo stesso pulsante del pannello, con le sue condizioni
+        document.querySelector<HTMLButtonElement>('.strumenti button.avvia:not(:disabled)')?.click();
+        return;
+      case 'anteprima_grande':
+        return anteprimaGrande();
+      case 'zoom_piu':
+        return zooma(1);
+      case 'zoom_meno':
+        return zooma(-1);
+      case 'zoom_zero':
+        zoom = 1;
         return;
       case 'cancella_recenti':
         await invoke('cancella_recenti').catch(() => {});
@@ -1121,7 +1233,7 @@
     {/each}
     </div>
     <span class="versione" data-tauri-drag-region>{t.stato_versione}</span>
-    <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={`${t.impostazioni} ⌘,`} aria-label={t.impostazioni}><Icona nome="impostazioni" /></button>
+    <button class="impostazioni" onclick={() => (impostazioniAperte = true)} title={conTasti(t.impostazioni, 'impostazioni')} aria-label={t.impostazioni}><Icona nome="impostazioni" /></button>
   </header>
 
   {#if primoAvvio}
@@ -1170,13 +1282,22 @@
         <h2>{t.impostazioni}</h2>
         <div class="schede-imp" role="tablist">
           <button role="tab" aria-selected={schedaImp === 'generali'} class:sel={schedaImp === 'generali'} onclick={() => (schedaImp = 'generali')}>{t.imp_generali}</button>
+          <button role="tab" aria-selected={schedaImp === 'scorciatoie'} class:sel={schedaImp === 'scorciatoie'} onclick={() => (schedaImp = 'scorciatoie')}>{t.imp_scorciatoie}</button>
           <button role="tab" aria-selected={schedaImp === 'componenti'} class:sel={schedaImp === 'componenti'} onclick={() => (schedaImp = 'componenti')}>
             {t.imp_componenti}
             {#if Object.keys(componenti.lavori).length}<span class="rotella-mini" aria-hidden="true"></span>{/if}
           </button>
         </div>
         <div class="corpo-imp">
-        {#if schedaImp === 'componenti'}
+        {#if schedaImp === 'scorciatoie'}
+          <Scorciatoie
+            {t}
+            personali={imp.scorciatoie ?? {}}
+            strumenti={tuttiGliStrumenti}
+            onsalva={(nuove) => salvaImp({ scorciatoie: nuove })}
+            oncattura={(attiva) => (cattura = attiva)}
+          />
+        {:else if schedaImp === 'componenti'}
           <p class="aiuto">{t.comp_intro}</p>
           <Componente id="blender" {t} lingua={imp.lingua || linguaDiSistema()} />
           <Componente id="languagetool" {t} lingua={imp.lingua || linguaDiSistema()} />
@@ -1221,6 +1342,15 @@
     </div>
   {/if}
 
+  {#if cercaAperta}
+    <Cerca {t} strumenti={tuttiGliStrumenti} onscelto={apriPerNome} onchiudi={() => (cercaAperta = false)} />
+  {/if}
+  {#if grande}
+    <div class="velo grande" role="presentation" onclick={() => (grande = '')}>
+      <img src={grande} alt={t.menu.anteprima_grande} />
+    </div>
+  {/if}
+
   <aside class="pannello libreria" class:trascino>
     <div class="testa-libreria">
       <h2 class="titolo-sezione">{t.libreria_titolo}</h2>
@@ -1236,6 +1366,7 @@
       bind:scelto
       {t}
       ontogli={togli}
+      scorciatoiaRimuovi={segno('rimuovi')}
       {operazioni}
       operazioneAperta={aperto && !inModifica ? aperto.id : null}
       onoperazione={apriOperazione}
@@ -1249,8 +1380,8 @@
     {/if}
     {#if avviso}<p class="errore">{avviso}</p>{/if}
     <div class="aggiungi-due">
-      <button class="aggiungi" onclick={scegliDalMac} title={`${t.aggiungi_file} ⇧⌘O`}><Icona nome="aggiungi-file" />{t.aggiungi_file}</button>
-      <button class="aggiungi" onclick={scegliCartella} title={`${t.aggiungi_cartella} ⌥⇧⌘O`}><Icona nome="aggiungi-cartella" />{t.aggiungi_cartella}</button>
+      <button class="aggiungi" onclick={scegliDalMac} title={conTasti(t.aggiungi_file, 'aggiungi_file')}><Icona nome="aggiungi-file" />{t.aggiungi_file}</button>
+      <button class="aggiungi" onclick={scegliCartella} title={conTasti(t.aggiungi_cartella, 'aggiungi_cartella')}><Icona nome="aggiungi-cartella" />{t.aggiungi_cartella}</button>
     </div>
   </aside>
 
@@ -1263,7 +1394,7 @@
     {#each righeRapporto(testo) as r, i (i)}<div class="riga-rapporto" style:padding-left="{r.rientro + 2}ch">{r.testo}</div>{/each}
   </div>
 {/snippet}
-<main class="anteprima">
+<main class="anteprima" style:--zoom={zoom}>
     {#if dalVivo && aperto}
       <div class="risultato vivo">
         <div class="testa-vivo">
@@ -1278,7 +1409,7 @@
         {:else if esito?.stato === 'ok'}
           <div class="barra-esito">
             <span class="fatto">✓ {t.vivo_salvata}</span>
-            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
+            <button class="indietro" title={conTasti(t.mostra_nel_finder, 'mostra_finder')} onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
         {/if}
         {#if vivo}
@@ -1338,7 +1469,7 @@
         {:else if esito?.stato === 'ok'}
           <div class="barra-esito">
             <span class="fatto">✓ {t.fatto}</span>
-            <button class="indietro" onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
+            <button class="indietro" title={conTasti(t.mostra_nel_finder, 'mostra_finder')} onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
           {#if viste.length}
             <div class="viste" class:griglia={viste.length > 1}>
@@ -1356,7 +1487,7 @@
 
   <aside class="pannello strumenti">
     {#if aperto}
-      <button class="indietro" onclick={chiudi}><Icona nome="indietro" />{t.indietro}</button>
+      <button class="indietro" title={`${t.chiudi_strumento} Esc`} onclick={chiudi}><Icona nome="indietro" />{t.indietro}</button>
       <h2 class="titolo-strumento">{aperto.nome}{#if spec?.testo && !carico}<Aiuto testo={spec.testo} etichetta={`${t.aiuto}: ${aperto.nome}`} />{/if}</h2>
       {#if componenteAperto && componenteManca && !carico}
         <Componente id={componenteAperto} {t} lingua={imp.lingua || linguaDiSistema()} piccola onimpostazioni={apriComponenti} />
@@ -1368,7 +1499,7 @@
       {:else if spec && aperto.id === 'scheda'}
         <Opzioni {t} {spec} bind:scelte={scheda} />
       {:else if spec}
-        <Opzioni {t} {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} avanzamento={lavoroNelPannello ? pannelloAvanzamento : undefined} />
+        <Opzioni {t} {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} avanzamento={lavoroNelPannello ? pannelloAvanzamento : undefined} tasti={segno('avvia')} />
         {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}
       {/if}
     {:else}
@@ -1407,12 +1538,7 @@
   </aside>
 </div>
 
-<svelte:window
-  onkeydown={(e) => {
-    if (domanda && e.key === 'Escape') rispondi('annulla');
-    else if (e.key === 'Escape' && prendiColore) prendiColore = null;
-  }}
-/>
+<svelte:window onkeydown={premuto} />
 
 <style>
   .finestra {
@@ -1954,6 +2080,22 @@
   .percorso {
     margin: 2px 0 18px;
     word-break: break-all;
+  }
+  /* lo zoom dell'anteprima (⌘+ ⌘− ⌘0) */
+  .viste,
+  .vivo-tela {
+    zoom: var(--zoom, 1);
+  }
+  .velo.grande {
+    z-index: 30;
+    padding: var(--s5);
+    cursor: zoom-out;
+  }
+  .velo.grande img {
+    max-width: 100%;
+    max-height: 100%;
+    background: #fff;
+    box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
   }
   .senza-vista {
     display: flex;

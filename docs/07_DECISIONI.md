@@ -236,3 +236,16 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - **Gli script** che sceglievano da soli la cartella accanto al file la chiedono a `strumenti/condivisi/uscite.py` (variabile `PECIA_USCITE`, protocollo in `10_PROPOSTA_STRUTTURA.md`). Cambia solo il posto, non il contenuto: `prova_testo.sh` e le prove del pacchetto danno gli stessi risultati.
 - **Corretto**: passando da uno strumento all'altro senza «‹ Strumenti» (riga della libreria, pillola in alto) le scelte ricordate dello strumento di prima venivano cancellate.
 - **Non ancora**: rifare non sposta le uscite di prima in «Versioni precedenti» (si sovrascrivono come prima); occhio per spegnere un'operazione, «Aggiorna tutto», catene (IDML dal DOCX pulito), varianti, uscite sotto la riga, «Usa come fonte», cestino del progetto; «Raccogli i file» non porta con sé la cartella delle uscite.
+
+## 2026-12-03 · Coerenza visiva
+
+- Colori e spazi in variabili (`app/src/app.css`): un colore per significato (verde = a posto, ambra = da guardare, salmone = errore, blu = azione principale e selezione); pulsanti, errori e contorno del fuoco da tastiera definiti una volta sola.
+
+## 2026-12-03 · Scorciatoie da tastiera
+
+- **Una tabella sola** (`app/src/lib/scorciatoie.ts`): comando, menu, combinazione predefinita. I menu del Mac li costruisce il nucleo con le combinazioni che arrivano dall'interfaccia, così quelle personali compaiono anche nei menu. Nelle impostazioni si salvano solo le differenze (`scorciatoie`).
+- **Fuori dai menu**: «Rimuovi dalla libreria» (⌘⌫) e «Anteprima grande» (Spazio) le gestisce l'interfaccia: come acceleratori di menu toglierebbero quei tasti ai campi di testo. Le voci nei menu ci sono lo stesso.
+- **Mentre si sceglie una combinazione** i menu restano senza acceleratori, altrimenti il Mac la eseguirebbe invece di farla arrivare alle Impostazioni.
+- **Regole**: le combinazioni del sistema non si assegnano; una voce di menu vuole almeno ⌘, ⌥ o ⌃ (o un tasto F); se la combinazione è già usata si chiede se sostituirla.
+- **Nuovi menu** «Strumenti» (cerca, apri strumento, avvia) e «Vista» (anteprima grande, zoom). La ricerca degli strumenti è ⌘K; ↑/↓ scorrono i file; Esc chiude nell'ordine: domanda, contagocce, «?», anteprima grande, ricerca, impostazioni, campo di testo, strumento. Esclusi Annulla/Ripeti e le voci ★ degli strumenti.
+

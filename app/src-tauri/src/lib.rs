@@ -1440,19 +1440,36 @@ fn cancella_recenti(app: tauri::AppHandle) {
 // una voce, l\u{2019}interfaccia riceve l\u{2019}evento «menu» con il suo nome e fa il resto (anche chiedere se salvare).
 
 #[tauri::command]
-fn aggiorna_menu(app: tauri::AppHandle, voci: HashMap<String, String>, recenti: Vec<String>) -> Result<(), String> {
-    costruisci_menu(&app, &voci, &recenti).map_err(|_| "Il menu non si può preparare.".to_string())
+fn aggiorna_menu(
+    app: tauri::AppHandle,
+    voci: HashMap<String, String>,
+    recenti: Vec<String>,
+    scorciatoie: HashMap<String, String>,
+    strumenti: Vec<(String, String)>,
+) -> Result<(), String> {
+    costruisci_menu(&app, &voci, &recenti, &scorciatoie, &strumenti).map_err(|_| "Il menu non si può preparare.".to_string())
 }
 
-fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recenti: &[String]) -> tauri::Result<()> {
+fn costruisci_menu(
+    app: &tauri::AppHandle,
+    voci: &HashMap<String, String>,
+    recenti: &[String],
+    scorciatoie: &HashMap<String, String>,
+    strumenti: &[(String, String)],
+) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
     let v = |k: &str| voci.get(k).cloned().unwrap_or_else(|| k.to_string());
-    let voce = |id: &str, scorciatoia: Option<&str>| MenuItem::with_id(app, id, v(id), true, scorciatoia);
+    // una combinazione che il sistema non capisce non deve far sparire il menu: la voce resta senza
+    let con_nome = |id: &str, nome: String| {
+        let combo = scorciatoie.get(id).map(String::as_str).filter(|s| !s.is_empty());
+        MenuItem::with_id(app, id, &nome, true, combo).or_else(|_| MenuItem::with_id(app, id, &nome, true, None::<&str>))
+    };
+    let voce = |id: &str| con_nome(id, v(id));
 
     let pecia = Submenu::with_items(app, "Pecia", true, &[
         &PredefinedMenuItem::about(app, Some(&v("info")), None)?,
         &PredefinedMenuItem::separator(app)?,
-        &voce("impostazioni", Some("CmdOrCtrl+,"))?,
+        &voce("impostazioni")?,
         &PredefinedMenuItem::separator(app)?,
         &PredefinedMenuItem::services(app, Some(&v("servizi")))?,
         &PredefinedMenuItem::separator(app)?,
@@ -1460,7 +1477,7 @@ fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recen
         &PredefinedMenuItem::hide_others(app, Some(&v("nascondi_altre")))?,
         &PredefinedMenuItem::show_all(app, Some(&v("mostra_tutte")))?,
         &PredefinedMenuItem::separator(app)?,
-        &voce("esci", Some("CmdOrCtrl+Q"))?,
+        &MenuItem::with_id(app, "esci", v("esci"), true, Some("CmdOrCtrl+Q"))?,
     ])?;
 
     let recenti_menu = Submenu::with_id(app, "recenti", v("apri_recenti"), true)?;
@@ -1474,18 +1491,21 @@ fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recen
     recenti_menu.append(&MenuItem::with_id(app, "cancella_recenti", v("cancella_recenti"), !recenti.is_empty(), None::<&str>)?)?;
 
     let file = Submenu::with_items(app, v("menu_file"), true, &[
-        &voce("nuovo", Some("CmdOrCtrl+N"))?,
-        &voce("apri", Some("CmdOrCtrl+O"))?,
+        &voce("nuovo")?,
+        &voce("apri")?,
         &recenti_menu,
         &PredefinedMenuItem::separator(app)?,
-        &voce("chiudi_progetto", Some("CmdOrCtrl+W"))?,
-        &voce("salva", Some("CmdOrCtrl+S"))?,
-        &voce("salva_con_nome", Some("CmdOrCtrl+Shift+S"))?,
+        &voce("chiudi_progetto")?,
+        &voce("salva")?,
+        &voce("salva_con_nome")?,
         &PredefinedMenuItem::separator(app)?,
-        &voce("aggiungi_file", Some("CmdOrCtrl+Shift+O"))?,
-        &voce("aggiungi_cartella", Some("CmdOrCtrl+Alt+Shift+O"))?,
+        &voce("aggiungi_file")?,
+        &voce("aggiungi_cartella")?,
+        &voce("raccogli")?,
         &PredefinedMenuItem::separator(app)?,
-        &voce("raccogli", None)?,
+        &voce("scheda")?,
+        &voce("mostra_finder")?,
+        &voce("rimuovi")?,
     ])?;
 
     // senza il menu Modifica, Copia e Incolla smettono di funzionare nei campi di testo
@@ -1499,6 +1519,26 @@ fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recen
         &PredefinedMenuItem::select_all(app, Some(&v("seleziona_tutto")))?,
     ])?;
 
+    // gli strumenti: la ricerca, l\u{2019}avvio e una voce per ognuno (così ognuno può avere la sua scorciatoia)
+    let apri_menu = Submenu::with_id(app, "apri_strumento", v("apri_strumento"), true)?;
+    for (id, nome) in strumenti {
+        apri_menu.append(&con_nome(&format!("strumento:{id}"), nome.clone())?)?;
+    }
+    let menu_strumenti = Submenu::with_items(app, v("menu_strumenti"), true, &[
+        &voce("cerca_strumento")?,
+        &apri_menu,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("avvia")?,
+    ])?;
+
+    let vista = Submenu::with_items(app, v("menu_vista"), true, &[
+        &voce("anteprima_grande")?,
+        &PredefinedMenuItem::separator(app)?,
+        &voce("zoom_piu")?,
+        &voce("zoom_meno")?,
+        &voce("zoom_zero")?,
+    ])?;
+
     let finestra = Submenu::with_items(app, v("menu_finestra"), true, &[
         &PredefinedMenuItem::minimize(app, Some(&v("contrai")))?,
         &PredefinedMenuItem::maximize(app, Some(&v("ingrandisci")))?,
@@ -1506,7 +1546,7 @@ fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recen
         &PredefinedMenuItem::fullscreen(app, Some(&v("schermo_intero")))?,
     ])?;
 
-    app.set_menu(Menu::with_items(app, &[&pecia, &file, &modifica, &finestra])?)?;
+    app.set_menu(Menu::with_items(app, &[&pecia, &file, &modifica, &menu_strumenti, &vista, &finestra])?)?;
     Ok(())
 }
 
@@ -2009,6 +2049,10 @@ struct Impostazioni {
     /// i file «sempre disponibili» in tutti i progetti (percorsi completi): non fanno parte di nessun progetto
     #[serde(default)]
     fissati: Vec<String>,
+    /// le scorciatoie cambiate: comando → combinazione («CmdOrCtrl+R»; vuota = nessuna). Quelle non scritte
+    /// sono le predefinite dell\u{2019}interfaccia
+    #[serde(default)]
+    scorciatoie: std::collections::BTreeMap<String, String>,
 }
 
 fn cartella_base(app: &tauri::AppHandle) -> PathBuf {
@@ -2077,6 +2121,7 @@ fn salva_impostazioni(app: tauri::AppHandle, nuove: Impostazioni) -> Result<(), 
     if !ammesso(&nuove.lingua, &["it", "en"])
         || !ammesso(&nuove.profilo, &["autore", "editore", "grafico", "tutto"])
         || !ammesso(&nuove.autosalvataggio, &["0", "1", "2", "5", "10"])
+        || nuove.scorciatoie.iter().any(|(k, v)| k.len() > 60 || v.len() > 40)
     {
         return Err("Impostazione non riconosciuta.".into());
     }
@@ -2432,7 +2477,7 @@ mod prove {
         let dir = std::env::temp_dir().join(format!("pecia-prova-imp-{}", std::process::id()));
         let file = dir.join("sotto/impostazioni.json");
         assert_eq!(leggi_file_impostazioni(&file), Impostazioni::default());
-        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new(), autosalvataggio: "5".into(), fissati: vec![] };
+        let i = Impostazioni { lingua: "en".into(), profilo: "editore".into(), cartella: String::new(), autosalvataggio: "5".into(), scorciatoie: [("salva".to_string(), "CmdOrCtrl+Alt+S".to_string())].into(), ..Default::default() };
         scrivi_file_impostazioni(&file, &i).unwrap();
         assert_eq!(leggi_file_impostazioni(&file), i);
         // un file di prima del passo 5 (senza l'intervallo) si legge ancora

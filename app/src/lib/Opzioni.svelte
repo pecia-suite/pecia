@@ -74,7 +74,7 @@
     contagocce: (prendi: (hex: string) => void) => void;
   };
 
-  let { t, spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore, avanzamento }: {
+  let { t, spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore, avanzamento, tasti = '' }: {
     t: Testi;
     spec: Spec;
     scelte: Record<string, string>;
@@ -87,6 +87,8 @@
     colore?: LegameColore;
     /** mentre lo strumento lavora: l'avanzamento al posto del pulsante */
     avanzamento?: Snippet;
+    /** la scorciatoia che avvia lo strumento, per il suggerimento del pulsante */
+    tasti?: string;
   } = $props();
 
   // ---- selettore colore: uno aperto alla volta
@@ -474,7 +476,7 @@
   {/each}
 
   {#if avanzamento}{@render avanzamento()}{:else if spec.bottone}
-  <button class="avvia" disabled={!pulsanteAttivo || !completo} onclick={() => onavvia?.()}>{spec.bottone}</button>
+  <button class="avvia" title={`${spec.bottone} ${tasti}`.trim()} disabled={!pulsanteAttivo || !completo} onclick={() => onavvia?.()}>{spec.bottone}</button>
   {/if}
 </div>
 

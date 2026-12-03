@@ -38,6 +38,7 @@
     scelto = $bindable(null),
     t,
     ontogli,
+    scorciatoiaRimuovi = '',
     operazioni = {},
     operazioneAperta = null,
     onoperazione = () => {},
@@ -49,6 +50,8 @@
     scelto: string | null;
     t: Testi;
     ontogli: (percorso: string) => void;
+    /** la scorciatoia di «Rimuovi dalla libreria», per il suggerimento */
+    scorciatoiaRimuovi?: string;
     /** le operazioni di ogni file, per percorso */
     operazioni?: Record<string, Operazione[]>;
     /** lo strumento aperto a destra (la sua riga sotto il file scelto si vede accesa) */
@@ -269,7 +272,7 @@
         </span>
       {/if}
       <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><Icona nome="puntina" /></button>
-      <button class="togli" onclick={() => ontogli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}><Icona nome="rimuovi" /></button>
+      <button class="togli" onclick={() => ontogli(v.percorso)} title={`${t.rimuovi} ${scorciatoiaRimuovi}`} aria-label={t.rimuovi}><Icona nome="rimuovi" /></button>
     </li>
     {@const ops = operazioni[v.percorso] ?? []}
     {#if ops.length > MOLTE}
