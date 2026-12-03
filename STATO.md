@@ -29,7 +29,15 @@ Prove automatiche: passano tutte (`prove/prova_tutto.sh`). Immagini prima/dopo i
 
 **Non provato**: VoiceOver; resa vera con Blender; prova prima/dopo di Gabarit con un'immagine (il confronto automatico non sa farlo senza; la prova del pacchetto passa); Tab dentro la schermata di benvenuto.
 
-**Prossimo passo.** Il tuo giro di prova qui sopra, in una **sessione nuova** con **Sonnet 5.5, effort medio** per le rifiniture che noti; per «Ferma» su un solo lavoro **Opus 5.5, effort alto**.
+**Prossimo passo.**
+1. **Il tuo giro di prova** (i 10 punti qui sopra, un quarto d'ora). Se trovi cose da sistemare: sessione nuova, **Sonnet 5.5, effort medio**, con l'elenco.
+2. **Sessione di sviluppo: «Ferma» per un solo lavoro**, più il valore predefinito di Gabarit. Sessione **nuova**, **Opus 5.5, effort alto** (tocca il motore sempre acceso). Cosa fare:
+   - durante un lavoro, accanto alla barra compare «Ferma». Il lavoro si interrompe, i file di prima restano com'erano e la riga torna allo stato di prima, con la scritta «Fermato»;
+   - lo stesso «Ferma» dentro «Aggiorna tutto» resta com'è;
+   - chiudere l'app durante un lavoro chiede conferma;
+   - Gabarit e Crea copertina partono dalla tipografia generica in 140 × 210 mm invece di KDP 6 × 9, salvo diversa risposta del curatore. Le scelte salvate nei progetti restano;
+   - prova automatica e prova nell'app vera.
+3. **Dopo**: le versioni delle fonti (v1, v2), poi Annulla/Ripeti con il pannello Storia, poi la tappa 0.4 (Mockup), poi la 0.45.
 
 **Roadmap aggiornata** (decisione tua, 03/12/2026): nuova tappa **0.45 · Strumenti divisi e in due lingue**, dopo i Mockup e prima di IDML e stili. Dentro ci sono anche le opzioni degli strumenti in inglese, tolte da «Dopo la 1.0». Totale stimato ora 23–32 settimane.
 
