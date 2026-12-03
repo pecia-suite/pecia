@@ -239,6 +239,6 @@ Le parti dipendono una dall'altra: se continuiamo il 3D sul modello di oggi, poi
 2. **Struttura del progetto** (cinque o sei sessioni): formato `.pecia` nuovo con passaggio automatico dai progetti di oggi; scheda del libro e fonti con ruolo; operazioni con stato e uscite gestite; Annulla, Ripeti e pannello Storia; protocollo nuovo degli script (prima sugli strumenti più usati).
 3. **Mockup**: Mockup 2D tutto fare, anteprima 3D dal vivo, Blender per le rese, coda dei lavori, set completo.
 4. **Preimpostazioni, flussi e lotti** (usano la coda dei lavori).
-5. **Script**: divisioni e testi neutri, uno strumento per sessione, ognuno con la sua prova di confronto. Si può anche intrecciare con i passi sopra.
+5. **Script**: divisioni e testi neutri, uno strumento per sessione, ognuno con la sua prova di confronto. *Diventata la tappa **0.45 · Strumenti divisi e in due lingue** della roadmap (03/12/2026), dopo i Mockup e prima di IDML e stili; i testi neutri sono già fatti nel giro UX.*
 
 L'editor di stili (0.5) viene dopo la struttura: ci si appoggia (preimpostazioni, scheda del libro).

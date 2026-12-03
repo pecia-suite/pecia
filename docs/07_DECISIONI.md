@@ -299,3 +299,10 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - **Errori che dicono cosa fare** (Nielsen 9): file spostato («Rimettilo dov'era, oppure rimuovilo dalla libreria e aggiungilo di nuovo»), immagine della copertina mancante, nessun file scelto. Un PDF che le librerie non leggono dà sempre la stessa frase, «Il PDF non si apre: è danneggiato o protetto da password. Esportalo di nuovo e riprova.», invece del messaggio tecnico in inglese o di «problema imprevisto»: il nucleo riconosce gli errori di pypdf, pdfminer e PDFium. Prova in `prove.rs`.
 - **Singolare e plurale scritti per intero**: «Un file non si trova più…» / «3 file non si trovano più…»; mai «file(s)». La prova del glossario vieta «(s)».
 - **Restano aperti**: «Ferma» per un solo lavoro (oggi si ferma solo «Aggiorna tutto»: serve un cambio del motore sempre acceso, è una funzione e va nella roadmap); la finestra non si trascina dalla barra del titolo mentre è aperta una conferma (effetto di `inert`, accettato: la conferma si chiude con Esc).
+
+## 2026-12-03 · Tappa 0.45: strumenti divisi e in due lingue
+
+- **Decisione del curatore**: la divisione degli script («uno strumento, una cosa») ha una tappa sua, **0.45**, dopo i Mockup (0.4) e prima di IDML e stili (0.5). Prima era solo l'ultimo punto dell'ordine in `10_PROPOSTA_STRUTTURA.md`, senza tappa, e rischiava di slittare.
+- **Perché lì**: la 0.5 parte da Pulisci, che va diviso comunque (Assegna stili, Esporta IDML) prima di produrre IDML e stili generici: si divide una volta sola. Copertina e Controlla PDF, se si aspettasse di toccarli per altri motivi, potrebbero arrivare alla 1.0 così come sono.
+- **Opzioni degli strumenti in inglese** spostate da «Dopo la 1.0» (n. 12) alla 0.45: si riscrivono le stesse righe, e con l'interfaccia in inglese le opzioni in italiano lasciano l'app a metà.
+- Stima: 2–3 settimane (4–6 sessioni, uno strumento per sessione con la prova prima/dopo).

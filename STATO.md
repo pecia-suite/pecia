@@ -31,6 +31,8 @@ Prove automatiche: passano tutte (`prove/prova_tutto.sh`). Immagini prima/dopo i
 
 **Prossimo passo.** Il tuo giro di prova qui sopra, in una **sessione nuova** con **Sonnet 5.5, effort medio** per le rifiniture che noti; per «Ferma» su un solo lavoro **Opus 5.5, effort alto**.
 
+**Roadmap aggiornata** (decisione tua, 03/12/2026): nuova tappa **0.45 · Strumenti divisi e in due lingue**, dopo i Mockup e prima di IDML e stili. Dentro ci sono anche le opzioni degli strumenti in inglese, tolte da «Dopo la 1.0». Totale stimato ora 23–32 settimane.
+
 ## Giro di rifinitura UX/UI preparato (3 dicembre 2026)
 
 **Cosa è fatto.** Prove automatiche rieseguite: passano tutte. Scritto `docs/13_GIRO_UX.md`: criteri, controlli, i 16 punti «da confermare» già decisi (si cambiano il 10, l'11 e il 15; aggiunte al 12) e il messaggio da incollare. Nessun codice cambiato.
