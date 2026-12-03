@@ -322,8 +322,8 @@
 
   // ---- libreria
   const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt', 'idml', 'pecia'];
+  type Precedente = { cartella: string; uscita: string };
   type Esito =
-    | { stato: 'lavoro' }
     | {
         stato: 'ok';
         uscita: string;
@@ -335,8 +335,12 @@
         /** quando è partito il lavoro (ms) e con quali scelte: servono a capire se è «da rifare» */
         quando?: number;
         scelte?: Record<string, string>;
+        /** l'occhio chiuso: «Aggiorna tutto» la salta */
+        spenta?: boolean;
       }
-    | { stato: 'errore'; messaggio: string };
+    // mentre si rifà, o se non riesce, si ricorda dov'era il risultato di prima (va in «Versioni precedenti»)
+    | { stato: 'lavoro'; precedente?: Precedente; spenta?: boolean }
+    | { stato: 'errore'; messaggio: string; precedente?: Precedente; spenta?: boolean };
   let libreria = $state<Voce[]>([]);
   // le cartelle della libreria (del progetto, non del disco), anche quelle vuote
   let cartelle = $state<string[]>([]);
@@ -464,6 +468,7 @@
       anteprima: string;
       quando?: number;
       scelte?: Record<string, string>;
+      spenta?: boolean;
     }[];
     scheda?: Record<string, string>;
   };
@@ -499,7 +504,7 @@
       st.libreria.map((p) => st.cartella_di[p] ?? ''),
       st.libreria.map((p) => (st.ruolo_di?.[p] ?? '') + (st.da_confermare?.includes(p) ? '?' : '')),
       st.scelte.map((x) => [x.strumento, x.file, Object.keys(x.scelte).sort().map((k) => [k, x.scelte[k]])]),
-      st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima, e.quando ?? 0, firmaScelte(e.scelte)]),
+      st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima, e.quando ?? 0, firmaScelte(e.scelte), !!e.spenta]),
       Object.entries(st.scheda ?? {}).sort(),
     ]);
   let salvatoStato: StatoLavoro = VUOTO;
@@ -919,32 +924,45 @@
   }
   async function avvia() {
     if (!aperto || (!fileInUso && !spec?.senza_file)) return;
-    const quale = aperto;
     const file = scelto ?? SENZA;
     if (!scelto) senzaFileDi = aperto.nome;
+    await lavora(aperto, file, fileInUso ?? null, $state.snapshot(scelte) as Record<string, string>, inModifica ? null : progetto, !inModifica);
+  }
+  // un lavoro: la riga sotto `file`, su `inviato` (il file che va allo script), con le scelte `usate`
+  async function lavora(
+    quale: { id: string; nome: string },
+    file: string,
+    inviato: string | null,
+    usate: Record<string, string>,
+    progettoDelLavoro: string | null,
+    conserva: boolean,
+  ) {
     const inizio = performance.now();
     const chiave = chiaveEsito(file, quale.id);
-    lavori[file] = { strumento: quale.id, nome: quale.nome, inviato: fileInUso ?? '', inizio };
-    esiti[chiave] = { stato: 'lavoro' };
+    const vecchio = esiti[chiave];
+    const spenta = vecchio?.spenta;
+    const precedente = vecchio?.stato === 'ok' ? { cartella: vecchio.cartella, uscita: vecchio.uscita } : vecchio?.precedente;
+    lavori[file] = { strumento: quale.id, nome: quale.nome, inviato: inviato ?? '', inizio };
+    esiti[chiave] = { stato: 'lavoro', precedente, spenta };
     let nuovo: Esito;
     const quando = Date.now();
-    const usate = $state.snapshot(scelte) as Record<string, string>;
     try {
       // con un progetto salvato le uscite vanno nella sua cartella «… – Uscite»; senza, accanto al file
       const r = await invoke<{ uscita: string; cartella: string; rapporto: string; anteprima: string }>('esegui_strumento', {
         strumento: quale.id,
-        file: fileInUso ?? null,
+        file: inviato,
         scelte: usate,
-        progetto: inModifica ? null : progetto,
+        progetto: progettoDelLavoro,
+        precedente: conserva ? (precedente ?? null) : null,
       });
-      nuovo = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome, quando, scelte: { ...usate } };
+      nuovo = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome, quando, scelte: { ...usate }, ...(spenta ? { spenta } : {}) };
     } catch (e) {
-      nuovo = { stato: 'errore', messaggio: String(e) };
+      nuovo = { stato: 'errore', messaggio: String(e), precedente, spenta };
     }
     const resta = MINIMO - (performance.now() - inizio);
     if (resta > 0) await new Promise((r) => setTimeout(r, resta));
     esiti[chiave] = nuovo;
-    aggiornaDate();
+    await aggiornaDate();
     const l = lavori[file];
     if (!l || l.inizio !== inizio) return;
     if (nuovo.stato !== 'ok') {
@@ -956,6 +974,7 @@
       if (lavori[file]?.inizio === inizio) delete lavori[file];
     }, FATTO_PER);
   }
+
   // al centro il risultato dello strumento aperto sul file scelto; senza strumento aperto, il file
   const esito = $derived(aperto ? esiti[chiaveEsito(scelto ?? SENZA, aperto.id)] : undefined);
 
@@ -998,11 +1017,43 @@
       if (!file) continue;
       const motivo = perche(file, strumento, e);
       const stato: Operazione['stato'] = e.stato === 'lavoro' ? 'lavoro' : e.stato === 'errore' ? 'errore' : motivo ? 'da_rifare' : 'aggiornata';
-      (out[file] ??= []).push({ strumento, nome: e.stato === 'ok' ? e.nome : nomeDi(strumento), stato, motivo });
+      (out[file] ??= []).push({ strumento, nome: e.stato === 'ok' ? e.nome : nomeDi(strumento), stato, motivo, spenta: !!e.spenta });
     }
     for (const v of Object.values(out)) v.sort((a, b) => a.nome.localeCompare(b.nome));
     return out;
   });
+  // ---- «Aggiorna tutto»: rifà solo le operazioni accese e da rifare, una alla volta
+  const daAggiornare = $derived(
+    Object.entries(operazioni).flatMap(([file, ops]) =>
+      ops.filter((o) => o.stato === 'da_rifare' && !o.spenta).map((o) => ({ file, strumento: o.strumento })),
+    ),
+  );
+  let aggiornando = $state<{ n: number; m: number; fermare: boolean } | null>(null);
+  async function aggiornaTutto() {
+    if (aggiornando) {
+      aggiornando.fermare = true;
+      return;
+    }
+    const lista = [...daAggiornare];
+    const diProgetto = progetto;
+    aggiornando = { n: 0, m: lista.length, fermare: false };
+    for (const { file, strumento } of lista) {
+      // se intanto si è cambiato progetto, ci si ferma
+      if (aggiornando.fermare || progetto !== diProgetto) break;
+      aggiornando.n++;
+      const e = esiti[chiaveEsito(file, strumento)];
+      if (!e || e.stato !== 'ok' || (lavori[file] && !lavori[file].finito)) continue;
+      // le scelte di adesso (quelle ricordate); senza, quelle con cui era stata fatta
+      const ricordate = memoria[strumento + '\n' + file] ?? memoria[strumento + '\n'];
+      const usate = { ...(ricordate ? ($state.snapshot(ricordate) as Record<string, string>) : e.scelte) };
+      await lavora({ id: strumento, nome: nomeDi(strumento) }, file, file, usate, diProgetto, true);
+    }
+    aggiornando = null;
+  }
+  function occhio(file: string, strumento: string) {
+    const e = esiti[chiaveEsito(file, strumento)];
+    if (e) e.spenta = !e.spenta;
+  }
   // un clic sulla riga: il file, lo strumento con le sue scelte e il risultato al centro
   async function apriOperazione(file: string, strumento: string) {
     aggiornaDate();
@@ -1358,6 +1409,18 @@
         <Icona nome="cartella-nuova" />
       </button>
     </div>
+    {#if aggiornando}
+      <button class="aggiorna-tutto" disabled={aggiornando.fermare} onclick={aggiornaTutto}>
+        <span>{t.op_aggiornamento.replace('{n}', String(aggiornando.n)).replace('{m}', String(aggiornando.m))}</span>
+        <span class="ferma">{t.op_ferma}</span>
+      </button>
+    {:else if daAggiornare.length}
+      <button class="aggiorna-tutto" title={t.op_aggiorna_quante} onclick={aggiornaTutto}>
+        <Icona nome="aggiorna" />
+        <span>{t.op_aggiorna_tutto}</span>
+        <span class="quante">{daAggiornare.length}</span>
+      </button>
+    {/if}
     <Libreria
       bind:this={albero}
       bind:voci={libreria}
@@ -1370,6 +1433,7 @@
       {operazioni}
       operazioneAperta={aperto && !inModifica ? aperto.id : null}
       onoperazione={apriOperazione}
+      onocchio={occhio}
     />
     {#if libreria.length === 0 && cartelle.length === 0}
       <div class="vuoto-libreria">
@@ -2096,6 +2160,34 @@
     max-height: 100%;
     background: #fff;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.5);
+  }
+  .aggiorna-tutto {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    flex: none;
+    font: inherit;
+    font-size: 12px;
+    color: var(--testo);
+    background: var(--rilievo);
+    border: 1px solid var(--bordo);
+    border-radius: var(--raggio);
+    padding: 5px var(--s2);
+    margin-bottom: var(--s2);
+    cursor: pointer;
+  }
+  .aggiorna-tutto .quante {
+    margin-left: auto;
+    color: var(--attenzione-testo);
+    font-variant-numeric: tabular-nums;
+  }
+  .aggiorna-tutto .ferma {
+    margin-left: auto;
+    color: var(--testo-2);
+  }
+  .aggiorna-tutto:disabled {
+    cursor: default;
+    opacity: 0.6;
   }
   .senza-vista {
     display: flex;

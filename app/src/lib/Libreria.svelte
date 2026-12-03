@@ -11,6 +11,8 @@
     nome: string;
     stato: 'aggiornata' | 'da_rifare' | 'lavoro' | 'errore';
     motivo?: '' | 'file' | 'scelte';
+    /** l'occhio chiuso: «Aggiorna tutto» la salta */
+    spenta?: boolean;
   };
 
   /** «A/B/C» → ["A", "A/B", "A/B/C"]: una cartella porta con sé quelle che la contengono. */
@@ -42,6 +44,7 @@
     operazioni = {},
     operazioneAperta = null,
     onoperazione = () => {},
+    onocchio = () => {},
   }: {
     voci: Voce[];
     cartelle: string[];
@@ -57,6 +60,7 @@
     /** lo strumento aperto a destra (la sua riga sotto il file scelto si vede accesa) */
     operazioneAperta?: string | null;
     onoperazione?: (percorso: string, strumento: string) => void;
+    onocchio?: (percorso: string, strumento: string) => void;
   } = $props();
 
   const titoloOperazione = (o: Operazione) =>
@@ -66,7 +70,7 @@
         : t.op_scelte_cambiate
       : t.op_apri.replace('{nome}', o.nome);
   const scrittaStato = (o: Operazione) =>
-    o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'lavoro' ? t.op_in_corso : o.stato === 'errore' ? t.op_errore : '';
+    o.stato === 'lavoro' ? t.op_in_corso : o.spenta ? t.op_spenta : o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'errore' ? t.op_errore : '';
 
   const chiuse = new SvelteSet<string>();
   // i file con le operazioni chiuse (il triangolino compare quando sono più di tre)
@@ -74,7 +78,8 @@
   const MOLTE = 3;
   // chiuse, si vede lo stato che chiede più attenzione
   const peggiore = (ops: Operazione[]) =>
-    (['lavoro', 'errore', 'da_rifare', 'aggiornata'] as const).find((s) => ops.some((o) => o.stato === s)) ?? 'aggiornata';
+    (['lavoro', 'errore', 'da_rifare', 'aggiornata'] as const).find((s) => ops.some((o) => o.stato === s && (!o.spenta || s === 'lavoro'))) ??
+    'aggiornata';
   // la cartella col nome in modifica (rinomina, o appena creata)
   let inModifica = $state<string | null>(null);
   let nomeNuovo = $state('');
@@ -290,11 +295,20 @@
       </li>
     {/if}
     {#each ops.length > MOLTE && opChiuse.has(v.percorso) ? [] : ops as o (o.strumento)}
-      <li class="operazione" class:attiva={v.percorso === scelto && o.strumento === operazioneAperta} style:--livello={livello}>
-        <button onclick={() => onoperazione(v.percorso, o.strumento)} title={titoloOperazione(o)}>
+      <li class="operazione riga" class:attiva={v.percorso === scelto && o.strumento === operazioneAperta} class:spenta={o.spenta} style:--livello={livello}>
+        <button class="apri" onclick={() => onoperazione(v.percorso, o.strumento)} title={titoloOperazione(o)}>
           <span class="stato {o.stato}" aria-hidden="true"></span>
           <span class="nome">{o.nome}</span>
           {#if scrittaStato(o)}<span class="scritta {o.stato}">{scrittaStato(o)}</span>{/if}
+        </button>
+        <button
+          class="occhio"
+          aria-pressed={!!o.spenta}
+          title={o.spenta ? t.op_accendi : t.op_spegni}
+          aria-label={`${o.spenta ? t.op_accendi : t.op_spegni} · ${o.nome}`}
+          onclick={() => onocchio(v.percorso, o.strumento)}
+        >
+          <Icona nome={o.spenta ? 'occhio-spento' : 'occhio'} />
         </button>
       </li>
     {/each}
@@ -558,6 +572,34 @@
   .operazione.attiva button {
     color: var(--testo);
     background: var(--rilievo);
+  }
+  /* l'occhio: si vede passando sulla riga; resta quando l'operazione è spenta */
+  .operazione.riga {
+    display: flex;
+    align-items: center;
+    border-radius: var(--raggio);
+  }
+  .operazione.riga .apri {
+    flex: 1;
+    min-width: 0;
+  }
+  .operazione.riga .occhio {
+    display: none;
+    flex: none;
+    width: auto;
+    padding: 2px 6px;
+  }
+  .operazione.riga:hover .occhio,
+  .operazione.riga:focus-within .occhio,
+  .operazione.riga.spenta .occhio {
+    display: flex;
+  }
+  .operazione.spenta .nome,
+  .operazione.spenta .scritta {
+    color: var(--testo-3);
+  }
+  .operazione.spenta .stato {
+    opacity: 0.35;
   }
   .operazione .nome {
     flex: 1;

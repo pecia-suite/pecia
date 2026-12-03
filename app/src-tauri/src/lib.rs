@@ -566,6 +566,7 @@ async fn esegui_strumento(
     file: Option<String>,
     scelte: HashMap<String, String>,
     progetto: Option<String>,
+    precedente: Option<Precedente>,
 ) -> Result<Risultato, String> {
     let documenti = app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir());
     let mut motore = Motore::dell_app(&app);
@@ -581,7 +582,27 @@ async fn esegui_strumento(
         );
     };
     let uscite = progetto.filter(|p| !p.trim().is_empty()).map(|p| uscite_del_progetto(Path::new(&p)));
-    esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, uscite.as_deref(), &avanza)
+    // rifare non sovrascrive: il risultato di prima va prima in «Versioni precedenti»
+    let copia = precedente.filter(|_| !file.is_empty() && !scelte.contains_key("_rifai_in")).and_then(|p| {
+        let radice = uscite.clone().or_else(|| Path::new(&file).parent().map(Path::to_path_buf))?;
+        let originali = PathBuf::from(&p.cartella);
+        let uscita = PathBuf::from(&p.uscita);
+        let copia = conserva_precedente(Path::new(&file), &radice, &originali, &uscita)?;
+        let originali = if copia.is_dir() { originali } else { uscita };
+        Some((copia, originali))
+    });
+    let r = esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, uscite.as_deref(), &avanza);
+    if let (Err(_), Some((copia, originali))) = (&r, &copia) {
+        togli_se_doppione(copia, originali);
+    }
+    r
+}
+
+/// Dove era finito il lavoro di prima (lo dice l\u{2019}interfaccia, dal risultato che ha).
+#[derive(serde::Deserialize)]
+struct Precedente {
+    cartella: String,
+    uscita: String,
 }
 
 /// Le uscite di un progetto salvato (struttura del progetto, passo 3): una cartella sola accanto al `.pecia`,
@@ -754,26 +775,90 @@ fn scelte_salvate_in(cartella: &Path) -> Option<PathBuf> {
     v.into_iter().next()
 }
 
-/// Prima di rifare una copertina, l\u{2019}IDML di prima (magari ritoccato a mano) va in «Versioni precedenti».
-fn conserva_versioni(cartella: &Path) {
-    let Ok(d) = std::fs::read_dir(cartella) else { return };
-    let vecchi: Vec<PathBuf> = d.flatten().map(|e| e.path()).filter(|f| f.extension().is_some_and(|e| e == "idml")).collect();
-    if vecchi.is_empty() {
-        return;
-    }
-    let dove = cartella.join("Versioni precedenti");
-    if std::fs::create_dir_all(&dove).is_err() {
-        return;
-    }
-    for f in vecchi {
-        let stem = f.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut n = 1;
-        let mut a = dove.join(format!("{stem} {n}.idml"));
-        while a.exists() {
-            n += 1;
-            a = dove.join(format!("{stem} {n}.idml"));
+const VERSIONI: &str = "Versioni precedenti";
+
+/// Copia tutto quello che c'è in una cartella (sottocartelle comprese), saltando le versioni già conservate.
+fn copia_tutto(da: &Path, a: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(a)?;
+    for v in std::fs::read_dir(da)?.flatten() {
+        let nome = v.file_name();
+        if nome == VERSIONI || nome.to_string_lossy().starts_with('.') {
+            continue;
         }
-        let _ = std::fs::copy(&f, &a);
+        if v.file_type()?.is_dir() {
+            copia_tutto(&v.path(), &a.join(&nome))?;
+        } else {
+            std::fs::copy(v.path(), a.join(&nome))?;
+        }
+    }
+    Ok(())
+}
+
+/// Prima di rifare un'operazione, quello che c'era va in «Versioni precedenti/Versione N» dentro la sua cartella
+/// (un IDML magari ritoccato a mano compreso). È una copia: i file restano al loro posto, così un lavoro che non
+/// riesce non toglie niente. Restituisce la cartella della versione, se ne è nata una.
+fn conserva_versione(cartella: &Path) -> Option<PathBuf> {
+    let ha_file = std::fs::read_dir(cartella)
+        .ok()?
+        .flatten()
+        .any(|v| v.file_name() != VERSIONI && !v.file_name().to_string_lossy().starts_with('.'));
+    if !ha_file {
+        return None;
+    }
+    let dove = cartella.join(VERSIONI);
+    let mut n = 1;
+    while dove.join(format!("Versione {n}")).exists() {
+        n += 1;
+    }
+    let versione = dove.join(format!("Versione {n}"));
+    if copia_tutto(cartella, &versione).is_err() {
+        let _ = std::fs::remove_dir_all(&versione);
+        return None;
+    }
+    Some(versione)
+}
+
+/// Il risultato di prima di un'operazione che si sta per rifare. Si conserva solo se il lavoro nuovo scriverebbe
+/// nello stesso posto: la sua cartella («romanzo – Pulisci»), oppure il solo file (il preventivo di Conta parole,
+/// che non ha una cartella sua). `radice`: dove nascono le uscite (accanto al file, o nelle uscite del progetto).
+fn conserva_precedente(file: &Path, radice: &Path, cartella: &Path, uscita: &Path) -> Option<PathBuf> {
+    let stem = file.file_stem()?.to_string_lossy().into_owned();
+    let nome = cartella.file_name()?.to_string_lossy().into_owned();
+    // solo cartelle che Pecia ha creato per questo file: mai la cartella dove stanno i file dell'utente
+    if cartella.parent() == Some(radice) && nome.starts_with(&format!("{stem} \u{2013} ")) && !nome.ends_with(" \u{2013} Uscite") {
+        return conserva_versione(cartella);
+    }
+    let preventivo = format!("{stem}_preventivo.txt");
+    if uscita.parent() == Some(radice) && uscita.file_name().is_some_and(|n| n.to_string_lossy() == preventivo) && uscita.is_file() {
+        let dove = radice.join(VERSIONI);
+        std::fs::create_dir_all(&dove).ok()?;
+        let mut n = 1;
+        while dove.join(format!("{stem}_preventivo {n}.txt")).exists() {
+            n += 1;
+        }
+        let copia = dove.join(format!("{stem}_preventivo {n}.txt"));
+        std::fs::copy(uscita, &copia).ok()?;
+        return Some(copia);
+    }
+    None
+}
+
+/// Se il lavoro nuovo non è riuscito e non ha toccato niente, la copia appena fatta si toglie (è un doppione).
+fn togli_se_doppione(copia: &Path, originali: &Path) {
+    fn uguali(a: &Path, b: &Path) -> bool {
+        if a.is_dir() {
+            std::fs::read_dir(a).is_ok_and(|d| d.flatten().all(|v| uguali(&v.path(), &b.join(v.file_name()))))
+        } else {
+            std::fs::read(a).ok().is_some_and(|x| std::fs::read(b).ok() == Some(x))
+        }
+    }
+    if !uguali(copia, originali) {
+        return;
+    }
+    let _ = if copia.is_dir() { std::fs::remove_dir_all(copia) } else { std::fs::remove_file(copia) };
+    // «Versioni precedenti» rimasta vuota (remove_dir toglie solo le cartelle vuote)
+    if let Some(p) = copia.parent() {
+        let _ = std::fs::remove_dir(p);
     }
 }
 
@@ -1816,7 +1901,7 @@ fn esegui_in(
         scelte.insert("_uscita".into(), c.join(stem.unwrap_or_else(|| "copertina".into())).to_string_lossy().into_owned());
         lavoro = Some(c.to_path_buf());
     } else if let Some(c) = &rifai_in {
-        conserva_versioni(c);
+        conserva_versione(c);
         lavoro = Some(c.clone());
     } else if let Some(etichetta) = s.cartella {
         if let Some(originale) = primo.clone() {
@@ -2759,6 +2844,41 @@ if len(sys.argv) > 2:
         let date = date_dei_file(vec![file.clone(), "/non/esiste.docx".into()]);
         assert_eq!(date.len(), 1);
         assert!(date[&file] > 1.6e12);
+    }
+
+    #[test]
+    fn rifare_conserva_le_versioni_precedenti() {
+        let file = copia_di_lavoro("manoscritto_esempio.docx");
+        let fonte = PathBuf::from(&file);
+        let accanto = fonte.parent().unwrap();
+        let doc = cartella_nuova("versioni-doc");
+        let r = esegui(&m(), "pulisci", &file, &scelte_base(), &doc).unwrap();
+        let cartella = PathBuf::from(&r.cartella);
+        // un file ritoccato a mano nella cartella dei risultati
+        std::fs::write(cartella.join("mie note.txt"), "a mano").unwrap();
+        let prima = conserva_precedente(&fonte, accanto, &cartella, Path::new(&r.uscita)).unwrap();
+        assert_eq!(prima, cartella.join("Versioni precedenti/Versione 1"));
+        assert_eq!(std::fs::read_to_string(prima.join("mie note.txt")).unwrap(), "a mano");
+        assert!(prima.join(Path::new(&r.uscita).file_name().unwrap()).is_file());
+        assert!(Path::new(&r.uscita).is_file(), "è una copia: l\u{2019}originale resta");
+        // la seconda volta non ci si porta dietro le versioni di prima
+        let seconda = conserva_precedente(&fonte, accanto, &cartella, Path::new(&r.uscita)).unwrap();
+        assert_eq!(seconda, cartella.join("Versioni precedenti/Versione 2"));
+        assert!(!seconda.join("Versioni precedenti").exists());
+        // lavoro non riuscito senza toccare niente: il doppione si toglie
+        togli_se_doppione(&seconda, &cartella);
+        assert!(!seconda.exists() && prima.exists());
+        // mai la cartella dei file dell'utente, né una cartella che non è di questo file, né altrove
+        assert!(conserva_precedente(&fonte, accanto.parent().unwrap(), accanto, &fonte).is_none());
+        assert!(conserva_precedente(&accanto.join("altro.docx"), accanto, &cartella, Path::new("/non/esiste")).is_none());
+        assert!(conserva_precedente(&fonte, &doc, &cartella, Path::new(&r.uscita)).is_none());
+        assert!(!accanto.join("Versioni precedenti").exists());
+        // il preventivo di Conta parole non ha una cartella sua: si conserva il file
+        let r = esegui(&m(), "conta_parole", &file, &HashMap::new(), &doc).unwrap();
+        let p = conserva_precedente(&fonte, accanto, Path::new(&r.cartella), Path::new(&r.uscita)).unwrap();
+        assert_eq!(p, accanto.join("Versioni precedenti/manoscritto_esempio_preventivo 1.txt"));
+        togli_se_doppione(&p, Path::new(&r.uscita));
+        assert!(!accanto.join("Versioni precedenti").exists());
     }
 
     #[test]

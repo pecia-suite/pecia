@@ -249,3 +249,10 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 - **Regole**: le combinazioni del sistema non si assegnano; una voce di menu vuole almeno ⌘, ⌥ o ⌃ (o un tasto F); se la combinazione è già usata si chiede se sostituirla.
 - **Nuovi menu** «Strumenti» (cerca, apri strumento, avvia) e «Vista» (anteprima grande, zoom). La ricerca degli strumenti è ⌘K; ↑/↓ scorrono i file; Esc chiude nell'ordine: domanda, contagocce, «?», anteprima grande, ricerca, impostazioni, campo di testo, strumento. Esclusi Annulla/Ripeti e le voci ★ degli strumenti.
 
+## 2026-12-03 · Struttura del progetto, passo 3 (secondo pezzo): versioni precedenti, occhio, «Aggiorna tutto»
+
+- **Rifare non sovrascrive**: prima di rifare un'operazione, tutto quello che c'è nella sua cartella viene **copiato** in «Versioni precedenti/Versione N» (copia, non spostamento: se il lavoro nuovo non riesce non manca niente; se non ha toccato nulla il doppione si toglie). Il preventivo di Conta parole, che non ha una cartella sua, va in «Versioni precedenti/‹nome›_preventivo N.txt». Si fa solo se il lavoro nuovo scriverebbe nello stesso posto, e solo per cartelle «‹file› – …» create da Pecia: mai la cartella dei file dell'utente. Vale anche per Modifica copertina (prima conservava solo l'IDML).
+- Contro: copie intere occupano spazio (rese 3D, immagini). Se pesa, si potrà tenere solo le ultime N («Dopo la 1.0»).
+- **Occhio**: campo `spenta` nel risultato, dentro il `.pecia` versione 2 (le versioni di Pecia di prima lo ignorano). Spenta = «Aggiorna tutto» la salta; si può sempre rifare a mano.
+- **«Aggiorna tutto»**: compare in cima alla libreria solo se c'è qualcosa di acceso e da rifare; rifà una alla volta con le scelte ricordate (senza, con quelle dell'ultima volta); «Ferma» lascia finire quella in corso.
+
