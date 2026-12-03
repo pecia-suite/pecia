@@ -218,7 +218,7 @@ impl Motore {
         }
         let percorso = self.strumenti.join(script);
         if !percorso.is_file() {
-            return Err("Non trovo il file dello strumento: l'app sembra incompleta. Scaricala di nuovo.".into());
+            return Err("Manca il file dello strumento: l'app sembra incompleta. Scaricala di nuovo.".into());
         }
         let mut c = Command::new(&self.python);
         c.args(["-B", "-E", "-s", "-X", "utf8"]).arg(percorso);
@@ -314,7 +314,7 @@ fn opzioni_col_file(motore: &Motore, nome: &str, file: &str) -> Result<serde_jso
         }
         let uscita = c
             .output()
-            .map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
+            .map_err(|_| "Lo strumento non si avvia. Riprova; se continua, riavvia Pecia.".to_string())?;
         if !uscita.status.success() {
             return Err("Lo strumento non ha risposto come previsto. Riprova tra un momento.".into());
         }
@@ -453,7 +453,7 @@ fn adatta_copertina_ebook(spec: &mut serde_json::Value) {
     use serde_json::json;
     let Some(righe) = spec["righe"].as_array_mut() else { return };
     let Some(i) = righe.iter().position(|r| r["chiave"] == "copertina") else { return };
-    righe[i]["voci"] = json!([["no", "Nessuna"], ["scegli", "Scelgo un file dalla libreria"]]);
+    righe[i]["voci"] = json!([["no", "Nessuna"], ["scegli", "Un file della libreria"]]);
     righe[i]["aiuto"] = json!("Anche la copertina aperta (quarta, dorso e fronte): il fronte lo ritaglia Pecia.");
     righe.insert(
         i + 1,
@@ -528,7 +528,7 @@ fn prepara_immagini_copertina(
             continue;
         }
         if !Path::new(&p).is_file() {
-            return Err("Non trovo più un\u{2019}immagine scelta per la copertina: è stata spostata o cancellata?".into());
+            return Err("Un\u{2019}immagine della copertina non si trova più: è stata spostata o cancellata?".into());
         }
         scelte_img.push((p, ruolo));
     }
@@ -703,11 +703,11 @@ fn tabelle_colore_di(motore: &Motore, profilo: &str) -> Result<serde_json::Value
         .comando("colore_lut.py")?
         .arg(profilo)
         .output()
-        .map_err(|_| "Non riesco a preparare i colori di stampa. Riprova.".to_string())?;
+        .map_err(|_| "I colori di stampa non si possono preparare. Riprova.".to_string())?;
     if !uscita.status.success() {
-        return Err("Non riesco a leggere il profilo colore: l\u{2019}app sembra incompleta.".into());
+        return Err("Il profilo colore non si legge: l\u{2019}app sembra incompleta. Scaricala di nuovo.".into());
     }
-    serde_json::from_slice(&uscita.stdout).map_err(|_| "Non riesco a leggere il profilo colore.".to_string())
+    serde_json::from_slice(&uscita.stdout).map_err(|_| "Il profilo colore non si legge. Riprova.".to_string())
 }
 
 fn anteprime_di(motore: &Motore, percorso: &str, lato: u32) -> Vec<Anteprima> {
@@ -1063,7 +1063,7 @@ fn leggi_sessione(app: tauri::AppHandle) -> Sessione {
 #[tauri::command]
 fn salva_sessione(app: tauri::AppHandle, stato: serde_json::Value, progetto: Option<String>) -> Result<(), String> {
     let dati = serde_json::json!({ "progetto": progetto.unwrap_or_default(), "stato": stato });
-    scrivi_json(&cartella_base(&app).join("libreria.json"), &dati).map_err(|_| "Non riesco a ricordare il lavoro per il prossimo avvio.".to_string())
+    scrivi_json(&cartella_base(&app).join("libreria.json"), &dati).map_err(|_| "Il lavoro non si può ricordare per il prossimo avvio. Salva il progetto.".to_string())
 }
 
 /// Scrive prima in un file accanto e poi lo mette al posto giusto: un file a metà non resta mai.
@@ -1154,7 +1154,7 @@ fn scrivi_progetto(file: &Path, stato: &serde_json::Value) -> Result<(), String>
         "esiti": st["esiti"],
     });
     scrivi_json(file, &dati).map_err(|_| {
-        "Non riesco a salvare il progetto qui. Controlla che il disco non sia pieno o protetto, oppure scegli «Salva con nome…» e un\u{2019}altra cartella.".to_string()
+        "Il progetto non si può salvare qui. Controlla che il disco non sia pieno o protetto, oppure scegli «Salva con nome…» e un\u{2019}altra cartella.".to_string()
     })
 }
 
@@ -1169,7 +1169,7 @@ struct Progetto {
 
 fn leggi_progetto_da(file: &Path) -> Result<Progetto, String> {
     let dati: serde_json::Value = std::fs::read(file)
-        .map_err(|_| "Non trovo il progetto: è stato spostato o cancellato?".to_string())
+        .map_err(|_| "Il progetto non si trova: è stato spostato o cancellato?".to_string())
         .and_then(|b| serde_json::from_slice(&b).map_err(|_| "Questo file non è un progetto di Pecia, oppure è rovinato.".to_string()))?;
     match dati["tipo"].as_str() {
         Some("progetto") => {}
@@ -1290,12 +1290,12 @@ fn file_nelle_scelte(v: &serde_json::Value, trovati: &mut Vec<String>) {
 
 fn raccogli_in(progetto: &Path, stato: &serde_json::Value, destinazione: &Path) -> Result<Raccolta, String> {
     if !destinazione.is_dir() {
-        return Err("Non trovo la cartella dove fare la raccolta: scegline un\u{2019}altra.".into());
+        return Err("La cartella per la raccolta non c\u{2019}è: scegline un\u{2019}altra.".into());
     }
     let nome = progetto.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Progetto".into());
     // sempre una cartella nuova, mai una che c'è già
     let cartella = cartella_libera(destinazione, &format!("{nome} \u{2013} raccolta"));
-    std::fs::create_dir_all(&cartella).map_err(|_| "Non riesco a creare la cartella della raccolta qui. Controlla che il disco non sia pieno o protetto, oppure scegli un\u{2019}altra cartella.".to_string())?;
+    std::fs::create_dir_all(&cartella).map_err(|_| "La cartella della raccolta non si può creare qui. Controlla che il disco non sia pieno o protetto, oppure scegli un\u{2019}altra cartella.".to_string())?;
     let r = raccogli_dentro(&cartella, &nome, stato);
     if r.is_err() {
         // la cartella l'abbiamo appena creata noi: se la raccolta non riesce non resta a metà
@@ -1311,9 +1311,9 @@ fn raccogli_dentro(cartella: &Path, nome: &str, stato: &serde_json::Value) -> Re
     let (mut quanti, mut byte) = (0usize, 0u64);
     let mut copia = |da: &str, dir: PathBuf, mappa: &mut HashMap<String, String>| -> Result<(), String> {
         let nome_file = Path::new(da).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        std::fs::create_dir_all(&dir).map_err(|_| "Non riesco a creare le cartelle della raccolta.".to_string())?;
+        std::fs::create_dir_all(&dir).map_err(|_| "Le cartelle della raccolta non si possono creare. Controlla lo spazio sul disco.".to_string())?;
         let a = nome_libero(&dir, &nome_file, &mut presi);
-        byte += std::fs::copy(da, &a).map_err(|_| format!("Non riesco a copiare «{nome_file}»: controlla che il file si possa leggere e che il disco non sia pieno."))?;
+        byte += std::fs::copy(da, &a).map_err(|_| format!("«{nome_file}» non si può copiare: controlla che il file si possa leggere e che il disco non sia pieno."))?;
         quanti += 1;
         mappa.insert(da.to_string(), a.to_string_lossy().into_owned());
         Ok(())
@@ -1366,7 +1366,7 @@ fn cartella_da_saltare(nome: &str) -> bool {
 
 fn elenca_cartella_da(radice: &Path) -> Result<ContenutoCartella, String> {
     if !radice.is_dir() {
-        return Err("Non trovo la cartella: è stata spostata o cancellata?".into());
+        return Err("La cartella non si trova: è stata spostata o cancellata?".into());
     }
     let mut file: Vec<String> = Vec::new();
     let mut da_vedere = vec![radice.to_path_buf()];
@@ -1441,7 +1441,7 @@ fn cancella_recenti(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn aggiorna_menu(app: tauri::AppHandle, voci: HashMap<String, String>, recenti: Vec<String>) -> Result<(), String> {
-    costruisci_menu(&app, &voci, &recenti).map_err(|_| "Non riesco a preparare il menu.".to_string())
+    costruisci_menu(&app, &voci, &recenti).map_err(|_| "Il menu non si può preparare.".to_string())
 }
 
 fn costruisci_menu(app: &tauri::AppHandle, voci: &HashMap<String, String>, recenti: &[String]) -> tauri::Result<()> {
@@ -1543,7 +1543,7 @@ fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: 
         .filter(|t| t.starts_with("data:image/"))
         .unwrap_or_else(|| anteprime_di(motore, &r.anteprima, 1400).into_iter().next().map(|a| a.img).unwrap_or_default());
     if img.is_empty() {
-        return Err("La copertina è pronta ma non riesco a mostrarne l\u{2019}anteprima.".into());
+        return Err("La copertina è pronta, ma l\u{2019}anteprima non si può mostrare.".into());
     }
     Ok(DalVivo { img, rapporto: r.rapporto })
 }
@@ -1681,7 +1681,7 @@ mod acceso {
 fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<PathBuf, String> {
     let da = Path::new(originale);
     if !da.is_file() {
-        return Err("Non trovo più il file: è stato spostato o cancellato?".into());
+        return Err("Il file non si trova più: è stato spostato o cancellato?".into());
     }
     // già dentro la cartella dei risultati (una copertina che si rifà): niente copia su se stesso
     let stessa = |a: &Path, b: &Path| a.canonicalize().ok().is_some_and(|x| b.canonicalize().ok() == Some(x));
@@ -1693,7 +1693,7 @@ fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<Pat
         nome = format!("secondo_{nome}");
     }
     let a = cartella.join(nome);
-    std::fs::copy(da, &a).map_err(|_| "Non riesco a preparare la cartella dei risultati accanto al file.".to_string())?;
+    std::fs::copy(da, &a).map_err(|_| "La cartella dei risultati non si può creare accanto al file. Copia il file in un\u{2019}altra cartella.".to_string())?;
     Ok(a)
 }
 
@@ -1763,9 +1763,9 @@ fn esegui_in(
         return Err("Scegli prima un file nella libreria.".into());
     }
     if !file.is_empty() && !Path::new(file).is_file() {
-        return Err("Non trovo più il file: è stato spostato o cancellato?".into());
+        return Err("Il file non si trova più: è stato spostato o cancellato?".into());
     }
-    let errore_cartella = || "Non riesco a creare la cartella dei risultati.".to_string();
+    let errore_cartella = || "La cartella dei risultati non si può creare. Controlla lo spazio sul disco.".to_string();
     // dove lavora: una cartella nuova accanto al file, con le copie; senza file, in Documenti/Pecia
     let mut lavoro: Option<PathBuf> = None;
     let mut primo: Option<PathBuf> = if file.is_empty() { None } else { Some(PathBuf::from(file)) };
@@ -1903,7 +1903,7 @@ fn esegui_in(
         let _ = std::fs::remove_dir_all(c);
     }
     let uscita =
-        uscita.map_err(|_| "Non riesco ad avviare lo strumento. Riprova; se continua, riavvia Pecia.".to_string())?;
+        uscita.map_err(|_| "Lo strumento non si avvia. Riprova; se continua, riavvia Pecia.".to_string())?;
     if !uscita.status.success() {
         let err = String::from_utf8_lossy(&uscita.stderr);
         let ultima = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
@@ -2021,7 +2021,7 @@ fn leggi_file_impostazioni(file: &Path) -> Impostazioni {
 }
 
 fn scrivi_file_impostazioni(file: &Path, i: &Impostazioni) -> Result<(), String> {
-    let errore = || "Non riesco a salvare le impostazioni. Controlla che il disco non sia pieno o protetto.".to_string();
+    let errore = || "Le impostazioni non si possono salvare. Controlla che il disco non sia pieno o protetto.".to_string();
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir).map_err(|_| errore())?;
     }
@@ -2037,7 +2037,7 @@ fn ammesso(valore: &str, validi: &[&str]) -> bool {
 fn prepara_cartella(cartella: &Path) -> Result<PathBuf, String> {
     let dizionari = cartella.join("dizionari");
     std::fs::create_dir_all(&dizionari)
-        .map_err(|_| "Non riesco a usare questa cartella. Scegline un\u{2019}altra.".to_string())?;
+        .map_err(|_| "Questa cartella non si può usare. Scegline un\u{2019}altra.".to_string())?;
     let parole = dizionari.join("parole.txt");
     if !parole.exists() {
         let _ = std::fs::write(
@@ -2666,7 +2666,7 @@ if len(sys.argv) > 2:
     #[test]
     fn file_mancante_da_un_messaggio_chiaro() {
         let e = esegui_prova(&m(), "pulisci", "/non/esiste.docx", &scelte_base()).unwrap_err();
-        assert!(e.contains("Non trovo più il file"), "{e}");
+        assert!(e.contains("non si trova più"), "{e}");
     }
 
     #[test]

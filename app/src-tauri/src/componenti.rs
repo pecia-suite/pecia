@@ -90,7 +90,7 @@ pub fn leggi_pref(l: &Luoghi) -> HashMap<String, Pref> {
 }
 
 fn scrivi_pref(l: &Luoghi, p: &HashMap<String, Pref>) -> Result<(), String> {
-    let errore = || "Non riesco a salvare le scelte dei componenti. Controlla che il disco non sia pieno.".to_string();
+    let errore = || "Le scelte dei componenti non si possono salvare. Controlla che il disco non sia pieno.".to_string();
     std::fs::create_dir_all(&l.radice).map_err(|_| errore())?;
     let testo = serde_json::to_string_pretty(p).map_err(|_| errore())?;
     std::fs::write(l.preferenze_file(), testo).map_err(|_| errore())
@@ -774,7 +774,7 @@ pub fn togli(l: &Luoghi, id: &str) -> Result<Stato, String> {
 
 fn nel_cestino(p: &Path) -> Result<(), String> {
     trash::delete(p).map_err(|_| {
-        format!("Non riesco a spostare «{}» nel Cestino. Riprova, o trascinala tu nel Cestino dal Finder.", nome_di(p))
+        format!("«{}» non si può spostare nel Cestino. Riprova, o trascinala tu nel Cestino dal Finder.", nome_di(p))
     })
 }
 
@@ -849,7 +849,7 @@ pub struct Lavori {
     pub attivi: Mutex<HashMap<String, (Arc<Lavoro>, Avanzamento)>>,
 }
 
-const SENZA_RETE: &str = "Non riesco a raggiungere il sito ufficiale. Controlla la connessione a Internet e riprova.";
+const SENZA_RETE: &str = "Il sito ufficiale non risponde. Controlla la connessione a Internet e riprova.";
 
 /// Scarica un testo breve (elenchi, impronte) da un sito ufficiale. Solo https.
 fn testo_in_rete(url: &str) -> Result<String, String> {
@@ -905,7 +905,7 @@ pub fn piano_blender(rete: &dyn Fn(&str) -> Result<String, String>) -> Result<Pe
         let Some(file) = file else { continue };
         let versione = numeri(&file).map(|v| testo_minimo(&v)).unwrap_or_default();
         let impronte = rete(&format!("{dir}blender-{versione}.sha256"))?;
-        let sha = impronta_per(&impronte, &file).ok_or("Blender non pubblica l'impronta di questo file: non lo scarico.")?;
+        let sha = impronta_per(&impronte, &file).ok_or("Blender non pubblica l'impronta di questo file: download annullato.")?;
         return Ok(Pezzo {
             cosa: "blender".into(),
             titolo: format!("Blender {versione}"),
@@ -915,7 +915,7 @@ pub fn piano_blender(rete: &dyn Fn(&str) -> Result<String, String>) -> Result<Pe
             byte: 0,
         });
     }
-    Err("Non trovo un Blender per questo Mac sul sito ufficiale.".into())
+    Err("Sul sito ufficiale non c'è un Blender per questo Mac.".into())
 }
 
 /// Da un file di impronte («<sha256>  <nome>» per riga) quella del file.
@@ -939,13 +939,13 @@ pub fn piano_lt(rete: &dyn Fn(&str) -> Result<String, String>) -> Result<Pezzo, 
         .and_then(|r| r.split("</release>").next())
         .map(str::trim)
         .filter(|v| numeri(v).is_some() && !v.contains("SNAPSHOT"))
-        .ok_or("Non riesco a leggere l'ultima versione di LanguageTool.")?
+        .ok_or("L'ultima versione di LanguageTool non si legge. Riprova più tardi.")?
         .to_string();
     let file = format!("languagetool-standalone-{versione}.zip");
     let url = format!("{base}{versione}/{file}");
     let sha = rete(&format!("{url}.sha256"))?.split_whitespace().next().unwrap_or("").to_lowercase();
     if sha.len() != 64 || !sha.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("LanguageTool non pubblica l'impronta di questo file: non lo scarico.".into());
+        return Err("LanguageTool non pubblica l'impronta di questo file: download annullato.".into());
     }
     Ok(Pezzo { cosa: "languagetool".into(), titolo: format!("LanguageTool {versione}"), nome_file: file, url, sha256: sha, byte: 0 })
 }
@@ -953,13 +953,13 @@ pub fn piano_lt(rete: &dyn Fn(&str) -> Result<String, String>) -> Result<Pezzo, 
 /// L'ultima Java a supporto lungo (LTS) di Eclipse Temurin, solo il necessario per far girare (JRE), dall'API di Adoptium.
 pub fn piano_java(rete: &dyn Fn(&str) -> Result<String, String>) -> Result<Pezzo, String> {
     let info: serde_json::Value = serde_json::from_str(&rete("https://api.adoptium.net/v3/info/available_releases")?)
-        .map_err(|_| "Non riesco a leggere le versioni di Java.".to_string())?;
+        .map_err(|_| "Le versioni di Java non si leggono. Riprova più tardi.".to_string())?;
     let lts = info["most_recent_lts"].as_u64().filter(|v| *v >= JAVA_MINIMO as u64).unwrap_or(21);
     let (_, arch) = processore();
     let url = format!(
         "https://api.adoptium.net/v3/assets/latest/{lts}/hotspot?architecture={arch}&image_type=jre&os=mac&vendor=eclipse"
     );
-    let elenco: serde_json::Value = serde_json::from_str(&rete(&url)?).map_err(|_| "Non riesco a leggere le versioni di Java.".to_string())?;
+    let elenco: serde_json::Value = serde_json::from_str(&rete(&url)?).map_err(|_| "Le versioni di Java non si leggono. Riprova più tardi.".to_string())?;
     let a = elenco.get(0).ok_or("Adoptium non ha Java per questo Mac.")?;
     let pacchetto = &a["binary"]["package"];
     let link = pacchetto["link"].as_str().unwrap_or("").to_string();
@@ -968,7 +968,7 @@ pub fn piano_java(rete: &dyn Fn(&str) -> Result<String, String>) -> Result<Pezzo
     // solo dai posti ufficiali di Adoptium, solo archivi .tar.gz
     let ufficiale = link.starts_with("https://github.com/adoptium/") || link.starts_with("https://api.adoptium.net/");
     if !ufficiale || !nome.ends_with(".tar.gz") || nome.contains('/') || sha.len() != 64 {
-        return Err("Adoptium ha risposto in un modo che non conosco: non scarico Java.".into());
+        return Err("Risposta inattesa da Adoptium: Java non è stato scaricato. Riprova più tardi.".into());
     }
     let versione = a["version"]["openjdk_version"].as_str().or(a["version"]["semver"].as_str()).unwrap_or("").to_string();
     let corta = numeri(&versione).map(|v| testo_minimo(&v[..v.len().min(3)])).unwrap_or(lts.to_string());
@@ -1029,7 +1029,7 @@ fn scarica_file(p: &Pezzo, dest: &Path, lavoro: &Lavoro, avanza: &dyn Fn(u64, bo
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-        let figlio = c.spawn().map_err(|_| "Non riesco ad avviare lo scaricamento su questo Mac.".to_string())?;
+        let figlio = c.spawn().map_err(|_| "Lo scaricamento non parte su questo Mac. Scarica dal browser.".to_string())?;
         *lavoro.figlio.lock().map_err(|_| ANNULLATO.to_string())? = Some(figlio);
         let esito = loop {
             let stato = {
@@ -1072,7 +1072,7 @@ fn scarica_file(p: &Pezzo, dest: &Path, lavoro: &Lavoro, avanza: &dyn Fn(u64, bo
             }
         }
         if ultimo_passo.elapsed() > Duration::from_secs(15 * 60) {
-            return Err("La rete non risponde da un quarto d'ora: ho fermato lo scaricamento. Premi di nuovo «Scarica e installa»: riprende da dove era.".into());
+            return Err("La rete non risponde da un quarto d'ora: scaricamento fermato. Premi di nuovo «Scarica e installa»: riprende da dove era.".into());
         }
         avanza(dopo, true);
         lavoro.pausa(Duration::from_secs(4))?;
@@ -1081,12 +1081,12 @@ fn scarica_file(p: &Pezzo, dest: &Path, lavoro: &Lavoro, avanza: &dyn Fn(u64, bo
 
 /// L'impronta sha256 di un file.
 pub fn sha256_di(f: &Path, lavoro: &Lavoro) -> Result<String, String> {
-    let mut file = std::fs::File::open(f).map_err(|_| "Non riesco a leggere il file scaricato.".to_string())?;
+    let mut file = std::fs::File::open(f).map_err(|_| "Il file scaricato non si legge. Scaricalo di nuovo.".to_string())?;
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 1 << 20];
     loop {
         lavoro.controlla()?;
-        let n = file.read(&mut buf).map_err(|_| "Non riesco a leggere il file scaricato.".to_string())?;
+        let n = file.read(&mut buf).map_err(|_| "Il file scaricato non si legge. Scaricalo di nuovo.".to_string())?;
         if n == 0 {
             break;
         }
@@ -1105,7 +1105,7 @@ fn cartella_in_corso(l: &Luoghi, id: &str) -> Result<PathBuf, String> {
         staccai_dischi(&c);
         let _ = std::fs::remove_dir_all(&c);
     }
-    std::fs::create_dir_all(&c).map_err(|_| "Non riesco a scrivere nella cartella dei componenti.".to_string())?;
+    std::fs::create_dir_all(&c).map_err(|_| "La cartella dei componenti non si può scrivere. Controlla lo spazio sul disco.".to_string())?;
     Ok(c)
 }
 
@@ -1124,7 +1124,7 @@ fn sostituisci(pronta: &Path, finale: &Path) -> Result<(), String> {
     if finale.exists() {
         nel_cestino(finale)?;
     }
-    std::fs::rename(pronta, finale).map_err(|_| "Non riesco a mettere il componente al suo posto.".to_string())
+    std::fs::rename(pronta, finale).map_err(|_| "Il componente non si può installare. Riprova.".to_string())
 }
 
 fn comando_ok(mut c: Command, limite: Duration) -> bool {
@@ -1149,8 +1149,8 @@ pub fn installa_blender(l: &Luoghi, dmg: &Path, controlla_firma: bool, lavoro: &
     let tmp = cartella_in_corso(l, "blender")?;
     let disco = tmp.join("disco");
     let pronta = tmp.join("pronta");
-    std::fs::create_dir_all(&pronta).map_err(|_| "Non riesco a scrivere nella cartella dei componenti.".to_string())?;
-    let errore_disco = "Non riesco ad aprire il file di Blender (.dmg): forse è rovinato. Cancellalo e scaricalo di nuovo.";
+    std::fs::create_dir_all(&pronta).map_err(|_| "La cartella dei componenti non si può scrivere. Controlla lo spazio sul disco.".to_string())?;
+    let errore_disco = "Il file di Blender (.dmg) non si apre: forse è rovinato. Cancellalo e scaricalo di nuovo.";
     let mut c = Command::new("/usr/bin/hdiutil");
     c.args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint"]).arg(&disco).arg(dmg);
     // se il disco chiedesse di accettare una licenza, si risponde sì (Blender è libero, GPL)
@@ -1173,7 +1173,7 @@ pub fn installa_blender(l: &Luoghi, dmg: &Path, controlla_firma: bool, lavoro: &
         let mut copia = Command::new("/usr/bin/ditto");
         copia.arg(&app).arg(pronta.join("Blender.app"));
         if !comando_ok(copia, Duration::from_secs(900)) {
-            return Err("Non riesco a copiare Blender: controlla che ci sia spazio sul disco.".to_string());
+            return Err("Blender non si può copiare: controlla che ci sia spazio sul disco.".to_string());
         }
         Ok(())
     })();
@@ -1191,7 +1191,7 @@ pub fn installa_blender(l: &Luoghi, dmg: &Path, controlla_firma: bool, lavoro: &
     let versione = versione_blender(&app).ok_or("Il Blender copiato non risponde: scaricalo di nuovo.")?;
     if controlla_firma && l.firme && firma_di(&app).as_deref() != Some(FIRMA_BLENDER) {
         let _ = std::fs::remove_dir_all(&tmp);
-        return Err("Questo Blender non ha la firma della Blender Foundation: non lo installo. Scaricalo da blender.org.".into());
+        return Err("Questo Blender non ha la firma della Blender Foundation: installazione annullata. Scaricalo da blender.org.".into());
     }
     sostituisci(&pronta, &l.radice.join("Blender"))?;
     let _ = std::fs::remove_dir_all(&tmp);
@@ -1202,7 +1202,7 @@ pub fn installa_blender(l: &Luoghi, dmg: &Path, controlla_firma: bool, lavoro: &
 pub fn installa_lt(l: &Luoghi, sorgente: &Path, lavoro: &Lavoro) -> Result<PathBuf, String> {
     let tmp = cartella_in_corso(l, "languagetool")?;
     let pronta = tmp.join("pronta");
-    std::fs::create_dir_all(&pronta).map_err(|_| "Non riesco a scrivere nella cartella dei componenti.".to_string())?;
+    std::fs::create_dir_all(&pronta).map_err(|_| "La cartella dei componenti non si può scrivere. Controlla lo spazio sul disco.".to_string())?;
     let mut c = if sorgente.is_dir() {
         let mut c = Command::new(if cfg!(target_os = "macos") { "/usr/bin/ditto" } else { "cp" });
         if !cfg!(target_os = "macos") {
@@ -1222,7 +1222,7 @@ pub fn installa_lt(l: &Luoghi, sorgente: &Path, lavoro: &Lavoro) -> Result<PathB
     c.stdout(Stdio::null());
     if !comando_ok(c, Duration::from_secs(900)) {
         let _ = std::fs::remove_dir_all(&tmp);
-        return Err("Non riesco ad aprire l'archivio di LanguageTool: forse è rovinato. Scaricalo di nuovo.".into());
+        return Err("L'archivio di LanguageTool non si apre: forse è rovinato. Scaricalo di nuovo.".into());
     }
     lavoro.controlla()?;
     let dentro = lt_dentro(&pronta).ok_or("Questo archivio non contiene LanguageTool.")?;
@@ -1240,8 +1240,8 @@ pub fn installa_lt(l: &Luoghi, sorgente: &Path, lavoro: &Lavoro) -> Result<PathB
 pub fn installa_java(l: &Luoghi, sorgente: &Path, controlla_firma: bool, lavoro: &Lavoro) -> Result<PathBuf, String> {
     let tmp = cartella_in_corso(l, "java")?;
     let pronta = tmp.join("pronta");
-    std::fs::create_dir_all(&pronta).map_err(|_| "Non riesco a scrivere nella cartella dei componenti.".to_string())?;
-    let errore = "Non riesco ad aprire il file di Java: forse è rovinato. Scaricalo di nuovo.";
+    std::fs::create_dir_all(&pronta).map_err(|_| "La cartella dei componenti non si può scrivere. Controlla lo spazio sul disco.".to_string())?;
+    let errore = "Il file di Java non si apre: forse è rovinato. Scaricalo di nuovo.";
     if nome_di(sorgente).ends_with(".pkg") {
         let aperto = tmp.join("pacchetto");
         let mut c = Command::new("/usr/sbin/pkgutil");
@@ -1314,7 +1314,7 @@ pub fn procura(
     let dillo = |fase: &str, fatti: u64, totale: u64, cosa: &str| {
         avvisa(Avanzamento { fase: fase.into(), fatti, totale, cosa: cosa.into(), ..base.clone() })
     };
-    std::fs::create_dir_all(&l.radice).map_err(|_| "Non riesco a creare la cartella dei componenti.".to_string())?;
+    std::fs::create_dir_all(&l.radice).map_err(|_| "La cartella dei componenti non si può creare. Controlla lo spazio sul disco.".to_string())?;
     // cosa serve: per LanguageTool anche Java, se manca (o solo Java, se LanguageTool c'è già)
     let serve_java = id == "languagetool" && prima.java.as_ref().is_some_and(|j| j.stato != "trovato")
         && !prima.in_uso.as_ref().is_some_and(|c| c.dove == "in_funzione");
@@ -1323,7 +1323,7 @@ pub fn procura(
         Fonte::Download => {
             dillo("installo", 0, 0, "");
             if id == "blender" {
-                let dmg = prima.nei_download.ok_or("Non trovo più il file nei Download.")?;
+                let dmg = prima.nei_download.ok_or("Il file non è più nei Download.")?;
                 installa_blender(l, Path::new(&dmg), true, lavoro)?;
             } else {
                 if serve_java {
@@ -1333,7 +1333,7 @@ pub fn procura(
                     installa_java(l, Path::new(&j), true, lavoro)?;
                 }
                 if serve_lt {
-                    let z = prima.nei_download.clone().ok_or("Non trovo più LanguageTool nei Download.")?;
+                    let z = prima.nei_download.clone().ok_or("LanguageTool non è più nei Download.")?;
                     installa_lt(l, Path::new(&z), lavoro)?;
                 }
             }
@@ -1362,7 +1362,7 @@ pub fn procura(
                 }
             }
             let cartella = l.scaricamenti(id);
-            std::fs::create_dir_all(&cartella).map_err(|_| "Non riesco a creare la cartella dei componenti.".to_string())?;
+            std::fs::create_dir_all(&cartella).map_err(|_| "La cartella dei componenti non si può creare. Controlla lo spazio sul disco.".to_string())?;
             // i pezzi di scaricamenti vecchi (un'altra versione) non servono più
             let nomi: Vec<String> = pezzi.iter().map(|p| format!("{}.parziale", p.nome_file)).collect();
             for f in file_in(&cartella) {
@@ -1388,7 +1388,7 @@ pub fn procura(
                     ));
                 }
                 let pronto = cartella.join(&p.nome_file);
-                std::fs::rename(&parziale, &pronto).map_err(|_| "Non riesco a preparare il file scaricato.".to_string())?;
+                std::fs::rename(&parziale, &pronto).map_err(|_| "Il file scaricato non si può preparare. Riprova.".to_string())?;
                 scaricati.push((p.clone(), pronto));
                 fatti_prima += p.byte;
             }

@@ -3,6 +3,7 @@
   import SelettoreColore from './SelettoreColore.svelte';
   import Aiuto from './Aiuto.svelte';
   import type { Snippet } from 'svelte';
+  import type { Testi } from './testi';
   // Disegna le opzioni di uno strumento a partire dal JSON di `--spec`.
   // Righe note: sezione, popup, campo, testo_lungo, spunte, info, file, colore, font, peso, immagine.
   // Ogni riga può avere `aiuto` e `mostra_se`. Le opzioni lunghe arrivano divise in `schede`.
@@ -73,7 +74,8 @@
     contagocce: (prendi: (hex: string) => void) => void;
   };
 
-  let { spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore, avanzamento }: {
+  let { t, spec, scelte = $bindable({}), pulsanteAttivo = false, onavvia, libreria = [], escludi = '', colore, avanzamento }: {
+    t: Testi;
     spec: Spec;
     scelte: Record<string, string>;
     pulsanteAttivo?: boolean;
@@ -281,19 +283,19 @@
 
 {#snippet sceltaFile(chiave: string, estensioni: string[] | undefined, obbligatorio: boolean, nome: string)}
   <select id={'o-' + chiave} value={scelte[chiave] ?? ''} onchange={(e) => cambiaFile(chiave, estensioni, nome, e.currentTarget)}>
-    <option value="">{obbligatorio ? 'Scegli…' : 'Nessuno'}</option>
+    <option value="">{obbligatorio ? t.opz_scegli : t.opz_nessuno}</option>
     {#each delTipo(estensioni) as v (v.percorso)}<option value={v.percorso}>{v.nome}</option>{/each}
     {#if scelte[chiave] && !delTipo(estensioni).some((v) => v.percorso === scelte[chiave])}
       <option value={scelte[chiave]}>{nomeFile(scelte[chiave] ?? '')}</option>
     {/if}
-    <option value="__altro">Un altro file dal Mac…</option>
+    <option value="__altro">{t.opz_altro_file}</option>
   </select>
 {/snippet}
 
 {#snippet etichettaDi(r: Riga, perCampo: boolean, testo: string | undefined)}
   <span class="testa">
     {#if perCampo}<label class="etichetta" for={'o-' + r.chiave}>{testo}</label>{:else}<span class="etichetta">{testo}</span>{/if}
-    {#if r.aiuto && !r.chiave_colore_di && !r.aiuto_visibile}<Aiuto testo={r.aiuto} etichetta={`Aiuto: ${testo ?? ''}`} />{/if}
+    {#if r.aiuto && !r.chiave_colore_di && !r.aiuto_visibile}<Aiuto testo={r.aiuto} etichetta={`${t.aiuto}: ${testo ?? ''}`} />{/if}
   </span>
 {/snippet}
 
@@ -327,13 +329,13 @@
             {/each}
           {:else if r.tipo === 'file'}
             {@render etichettaDi(r, false, r.etichetta)}
-            {@render sceltaFile(r.chiave, r.estensioni, !!r.obbligatorio, r.etichetta ?? 'File')}
+            {@render sceltaFile(r.chiave, r.estensioni, !!r.obbligatorio, r.etichetta ?? t.opz_file)}
           {:else if r.tipo === 'immagine'}
             {#if r.slot && r.chiave_file}
               {@render etichettaDi(r, false, r.etichetta)}
-              {@render sceltaFile(r.chiave_file, IMMAGINI, false, 'Immagini')}
+              {@render sceltaFile(r.chiave_file, IMMAGINI, false, t.opz_immagini)}
               {#if scelte[r.chiave_file]}
-                <select aria-label={`Uso di ${r.etichetta}`} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
+                <select aria-label={t.opz_uso_di.replace('{nome}', r.etichetta ?? '')} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                   {#each r.voci ?? [] as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
                 </select>
                 {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}
@@ -366,8 +368,8 @@
                   class:scelta={scelte[r.chiave] === 'hex'}
                   class:vuota={scelte[r.chiave] !== 'hex'}
                   style:background={scelte[r.chiave] === 'hex' ? coloreAttuale(r) : undefined}
-                  title="Scegli un colore (RGB, HSB, CMYK, Lab)"
-                  aria-label="Scegli un colore"
+                  title={t.opz_scegli_colore_aiuto}
+                  aria-label={t.opz_scegli_colore}
                   aria-expanded={selettoreDi === r.chiave}
                   onclick={() => apriSelettore(r)}
                 >{scelte[r.chiave] === 'hex' ? '' : '+'}</button>
@@ -383,6 +385,7 @@
             {#if selettoreDi === r.chiave && r.chiave_hex}
               {#key r.chiave}
                 <SelettoreColore
+                  {t}
                   valore={coloreAttuale(r)}
                   cmyk={scelte[r.chiave] === 'hex' ? (scelte['cmyk_' + r.chiave_hex] ?? '') : ''}
                   profilo={scelte.profilo_cmyk || 'patinata'}
@@ -399,13 +402,13 @@
             {:else if r.colori?.[scelte[r.chiave]]}
               <span class="aiuto">{(r.voci ?? []).find(([v]) => v === scelte[r.chiave!])?.[1]} · {r.colori[scelte[r.chiave]]}</span>
             {:else if scelte[r.chiave] === 'hex' && r.chiave_hex}
-              <span class="aiuto">Personalizzato · {coloreAttuale(r)}{scelte['cmyk_' + r.chiave_hex] ? ' · CMYK ' + scelte['cmyk_' + r.chiave_hex].replaceAll(',', '/') : ''}</span>
+              <span class="aiuto">{t.opz_personalizzato} · {coloreAttuale(r)}{scelte['cmyk_' + r.chiave_hex] ? ' · CMYK ' + scelte['cmyk_' + r.chiave_hex].replaceAll(',', '/') : ''}</span>
             {/if}
           {:else if r.tipo === 'font'}
             {@render etichettaDi(r, true, r.etichetta)}
             <select id={'o-' + r.chiave} bind:value={scelte[r.chiave]}>
               {#if scelte[r.chiave] && !installato(scelte[r.chiave])}
-                <option value={scelte[r.chiave]}>{scelte[r.chiave]} (non installato)</option>
+                <option value={scelte[r.chiave]}>{t.opz_non_installato.replace('{nome}', scelte[r.chiave])}</option>
               {/if}
               {#each r.consigliati ?? [] as [gruppo, famiglie] (gruppo)}
                 {@const presenti = famiglie.filter(installato)}
@@ -415,13 +418,13 @@
                   </optgroup>
                 {/if}
               {/each}
-              <optgroup label="Tutti i caratteri installati">
+              <optgroup label={t.opz_tutti_caratteri}>
                 {#each Object.keys(caratteri) as f (f)}<option value={f}>{f}</option>{/each}
               </optgroup>
             </select>
-            <p class="campione" style={campione(r)}>{scelte.titolo?.trim() || 'Il titolo del libro'}</p>
+            <p class="campione" style={campione(r)}>{scelte.titolo?.trim() || t.opz_campione}</p>
             {#if scelte[r.chiave] && !installato(scelte[r.chiave])}
-              <span class="aiuto">Questo carattere non è sul Mac: la copertina userà un sostituto finché non lo installi.</span>
+              <span class="aiuto">{t.opz_carattere_manca}</span>
             {/if}
           {:else if r.tipo === 'peso'}
             {@render etichettaDi(r, true, r.etichetta)}
@@ -436,12 +439,12 @@
           {:else}
             {@render etichettaDi(r, true, r.etichetta)}
             {#if r.tipo === 'popup' && r.famiglie}
-              <select id={'o-' + r.chiave} aria-label={r.etichetta_famiglia ?? 'Famiglia'} value={famigliaDi(r)}
+              <select id={'o-' + r.chiave} aria-label={r.etichetta_famiglia ?? t.opz_famiglia} value={famigliaDi(r)}
                 onchange={(e) => cambiaFamiglia(r, e.currentTarget.value)}>
                 {#each r.famiglie as [k, nome] (k)}<option value={k}>{nome}</option>{/each}
               </select>
               {#if variantiDi(r).length > 1}
-                <select aria-label={r.etichetta_variante ?? 'Variante'} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
+                <select aria-label={r.etichetta_variante ?? t.opz_variante} bind:value={scelte[r.chiave]} use:voceIntera={[r.chiave ?? '', scelte[r.chiave ?? '']]}>
                   {#each variantiDi(r) as [valore, nome] (valore)}<option value={valore}>{nome}</option>{/each}
                 </select>
                 {#if tagliate[r.chiave ?? '']}<span class="aiuto">{tagliate[r.chiave ?? '']}</span>{/if}

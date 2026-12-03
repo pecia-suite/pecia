@@ -64,6 +64,9 @@
 
 ## Regole
 
+- «Seleziona» per i file della libreria («Seleziona un file»); «Scegli» per le opzioni e le finestre del Mac.
+- Niente prima persona di Pecia («Ho trovato…», «Non riesco…»): si dice lo stato («Trovato nei Download: …», «Il file non si apre…»). Gli errori: cosa è successo, poi cosa fare.
+- Numeri e unità uniti da uno spazio che non va a capo: «140 × 210 mm», «≈ 360 MB», «5 min».
 - Un'azione si chiama sempre nello stesso modo, nei pulsanti, nei menu, nei suggerimenti e nelle domande di conferma («Rimuovi dalla libreria» nel pulsante e «Rimuovere…?» nella domanda).
 - I nomi degli strumenti sono sostantivi; i pulsanti verbi.
 - L'inglese usa gli stessi concetti, non la traduzione parola per parola.

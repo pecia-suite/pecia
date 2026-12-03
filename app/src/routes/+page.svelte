@@ -672,7 +672,7 @@
       const stato = $state.snapshot(statoAttuale) as StatoLavoro;
       const r = await invoke<{ cartella: string; progetto: string; file: number; byte: number }>('raccogli_file', { progetto, stato, destinazione: dest });
       avviso = '';
-      const mb = r.byte < 1e6 ? `${Math.max(1, Math.round(r.byte / 1e3))} KB` : `${(r.byte / 1e6).toLocaleString(imp.lingua || undefined, { maximumFractionDigits: 1 })} MB`;
+      const mb = r.byte < 1e6 ? `${Math.max(1, Math.round(r.byte / 1e3))}\u00a0KB` : `${(r.byte / 1e6).toLocaleString(imp.lingua || undefined, { maximumFractionDigits: 1 })}\u00a0MB`;
       const testo = t.raccogli_fatto.replace('{n}', String(r.file)).replace('{mb}', mb).replace('{cartella}', r.cartella.split('/').pop() ?? '');
       if (await chiedi(testo, { title: t.raccogli_titolo, kind: 'info', okLabel: t.raccogli_mostra, cancelLabel: t.chiudi })) revealItemInDir(r.progetto);
     } catch (e) {
@@ -1357,9 +1357,9 @@
         <p class="errore">{errore}</p>
         <button class="indietro" onclick={() => aperto && apri(aperto)}><Icona nome="riprova" />{t.riprova}</button>
       {:else if spec && aperto.id === 'scheda'}
-        <Opzioni {spec} bind:scelte={scheda} />
+        <Opzioni {t} {spec} bind:scelte={scheda} />
       {:else if spec}
-        <Opzioni {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} avanzamento={lavoroNelPannello ? pannelloAvanzamento : undefined} />
+        <Opzioni {t} {spec} libreria={[...fissati, ...libreria]} escludi={scelto ?? ''} colore={dalVivo ? legameColore : undefined} bind:scelte pulsanteAttivo={(!!scelto || !!spec.senza_file) && !inLavoro} onavvia={avvia} avanzamento={lavoroNelPannello ? pannelloAvanzamento : undefined} />
         {#if !scelto && !spec.senza_file}<p class="aiuto">{t.scegli_un_file}</p>{:else if !scelto}<p class="aiuto">{t.senza_file_aiuto}</p>{/if}
       {/if}
     {:else}

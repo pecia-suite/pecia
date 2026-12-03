@@ -7,6 +7,7 @@
 *Sessione in autonomia secondo `docs/09_PASSI_AUTONOMI.md`. Si aggiorna dopo ogni passo.*
 
 - ✅ **Passo 1, pannello degli strumenti**: schede dei Componenti con meno parole (via la prima persona: «Trovato nei Download: …», «Rete interrotta · ripresa automatica»); nelle Impostazioni le spiegazioni di salvataggio automatico, cartella personale e «Scarica dal browser» stanno nel «?»; la riga «Scegli un file…» sopra gli strumenti compare solo se non c'è un file scelto; l'errore di Modifica copertina è più corto e dice cosa fare. Provato nell'app vera (Impostazioni, Componenti, Gabarit, Pulisci); prove automatiche passate
+- ✅ **Passo 2, testi di tutta l'app**: passata su tutti i testi dell'interfaccia, italiano e inglese (sottotitoli degli strumenti corti, stati al posto delle frasi in prima persona, numeri e unità che non vanno a capo); il pannello delle opzioni e il selettore colore ora sono bilingui; anche i messaggi d'errore del nucleo non parlano più in prima persona («Il file non si trova più: …»). Provato nell'app in italiano e in inglese. Restano in italiano anche in inglese: le opzioni degli strumenti (sono negli script) e i messaggi d'errore del nucleo
 
 ## Adesso
 

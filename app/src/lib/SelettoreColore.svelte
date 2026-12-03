@@ -18,12 +18,14 @@
   // HEX, profilo di stampa, avviso se il colore non si stampa o se c'è troppo inchiostro, contagocce.
   // Mentre si trascina chiama `onanteprima` (l'anteprima si ritocca all'istante); quando si lascia, `onscelta`.
   import { untrack } from 'svelte';
+  import type { Testi } from './testi';
   import {
     aCmyk, aHex, aHsb, aLab, daCmyk, daHex, daHsb, daLab, deltaE, limitaInchiostro, tondo,
     type CMYK, type RGB,
   } from './colore';
 
   let {
+    t,
     valore,
     cmyk: cmykIniziale = '',
     profilo = 'patinata',
@@ -33,6 +35,7 @@
     oncontagocce,
     onprofilo,
   }: {
+    t: Testi;
     valore: string;
     cmyk?: string;
     profilo?: string;
@@ -215,8 +218,8 @@
     style:background-color={aHex(daHsb(tinta, 100, 100))}
     role="slider"
     tabindex="0"
-    aria-label="Saturazione e luminosità"
-    aria-valuetext={`saturazione ${Math.round(hsb[1])}%, luminosità ${Math.round(hsb[2])}%`}
+    aria-label={t.col_sl}
+    aria-valuetext={t.col_sl_valore.replace('{s}', String(Math.round(hsb[1]))).replace('{l}', String(Math.round(hsb[2])))}
     aria-valuenow={Math.round(hsb[1])}
     onpointerdown={giuQuadrato}
     onpointermove={(e) => quadrato?.hasPointerCapture(e.pointerId) && trascinaQuadrato(e)}
@@ -229,27 +232,27 @@
   <input
     class="binario tonalita"
     type="range" min="0" max="360" step="1"
-    aria-label="Tonalità"
+    aria-label={t.col_tonalita}
     value={tinta}
     oninput={(e) => { tinta = +e.currentTarget.value; daRgb(daHsb(tinta, Math.max(hsb[1], 1), Math.max(hsb[2], 1)), true); }}
     onchange={conferma}
   />
 
   <div class="confronto">
-    <span class="campione" style:background={prima} title={`Prima: ${prima}`}></span>
-    <span class="campione" style:background={hex} title={`Ora: ${hex}`}></span>
+    <span class="campione" style:background={prima} title={t.col_prima.replace('{hex}', prima)}></span>
+    <span class="campione" style:background={hex} title={t.col_ora.replace('{hex}', hex)}></span>
     <input class="hex" type="text" spellcheck="false" aria-label="HEX" bind:value={campoHex}
       onkeydown={(e) => e.key === 'Enter' && scriviHex()} onblur={scriviHex} />
     {#if oncontagocce}
       <button class="contagocce" class:attivo={contagocceAttivo} onclick={prendiColore}
-        title="Prendi un colore dall’anteprima" aria-label="Contagocce">
+        title={t.col_contagocce_aiuto} aria-label={t.col_contagocce}>
         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10.6 1.6a2 2 0 0 1 2.8 2.8l-1.7 1.7.7.7-1.1 1.1-.7-.7-5.2 5.2H3.3v-2.1L8.5 5.1l-.7-.7 1.1-1.1.7.7z" fill="currentColor"/></svg>
       </button>
     {/if}
   </div>
-  {#if contagocceAttivo}<p class="aiuto">Clicca sull’anteprima al centro per prendere un colore (Esc per annullare).</p>{/if}
+  {#if contagocceAttivo}<p class="aiuto">{t.col_contagocce_clic}</p>{/if}
 
-  <div class="modi" role="tablist" aria-label="Modello di colore">
+  <div class="modi" role="tablist" aria-label={t.col_modello}>
     {#each ['RGB', 'HSB', 'CMYK', 'Lab'] as m (m)}
       <button role="tab" aria-selected={modo === m} class:attivo={modo === m} onclick={() => (modo = m as Modo)}>{m}</button>
     {/each}
@@ -262,39 +265,40 @@
         aria-label={c.nome} disabled={modo === 'CMYK' && !tab}
         oninput={(e) => c.imposta(+e.currentTarget.value, true)}
         onchange={conferma} />
-      <input class="numero" type="number" min={c.min} max={c.max} value={Math.round(c.v)} aria-label={`${c.nome} (numero)`}
+      <input class="numero" type="number" min={c.min} max={c.max} value={Math.round(c.v)} aria-label={t.col_numero.replace('{nome}', c.nome)}
         disabled={modo === 'CMYK' && !tab}
         onchange={(e) => c.imposta(+e.currentTarget.value, false)} />
       <span class="unita">{c.unita}</span>
     </div>
   {/each}
 
-  <label class="etichetta" for="profilo-cmyk">Profilo di stampa (CMYK)</label>
+  <label class="etichetta" for="profilo-cmyk">{t.col_profilo}</label>
   <select id="profilo-cmyk" value={profilo} onchange={(e) => onprofilo?.(e.currentTarget.value)}>
-    <option value="patinata">Carta patinata · FOGRA39</option>
-    <option value="usomano">Carta uso mano · FOGRA47</option>
+    <option value="patinata">{t.col_patinata}</option>
+    <option value="usomano">{t.col_usomano}</option>
   </select>
   {#if erroreTab}
     <p class="errore">{erroreTab}</p>
   {:else if cmyk}
     <p class="aiuto">
-      In stampa: C{Math.round(cmyk[0])} M{Math.round(cmyk[1])} Y{Math.round(cmyk[2])} K{Math.round(cmyk[3])}
-      {#if !cmykScritto && inchiostro > massimo}· inchiostro {inchiostro}% ridotto al {massimo}% dello stampatore
-      {:else}· inchiostro {Math.round(cmyk.reduce((a, b) => a + b, 0))}%{/if}
+      {t.col_in_stampa.replace('{cmyk}', `C${Math.round(cmyk[0])} M${Math.round(cmyk[1])} Y${Math.round(cmyk[2])} K${Math.round(cmyk[3])}`)}
+      · {!cmykScritto && inchiostro > massimo
+        ? t.col_ridotto.replace('{n}', String(inchiostro)).replace('{max}', String(massimo))
+        : t.col_inchiostro.replace('{n}', String(Math.round(cmyk.reduce((a, b) => a + b, 0))))}
     </p>
     {#if cmykScritto && inchiostro > massimo}
-      <p class="avviso">Troppo inchiostro: {inchiostro}%, lo stampatore accetta al massimo il {massimo}%.</p>
+      <p class="avviso">{t.col_troppo.replace('{n}', String(inchiostro)).replace('{max}', String(massimo))}</p>
     {/if}
     {#if stampato && scarto > 6}
       <div class="fuori">
         <span class="campione" style:background={hex}></span>
         <span class="campione" style:background={aHex(stampato)}></span>
-        <span class="aiuto">Fuori gamma: in stampa viene più così.</span>
-        <button class="gettone" onclick={usaStampabile}>Usa questo</button>
+        <span class="aiuto">{t.col_fuori}</span>
+        <button class="gettone" onclick={usaStampabile}>{t.col_usa}</button>
       </div>
     {/if}
   {:else}
-    <p class="aiuto">Preparo i colori di stampa…</p>
+    <p class="aiuto">{t.col_preparo}</p>
   {/if}
 </div>
 

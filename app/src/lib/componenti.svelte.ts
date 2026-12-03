@@ -125,6 +125,6 @@ export const componenti = new Componenti();
 
 /** «359 MB», «1,2 GB» */
 export function mb(byte: number, lingua: string): string {
-  if (byte >= 1e9) return (byte / 1e9).toLocaleString(lingua, { maximumFractionDigits: 1 }) + ' GB';
-  return Math.max(0, Math.round(byte / 1e6)).toLocaleString(lingua) + ' MB';
+  if (byte >= 1e9) return (byte / 1e9).toLocaleString(lingua, { maximumFractionDigits: 1 }) + '\u00a0GB';
+  return Math.max(0, Math.round(byte / 1e6)).toLocaleString(lingua) + '\u00a0MB';
 }

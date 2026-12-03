@@ -10,6 +10,8 @@ TESTI = Path(__file__).resolve().parent.parent / "app/src/lib/testi.ts"
 SCARTATI = [
     r"\bTogli\b", r"\bIn lavorazione\b", r"per attivare il pulsante",
     r"\bWorking…", r"to enable the button",
+    # niente prima persona di Pecia dove basta lo stato (piano interfaccia §1)
+    r"\bHo (trovato|copiato|preso)\b", r"\briprendo\b", r"\bI (found|copied|took|will)\b",
 ]
 
 testo = TESTI.read_text(encoding="utf-8")
