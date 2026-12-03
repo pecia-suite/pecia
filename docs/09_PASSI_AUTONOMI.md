@@ -1,65 +1,99 @@
-# Sessione in autonomia · Rinnovo dell'interfaccia, passo 1: fondamenta
+# Sessione in autonomia · La notte del 3 dicembre 2026
 
-*Scritto il 02/12/2026 per una sessione di circa un'ora senza il curatore. Il piano completo è in `docs/11_PIANO_INTERFACCIA.md`; questa sessione ne fa il passo 1 (fondamenta), senza le scelte di gusto ancora aperte. Se questo file e `STATO.md` dicono cose diverse, vale `STATO.md`. (Il piano autonomo di prima, passi 6–8 della 0.3, è nella cronologia di git.)* **Fatto il 02/12/2026** (vedi `STATO.md`).
+*Scritto il 03/12/2026 per una sessione lunga, tutta la notte, senza il curatore. Si fanno quanti più passi possibile, in ordine, finché la sessione lo permette. Se questo file e `STATO.md` dicono cose diverse, vale `STATO.md`. Il piano autonomo di prima (rinnovo dell'interfaccia, passo 1) è fatto ed è nella cronologia di git.*
+
+**Lo spirito.** Domattina il curatore deve trovare Pecia **riconoscibile**, ma con tante cose fatte, provate e da rifinire solo con il suo parere: un'evoluzione, non una rivoluzione. Meglio dieci passi piccoli finiti e provati che uno grande a metà.
 
 ## 0. Subito, mentre il curatore è ancora davanti al Mac: tutti i permessi in anticipo
 
-Prima di qualsiasi lavoro, fai **una volta ciascuna** tutte le operazioni che più avanti potrebbero chiedere un permesso, così il curatore risponde adesso e poi la sessione non si ferma. Digli in una riga che cosa sta per comparire e che può rispondere «Sì, non chiedere più» per i comandi del progetto.
+Prima di qualsiasi lavoro, fai **una volta ciascuna** le operazioni che più avanti potrebbero chiedere un permesso, così il curatore risponde adesso e la notte non si ferma. Digli in una riga cosa sta per comparire e che per i comandi del progetto può rispondere «Sì, non chiedere più».
 
-1. **Mac sveglio** per tutta la sessione (`request_keep_awake`).
-2. **Comandare Pecia**: `request_access` per `io.github.pecia-suite.pecia`. Se non arriva, fai tutto il resto e scrivi in `STATO.md` cosa non hai potuto provare nell'app.
-3. **Rete per lo sviluppo**: in `app/`, `npm install --save-dev lucide-static` (le icone, licenza ISC; serve una volta sola per copiarle nel progetto).
-4. **Le prove**: `prove/prova_tutto.sh` (passa già oggi: è il punto di partenza; lancialo in background, ci mette qualche minuto).
-5. **Costruire l'app**: in `app/`, `npm run tauri build -- --debug --bundles app` (in background), poi `open -n app/src-tauri/target/debug/bundle/macos/Pecia.app` e chiudila con `osascript -e 'quit app "Pecia"'`.
-6. **File di prova fuori dal repository**: crea e cestina una cartella vuota `~/Progetti/Pecia-prova` (`mkdir`, poi `/usr/bin/trash`); leggi `~/Library/Application Support/Pecia/` (lì ci sono le impostazioni da salvare prima della prova e rimettere alla fine).
-7. **GitHub**: `git push --dry-run` per scoprire subito se servono credenziali.
+1. **Mac sveglio** per tutta la sessione: `request_keep_awake` (tool `mcp__ccd_host__request_keep_awake`, da caricare con ToolSearch).
+2. **Comandare Pecia**: `request_access` per `io.github.pecia-suite.pecia` (vedi la memoria «Provare Pecia.app dal desktop»).
+3. **Le prove**: `prove/prova_tutto.sh`, in background (è il punto di partenza: deve passare).
+4. **Costruire l'app**: in `app/`, `npm run tauri build -- --debug --bundles app`, poi `open -n app/src-tauri/target/debug/bundle/macos/Pecia.app` e chiudila con `pkill -f "bundle/macos/Pecia.app"`.
+5. **File di prova fuori dal repository**: crea e cestina `~/Progetti/Pecia-prova` (`mkdir`, poi `/usr/bin/trash`); copia `~/Library/Application Support/Pecia/{impostazioni,libreria}.json` nella cartella provvisoria della sessione (si rimettono a fine notte).
+6. **Strumenti di misura**: `du -sh` sul pacchetto, `npx vite build` in `app/` (peso dell'interfaccia).
+7. **GitHub**: `git push --dry-run`.
+8. **Un aiutante** (Agent con modello economico) che risponde «ok»: così il permesso di avviarne è chiesto adesso.
 
-Il **modo dei permessi** lo sceglie il curatore (non cambiarlo tu). Quando i sette punti sono passati, digli che può andare.
+Il **modo dei permessi** lo sceglie il curatore: non cambiarlo. Quando tutto è passato, digli che può andare a dormire.
 
-## Regole per questa sessione
+## Regole per tutta la notte
 
-- **Niente domande al curatore.** Le scelte tecniche con un'opzione standard le fai tu e le scrivi in `docs/07_DECISIONI.md`. Per le scelte di gusto prendi la più neutra e segnala «da confermare» in `STATO.md`.
-- **Non cambiare i nomi segnati ★** nel glossario di `docs/11_PIANO_INTERFACCIA.md` (Crea pacchetto, Fissati, Verifica PDF, nomi degli strumenti…): restano quelli di oggi finché il curatore non risponde.
-- **Non toccare** gli script in `strumenti/`, il formato del progetto e le scorciatoie (sono passi successivi).
-- Dopo **ogni** sottopasso: `prove/prova_tutto.sh` passa, `STATO.md` aggiornato, commit e invio a `pecia-suite/pecia` dopo `git status` (nessun dato di clienti).
-- Se un sottopasso si blocca: annulla le sue modifiche, scrivi in `STATO.md` cosa non va e passa al successivo.
-- Tipografia curata: è un'app per chi fa tipografia. Stesso linguaggio dei Componenti e dell'avanzamento (accento, grigi, cifre tabellari).
+- **Niente domande.** Le scelte tecniche le fai tu e le scrivi in `docs/07_DECISIONI.md`. Per le scelte di gusto prendi la più neutra e standard e scrivila tra i «da confermare» di `STATO.md`.
+- **Non cambiare i nomi segnati ★** nel glossario (`docs/12_GLOSSARIO.md`): restano quelli di oggi finché il curatore non risponde.
+- **Non toccare**: dati di clienti (mai), il formato `.pecia` oltre a campi in più compatibili (nessuna versione 3), le impostazioni vere del curatore (solo copia e ripristino), le operazioni che cambiano il repository su GitHub (impostazioni, release, cancellazioni, cronologia).
+- **Gli script in `strumenti/`** si possono toccare solo nei passi che lo dicono, e sempre con la prova prima/dopo sui file di `esempi/` (stessi risultati).
+- **Dopo ogni passo** (anche a metà di un passo grande, appena c'è un pezzo che funziona): `prove/prova_tutto.sh` passa; prova nell'app vera dove il passo cambia l'interfaccia (ricostruisci, guarda, clicca); `STATO.md` aggiornato; commit e invio a `pecia-suite/pecia` dopo `git status`.
+- **Se un passo si blocca** (più di un'ora senza venirne a capo, o le prove non tornano): annulla le sue modifiche con git, scrivi in `STATO.md` cosa non va e passa al successivo.
+- **Contesto lungo**: appena un passo è chiuso e inviato, sei libero di continuare; `STATO.md` deve sempre permettere di ripartire da zero se la sessione si ferma.
+- **Aiutanti economici** per i lavori meccanici grandi (tradurre i testi in inglese, cercare nei file, aggiornare elenchi): Agent con modello `haiku` o `sonnet`. Il giudizio (gusto, gerarchia, cosa togliere) resta a te.
+- **Qualità**: tipografia curata, stile Lightroom (libreria a sinistra, anteprima al centro, strumenti a destra), messaggi d'errore in italiano semplice con cosa fare, valori predefiniti neutri. Regole dei testi in `docs/11_PIANO_INTERFACCIA.md` §1.
 
-## 1. Glossario (circa 10 minuti)
+## I passi, in ordine
 
-- Crea `docs/12_GLOSSARIO.md`: tabella italiano · inglese · termini da non usare · stato (`confermato` oppure `★ da confermare`). Parti dalla tabella del piano, poi passa `app/src/lib/testi.ts` e aggiungi i termini che mancano (libreria, anteprima, rapporto, cartella, componente, abbondanza, dorso, formato…).
-- Applica in `testi.ts`, in italiano e inglese, **solo** i cambi non segnati ★: «Togli dalla libreria» → «Rimuovi dalla libreria», «Togli» dei componenti → «Disinstalla», «In lavorazione…» → «In corso», «Scegli un file nella libreria per attivare il pulsante» → «Seleziona un file». Le domande e gli avvisi che usano questi verbi si allineano.
-- Aggiungi il file all'elenco in `docs/00_LEGGIMI.md`.
+Prima quelli che si gestiscono bene da soli, poi quelli più delicati. Stime indicative.
 
-## 2. Icone (circa 20 minuti)
+### 1. Pannello degli strumenti (piano interfaccia, passo 2) · ~1 ora
+- Etichette corte, aiuti dei campi nel «?» (già quasi tutto), sezioni con titolo, una colonna, righe che compaiono solo quando servono.
+- Impostazioni e Componenti con meno parole (niente prima persona di Pecia dove basta lo stato: «Trovato nei Download», «Ripresa automatica»).
+- Prova nell'app: Pulisci, Gabarit, Crea copertina, Impostazioni › Componenti.
 
-- `app/src/lib/Icona.svelte`: `<Icona nome="…" />`, SVG 16 px, tratto 1,5, `currentColor`, `aria-hidden`. Dentro **solo le icone usate**, copiate da `node_modules/lucide-static/icons/` (cambiare set dopo vorrà dire cambiare un file solo). Aggiungi Lucide (ISC) a `CREDITI.md`, in una sezione «Interfaccia».
-- Pulsanti a icona, ognuno con `title` e `aria-label` (nome del comando; con la scorciatoia dove esiste già nei menu, per esempio «Aggiungi file… ⇧⌘O»):
-  - libreria: nuova cartella, rimuovi (×), puntina (al posto dell'SVG fatto a mano), azioni (…);
-  - «Aggiungi file…» e «Aggiungi cartella…» in fondo: **icona più testo** (sono le azioni principali per chi comincia; da confermare);
-  - pannello: «‹ Strumenti» diventa icona ‹ più «Strumenti»; «Riprova» con icona;
-  - risultato: «Mostra nel Finder» icona più testo;
-  - barra in alto: impostazioni (ingranaggio).
-- Tutto il resto resta com'è. Nessun pulsante che avvia un lavoro diventa solo icona.
+### 2. Testi di tutta l'app (piano interfaccia, passo 3, parte dell'interfaccia) · ~1 ora
+- Passata completa su `app/src/lib/testi.ts`, italiano e inglese, con le regole del §1 e il glossario: un termine per ogni cosa, stessa azione = stesso verbo, unità scritte sempre nello stesso modo («140 × 210 mm», spazio fine dove serve), errori «cosa è successo + cosa fare».
+- Le parole fisse in italiano dentro i componenti (per esempio «Aiuto: …» in `Opzioni.svelte`) passano in `testi.ts` e diventano bilingui.
+- Aggiorna il glossario con i termini nuovi (stato «confermato» solo se non sono nomi; i nomi nuovi ★).
+- `prove/prova_glossario.py` deve passare.
 
-## 3. Il «?» con la didascalia (circa 20 minuti)
+### 3. Coerenza visiva, gerarchia, UX · ~1–2 ore
+- Un giro su tutta l'interfaccia con gli occhi di un grafico editoriale: gerarchia dei titoli (libreria, anteprima, pannello), spaziature su una scala sola, allineamenti, grigi e accento usati sempre con lo stesso significato, stati vuoti, errori e «in corso» uguali ovunque, focus da tastiera visibile, cifre tabellari dove ci sono numeri.
+- Variabili CSS: ogni colore e misura ripetuti diventano una variabile in `app.css` (togli i colori scritti a mano, come quelli dei pallini delle operazioni, se c'è già un'equivalente).
+- Le righe delle operazioni sotto i file: triangolino per chiuderle se un file ne ha più di tre (scelta neutra, da confermare).
+- Niente cambi di disposizione generale. Ogni scelta di gusto nuova va tra i «da confermare» con un'immagine o una descrizione chiara.
+- Prima e dopo: fai screenshot delle schermate principali prima di cominciare e alla fine, salvali in `prove/uscite/notte/` (cartella già ignorata? controlla `.gitignore`; se no, salvali nella cartella provvisoria e descrivili in `STATO.md`).
 
-- `app/src/lib/Aiuto.svelte` come nel piano (§3): cerchio grigio 14 px dopo l'etichetta; clic → piccola didascalia accanto (massimo 280 px, freccia verso il «?», fondo dei menu); si chiude con clic fuori, Esc o un altro clic sul «?»; una sola aperta alla volta; Tab e Spazio; `role="tooltip"` e `aria-describedby`.
-- In `Opzioni.svelte`: l'`aiuto` delle righe va nel «?» accanto all'etichetta, **salvo** le righe con `aiuto_visibile: true` (nessuna per ora: il campo si legge ma gli script non lo mandano ancora) e salvo le righe `info`. Gli avvisi calcolati dall'interfaccia (carattere mancante, nome lungo del menu, colore scelto) restano visibili come oggi.
-- Il testo d'introduzione dello strumento (`spec.testo`) va nel «?» accanto al titolo del pannello.
-- Nell'elenco degli strumenti i sottotitoli restano (sono già brevi).
-- Prova nel codice (svelte-check) e nell'app (sotto).
+### 4. Scorciatoie (piano interfaccia, passo 4) · ~1–2 ore
+- Quelle della tabella del §5 del piano, nei menu del Mac (costruiti nel nucleo) e nei suggerimenti dei pulsanti a icona. Escludi Annulla/Ripeti (arrivano con la Storia) e le voci di strumenti ★ ancora senza nome definitivo.
+- Le frecce ↑/↓ nella libreria, Esc per chiudere lo strumento, ⌘↩ per avviarlo, ⌘R Mostra nel Finder, ⌘I Scheda del libro.
+- Impostazioni › **Scorciatoie** personalizzabili: solo se le scorciatoie di base sono finite, provate e inviate; altrimenti scrivi in `STATO.md` dove sei arrivato.
 
-## 4. Prova nell'app vera e chiusura (circa 10 minuti)
+### 5. Struttura del progetto, passo 3, secondo pezzo · ~1–2 ore
+- **Rifare non sovrascrive**: prima di rifare un'operazione, le sue uscite di prima vanno in «Versioni precedenti» dentro la sua cartella (come fa già Modifica copertina con `conserva_versioni`, allargato a tutti i file d'uscita).
+- **Occhio** per spegnere un'operazione (campo in più nei risultati, compatibile con la versione 2).
+- **«Aggiorna tutto»**: in cima alla libreria, rifà solo le operazioni accese e «da rifare», una alla volta, con l'avanzamento di sempre.
+- Prova automatica nel nucleo per «Versioni precedenti»; prova nell'app per occhio e Aggiorna tutto.
 
-- Ricostruisci Pecia.app. Salva `impostazioni.json`, `libreria.json` (e `recenti.json` se c'è) di `~/Library/Application Support/Pecia/`; metti una copia di `esempi/libro_esempio.pdf` e `copertina_esempio.pdf` con un `Prova.pecia` scritto a mano in `~/Progetti/Pecia-prova`, mettilo in `recenti.json` e aprilo da File › Apri recenti (vedi la memoria «Provare Pecia.app dal desktop»: dal fondo funzionano clic, menu e scrittura nei campi dopo un clic; non funzionano menu a tendina e finestre Apri/Salva).
-- Da guardare: icone nella libreria e nel pannello, nomi al passaggio (`title`, se non si vede nello screenshot controlla con `app_ax_find`); Gabarit e Crea copertina con i «?»: clic → didascalia, Esc → si chiude, clic fuori → si chiude; testi nuovi («Rimuovi dalla libreria», «In corso»).
-- Alla fine: impostazioni rimesse com'erano, cartella di prova nel Cestino (`/usr/bin/trash`), `app_release`.
-- `STATO.md`: cosa è fatto, cosa provare per il curatore (passi concreti), cosa non provato, «da confermare» (icona più testo per Aggiungi, aspetto del «?» e della didascalia, scelta di Lucide), prossimo passo (struttura, passo 2: fonti con ruolo) e modello consigliato. Commit e invio.
+### 6. Velocità · ~1 ora
+- Misura prima di cambiare: tempo di avvio dell'app, apertura di un progetto, cambio di file nella libreria, comparsa delle anteprime. Scrivi i numeri in `STATO.md`.
+- Poi togli i lavori inutili: anteprime rifatte quando non serve (cache per percorso e data del file), letture ripetute del disco, effetti di Svelte che girano troppo spesso, comandi del nucleo che bloccano.
+- Rimisura e scrivi il prima e dopo.
 
-## Non fare in questa sessione
+### 7. Pulizia del codice · ~1–2 ore
+- `app/src/routes/+page.svelte` (circa 2000 righe): dividi in componenti con un compito ciascuno (barra in alto, anteprima, pannello degli strumenti, impostazioni, domande), senza cambiare il comportamento.
+- `app/src-tauri/src/lib.rs` (circa 3500 righe): dividi in moduli (strumenti ed esecuzione, progetto e sessione, libreria e ruoli, menu, impostazioni), prove comprese.
+- Codice morto (per esempio l'avviso «function `esegui` is never used» fuori dalle prove), duplicazioni, commenti superati. Nessun cambio di comportamento: le prove devono passare identiche.
+- Un pezzo per volta, prove e invio dopo ogni pezzo.
 
-- Rinominare gli strumenti o i comandi segnati ★.
-- Scorciatoie nuove o Impostazioni › Scorciatoie (passo 4 del piano).
-- La passata completa sui testi (passo 3 del piano) e i testi delle opzioni dentro gli script.
-- Il passo 2 della struttura (fonti con ruolo).
+### 8. Dimagrimento, seconda sessione · ~1 ora
+- Misura: pacchetto debug e definitivo (`prove/prova_pacchetto.sh` scrive il peso della versione definitiva, oggi 94 MB), interfaccia compilata, Python incluso (`app/python/`).
+- Cerca ancora parti mai usate in `app/python/dimagrisci.sh` (moduli delle librerie che nessuno script importa: verificalo cercando gli import e facendo girare tutte le prove), dipendenze npm inutili, asset non usati in `app/static/`.
+- Obiettivo: scendere sensibilmente sotto i 94 MB senza togliere nulla che serva; ideale 50 MB (vedi `docs/03_ARCHITETTURA.md`). Scrivi prima e dopo in `STATO.md` e in `03_ARCHITETTURA.md`.
+
+### 9. Se resta tempo
+- Testi delle opzioni negli script (etichette e aiuti più corti, glossario), uno script per volta, con la prova prima/dopo sui risultati.
+- Le **versioni** delle fonti (v1, v2: trascinare la nuova versione sul ruolo), solo se i passi 1–8 sono chiusi.
+- Nessuna funzione nuova fuori dalla roadmap: le idee vanno in «Dopo la 1.0» di `docs/02_ROADMAP.md`.
+
+## Alla fine della notte (anche se la sessione sta per finire: fallo per tempo)
+
+- Impostazioni del curatore rimesse com'erano, `~/Progetti/Pecia-prova` nel Cestino, `app_release`.
+- Pecia.app ricostruita con tutto il lavoro della notte, così domattina il curatore la apre e prova.
+- In cima a `STATO.md` un **rapporto della notte** breve, scritto per chi non legge codice:
+  1. cosa è fatto, passo per passo, in termini di risultato;
+  2. **cosa provare domattina**, in un elenco unico di passi concreti («apri l'app, …: deve comparire …»), dal più importante;
+  3. **da confermare (gusto)**, in un elenco unico, ognuno rispondibile con «sì», «no» o un'alternativa;
+  4. cosa non è stato provato e perché; cosa si è bloccato;
+  5. i numeri: peso, tempi, righe di codice prima e dopo;
+  6. prossimo passo e modello consigliato.
+- Ultimo commit e invio.
