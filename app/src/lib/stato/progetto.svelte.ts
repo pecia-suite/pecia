@@ -2,7 +2,8 @@
 // Senza progetto la finestra è «Senza titolo».
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { open as scegliFile, save as scegliDove, ask as chiedi } from '@tauri-apps/plugin-dialog';
+import { open as scegliFile, save as scegliDove } from '@tauri-apps/plugin-dialog';
+import { conferma } from './conferma.svelte';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 import { type Voce, conGenitori, ordina } from '../Libreria.svelte';
 import { VUOTO, type StatoLavoro, chiaveEsito, pulita, firmaDi, cartellaDi } from '../comune';
@@ -10,6 +11,12 @@ import { impostazioni } from './impostazioni.svelte';
 import { strumenti } from './strumenti.svelte';
 import { operazioni } from './operazioni.svelte';
 import { menu } from './menu.svelte';
+
+/** «Un file non si trova» o «3 file non si trovano»: la frase giusta per il numero. */
+function quanti(n: number, chiave: 'fissati_mancanti' | 'libreria_mancanti' | 'progetto_mancanti' | 'ruoli_incerti') {
+  const t = impostazioni.t;
+  return n === 1 ? t[`${chiave}_1`] : t[chiave].replace('{n}', String(n));
+}
 
 const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt', 'idml', 'pecia'];
 
@@ -105,7 +112,7 @@ class Progetto {
       }
     }
     if (pulito) this.segnaSalvato(JSON.parse(JSON.stringify(this.statoAttuale)));
-    if (incerti) this.avviso = impostazioni.t.ruoli_incerti.replace('{n}', String(incerti));
+    if (incerti) this.avviso = quanti(incerti, 'ruoli_incerti');
   }
   /** la scheda con le pagine lette dall'interno, se non le hai scritte tu */
   piena = (s: Record<string, string>): Record<string, string> => {
@@ -153,7 +160,21 @@ class Progetto {
     const r = await scegliFile({ directory: true, multiple: false });
     if (typeof r === 'string') await this.aggiungi([r]);
   };
-  togli = (p: string) => {
+  /** Toglie un file dalla libreria (non dal disco). Se ha operazioni, prima chiede: escono dal progetto e non si
+   *  recuperano con ⌘Z. */
+  togli = async (p: string) => {
+    const n = operazioni.perFile[p]?.length ?? 0;
+    if (n) {
+      const t = impostazioni.t;
+      const nome = p.split('/').pop() ?? p;
+      const si = await conferma.chiedi({
+        titolo: t.rimuovi_domanda.replace('{nome}', nome),
+        testo: t.rimuovi_aiuto.replace('{n}', String(n)),
+        si: t.menu.rimuovi,
+        no: t.annulla,
+      });
+      if (!si) return;
+    }
     this.libreria = this.libreria.filter((v) => v.percorso !== p);
     for (const k of Object.keys(operazioni.esiti)) if (k.startsWith(p + '\n')) delete operazioni.esiti[k];
     if (this.scelto === p) this.scelto = this.libreria[0]?.percorso ?? null;
@@ -170,7 +191,7 @@ class Progetto {
     try {
       const r = await invoke<{ fissati: string[]; mancanti: string[] }>('leggi_fissati');
       this.fissati = voci(r.fissati);
-      if (r.mancanti.length) this.avviso = impostazioni.t.fissati_mancanti.replace('{n}', String(r.mancanti.length));
+      if (r.mancanti.length) this.avviso = quanti(r.mancanti.length, 'fissati_mancanti');
     } catch {
       // senza impostazioni non ci sono fissati
     }
@@ -212,7 +233,7 @@ class Progetto {
         }
       }
       await this.applica(l.stato);
-      if (l.mancanti) this.avviso = impostazioni.t.libreria_mancanti.replace('{n}', String(l.mancanti));
+      if (l.mancanti) this.avviso = quanti(Number(l.mancanti), 'libreria_mancanti');
     } catch {
       // senza sessione si parte da vuoto
     }
@@ -287,7 +308,7 @@ class Progetto {
       this.percorso = pr.percorso;
       this.segnaSalvato(pr.stato);
       await this.applica(pr.stato);
-      if (pr.mancanti.length) this.avviso = impostazioni.t.progetto_mancanti.replace('{n}', String(pr.mancanti.length));
+      if (pr.mancanti.length) this.avviso = quanti(pr.mancanti.length, 'progetto_mancanti');
     } catch (e) {
       this.avviso = String(e);
     }
@@ -312,7 +333,7 @@ class Progetto {
       this.avviso = '';
       const mb = r.byte < 1e6 ? `${Math.max(1, Math.round(r.byte / 1e3))} KB` : `${(r.byte / 1e6).toLocaleString(impostazioni.imp.lingua || undefined, { maximumFractionDigits: 1 })} MB`;
       const testo = t.raccogli_fatto.replace('{n}', String(r.file)).replace('{mb}', mb).replace('{cartella}', r.cartella.split('/').pop() ?? '');
-      if (await chiedi(testo, { title: t.raccogli_titolo, kind: 'info', okLabel: t.raccogli_mostra, cancelLabel: t.chiudi })) revealItemInDir(r.progetto);
+      if (await conferma.chiedi({ titolo: t.raccogli_titolo, testo, si: t.raccogli_mostra, no: t.chiudi })) revealItemInDir(r.progetto);
     } catch (e) {
       this.avviso = String(e);
     }

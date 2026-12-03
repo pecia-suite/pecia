@@ -1387,7 +1387,7 @@ def word_count(texts):
 
 
 def main(src, profile_path, outdir, scelte=None):
-    avanzamento.passo(0, 4, 'Leggo il manoscritto')
+    avanzamento.passo(0, 4, 'Lettura del manoscritto')
     profile = apply_convention(json.load(open(profile_path, encoding='utf-8')), scelte or {})
     # secondo livello di titolo (sezioni che raccolgono capitoli/articoli): se il profilo non lo
     # prevede si chiama «Titoli parte» e si comporta come «Titoli»
@@ -1472,7 +1472,7 @@ def main(src, profile_path, outdir, scelte=None):
     empties = len(paras) - len(content)
 
     # pulizia tipografica
-    avanzamento.passo(1, 4, 'Pulisco la tipografia')
+    avanzamento.passo(1, 4, 'Pulizia della tipografia')
     for p in content:
         record_highlights(p)
     for ps in notes.values():
@@ -1514,7 +1514,7 @@ def main(src, profile_path, outdir, scelte=None):
     content = joined
 
     # stili
-    avanzamento.passo(2, 4, 'Riconosco gli stili')
+    avanzamento.passo(2, 4, 'Riconoscimento degli stili')
     styled = assign_styles(content, body_size, profile, log)
     styled = merge_lines(styled, log)
 
@@ -1574,7 +1574,7 @@ def main(src, profile_path, outdir, scelte=None):
                     q.comments = []
 
     # scrittura
-    avanzamento.passo(3, 4, 'Scrivo il documento pulito')
+    avanzamento.passo(3, 4, 'Scrittura del documento pulito')
     wr = Writer(profile)
     body = ''.join(wr.paragraph(p, p.style) for p in styled)
     fn_parts = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="%s">' % WNS,

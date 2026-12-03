@@ -16,7 +16,8 @@
   /* testi: pergamena piena e due grigi caldi */
   --testo: #efe6d2;
   --testo-2: #b3ab9b;
-  --testo-3: #7f796e;
+  /* testo-3 almeno 4,5:1 su fondo, pannello e rilievo (WCAG 2.2 AA): 5,4 · 5,1 · 4,6 */
+  --testo-3: #908a7e;
 
   /* superfici sopra il resto (didascalie, schede che galleggiano) e linee più marcate */
   --alzato: #2a2a2a;
@@ -165,4 +166,10 @@ p {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* il suggerimento dentro un campo vuoto è grigio come gli aiuti: non deve sembrare un valore già scritto */
+::placeholder {
+  color: var(--testo-3);
+  opacity: 1;
 }

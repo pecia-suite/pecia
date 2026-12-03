@@ -143,7 +143,7 @@ class Operazioni {
       if (!file) continue;
       const motivo = this.perche(file, strumento, e);
       const stato: Operazione['stato'] = e.stato === 'lavoro' ? 'lavoro' : e.stato === 'errore' ? 'errore' : motivo ? 'da_rifare' : 'aggiornata';
-      (out[file] ??= []).push({ strumento, nome: e.stato === 'ok' ? e.nome : strumenti.nomeDi(strumento), stato, motivo, spenta: !!e.spenta });
+      (out[file] ??= []).push({ strumento, nome: strumenti.nomeOra(strumento, e.stato === 'ok' ? e.nome : strumento), stato, motivo, spenta: !!e.spenta });
     }
     for (const v of Object.values(out)) v.sort((a, b) => a.nome.localeCompare(b.nome));
     return out;

@@ -36,7 +36,7 @@
   <aside class="pannello strumenti">
     {#if aperto}
       <button class="indietro" title={`${t.chiudi_strumento} Esc`} onclick={strumenti.chiudi}><Icona nome="indietro" />{t.indietro}</button>
-      <h2 class="titolo-strumento">{aperto.nome}{#if spec?.testo && !carico}<Aiuto testo={spec.testo} etichetta={`${t.aiuto}: ${aperto.nome}`} />{/if}</h2>
+      <h2 class="titolo-strumento">{strumenti.nomeOra(aperto.id, aperto.nome)}{#if spec?.testo && !carico}<Aiuto testo={spec.testo} etichetta={`${t.aiuto}: ${strumenti.nomeOra(aperto.id, aperto.nome)}`} />{/if}</h2>
       {#if strumenti.componenteAperto && strumenti.componenteManca && !carico}
         <Componente id={strumenti.componenteAperto} {t} lingua={imp.lingua || linguaDiSistema()} piccola onimpostazioni={impostazioni.apriComponenti} />
       {:else if carico}

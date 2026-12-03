@@ -111,7 +111,28 @@ Impostazioni rimesse com'erano, cartella di prova nel Cestino, schermo intero ri
 
 ## Esito
 
-*Da compilare durante il giro.*
+*Compilato il 3 dicembre 2026. Prove fatte nell'app vera (versione di sviluppo), in italiano e in inglese.*
 
 | # | Problema | Gravità | Stato |
 | --- | --- | --- | --- |
+| 1 | «Rimuovi» (× e ⌘⌫) toglieva il file con tutte le sue operazioni senza chiedere | 1 | Corretto: se il file ha operazioni chiede conferma; senza operazioni resta immediato |
+| 2 | Clic destro: menu del motore web con «Ricarica», che perdeva il lavoro non salvato | 1 | Corretto: menu vero del Mac su file, cartelle, fissati e operazioni; altrove niente; nei campi resta Taglia/Copia/Incolla |
+| 3 | Esc non chiudeva le finestre di domanda del Mac se l'app era in un'altra lingua | 2 | Corretto: domande dentro l'app (Invio = sì, Esc = no) |
+| 4 | Dietro una finestra di domanda si potevano usare libreria e pannelli | 2 | Corretto: lo sfondo non risponde finché la domanda è aperta |
+| 5 | Grigio dei testi d'aiuto e dei segnaposto sotto 4,5:1; il segnaposto sembrava un valore | 2 | Corretto: grigio più chiaro (WCAG AA), segnaposto con lo stesso grigio |
+| 6 | «✓ Fatto» al centro anche quando l'operazione era da rifare | 2 | Corretto: «○ Da rifare: il file è cambiato / le scelte sono cambiate» |
+| 7 | Punto 10: triangolino solo oltre tre operazioni | 2 | Corretto: triangolino da un'operazione, aperto in partenza, stato ricordato |
+| 8 | Punto 11: al centro niente per i file senza anteprima | 2 | Corretto: tipo, peso, data e «Mostra nel Finder». Anteprima .docx in «Dopo la 1.0» |
+| 9 | Punto 12: pulsanti della riga solo col mouse | 2 | Corretto: visibili anche col fuoco da tastiera; stesse azioni col clic destro |
+| 10 | Punto 15: «Spenta» | 2 | Corretto: «Disattivata / Disattiva / Riattiva» (Disabled / Disable / Enable); prova nel glossario |
+| 11 | Nomi degli strumenti in italiano nell'app in inglese (libreria, titolo del pannello) | 2 | Corretto |
+| 12 | Errori senza «cosa fare»: file spostato, immagine della copertina mancante, nessun file scelto | 2 | Corretto |
+| 13 | PDF rovinato: messaggio tecnico in inglese («No /Root object…») o «problema imprevisto» | 2 | Corretto: «Il PDF non si apre: è danneggiato o protetto da password. Esportalo di nuovo e riprova.»; prova automatica |
+| 14 | «1 file non si trovano», «1 files», «file(s)» | 2 | Corretto: frase al singolare e al plurale; «(s)» vietato dalla prova del glossario |
+| 15 | «Ferma» per un solo lavoro non c'è (si ferma solo «Aggiorna tutto») | 2 | Aperto: richiede un cambio del motore; proposto come passo della roadmap |
+| 16 | «Blu di Genova», Finder, Affinity, tec-it, Fiverr/Reedsy nei testi degli script | 2 | Corretto: nomi neutri; le chiavi salvate nei progetti restano valide; prova nel glossario |
+| 17 | Fasi dell'avanzamento in prima persona («Leggo…», «Scrivo…») | 3 | Corretto in tutti gli script; prova nel glossario |
+| 18 | Sottotitoli che dicevano il meccanismo (punto 4) | 3 | Corretto: Controlla PDF, Crea ebook, Copertina 3D, Elenco correzioni |
+| 19 | «Mostra nel Finder» andava a capo; «Scegli» per file già a schermo; «Nessuno» per un file | 3 | Corretto |
+| 20 | Etichetta «Fissa» nel menu è una descrizione («Sempre disponibile in ogni progetto») | 3 | Lasciato: dipende dal nome ★ «Fissati» (curatore) |
+| 21 | Gabarit propone KDP 6×9 come predefinito (principio 8) | 2 | Lasciato al curatore: raccomandazione nel rapporto |

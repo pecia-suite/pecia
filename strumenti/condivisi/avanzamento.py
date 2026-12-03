@@ -3,7 +3,7 @@
 Uso, in uno strumento:
     from condivisi import avanzamento
     avanzamento.passo(3, 12, 'Pagina 3 di 12')   # fatto, totale, testo breve
-    avanzamento.passo(0, 0, 'Preparo la scena')  # totale 0: non si sa quanto manca
+    avanzamento.passo(0, 0, 'Preparazione della scena')  # totale 0: non si sa quanto manca
 
 Protocollo (docs/10_PROPOSTA_STRUTTURA.md): una riga sullo standard error che comincia con
 `PECIA_AVANZAMENTO ` seguita da JSON {"fatto": 3, "totale": 12, "testo": "Pagina 3 di 12"}, scritta e

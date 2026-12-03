@@ -6,6 +6,7 @@
   import { strumenti } from './stato/strumenti.svelte';
   import { progetto } from './stato/progetto.svelte';
   import { operazioni } from './stato/operazioni.svelte';
+  import { chiaveEsito } from './comune';
 
   const t = $derived(impostazioni.t);
   const aggiornando = $derived(operazioni.aggiornando);
@@ -44,6 +45,11 @@
       operazioneAperta={strumenti.aperto && !strumenti.inModifica ? strumenti.aperto.id : null}
       onoperazione={operazioni.apri}
       onocchio={operazioni.occhio}
+      tasti={{ rimuovi: impostazioni.tasti('rimuovi'), finder: impostazioni.tasti('mostra_finder') }}
+      uscitaDi={(file, strumento) => {
+        const e = operazioni.esiti[chiaveEsito(file, strumento)];
+        return e?.stato === 'ok' ? e.uscita : undefined;
+      }}
     />
     {#if progetto.libreria.length === 0 && progetto.cartelle.length === 0}
       <div class="vuoto-libreria">

@@ -78,6 +78,8 @@ class Strumenti {
   });
   elenco = $derived(this.moduli.flatMap((m) => m.strumenti));
   nomeDi = (id: string) => this.elenco.find((x) => x.id === id)?.nome ?? id;
+  /** il nome nella lingua di adesso; `riserva` se lo strumento non è nell'elenco (per esempio un nome salvato) */
+  nomeOra = (id: string, riserva: string) => this.elenco.find((x) => x.id === id)?.nome ?? riserva;
 
   // Strumento aperto nel pannello destro: le sue opzioni vengono lette dallo script (`--spec`).
   aperto = $state<{ id: string; nome: string } | null>(null);

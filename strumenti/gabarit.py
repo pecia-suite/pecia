@@ -322,7 +322,7 @@ def draw_pdf(path, g):
     c.rect(mm(bx), mm(by), mm(bw), mm(bh))
     c.setFillColor(orange)
     c.setFont('Helvetica', 6.5)
-    c.drawCentredString(mm(bx + bw / 2), mm(by + bh / 2), 'codice a barre (tec-it)')
+    c.drawCentredString(mm(bx + bw / 2), mm(by + bh / 2), 'codice a barre')
     if g.get('tab'):
         c.rect(mm(bx + bw), mm(by), mm(g['tab']), mm(bh))
         c.saveState()
@@ -491,7 +491,7 @@ def main(args):
              % (STAMPE[stampa], g['safe_min'], g['spine_safe_min']))
     if g.get('tab'):
         R.append('Codice a barre: riquadro bianco %.0f × %.0f mm + linguetta del prezzo %.0f mm, in basso a destra del retro '
-                 '(come Crea copertina; il codice si genera su tec-it).' % (g['barcode'][2], g['barcode'][3], g['tab']))
+                 '(come Crea copertina; il codice EAN-13 si genera a parte e si incolla lì).' % (g['barcode'][2], g['barcode'][3], g['tab']))
     else:
         R.append('Codice a barre: area indicativa %.1f × %.1f mm in basso a destra del retro.' % g['barcode'][2:])
     if g['notes']:

@@ -1027,7 +1027,7 @@ def _main(pdf_path, docx_path, orig, doppi):
                 if len(r['changed']) > 80:
                     R.append('     … e altri %d' % (len(r['changed']) - 80))
             if r['added']:
-                R.append('   SOLO NEL PDF (aggiunto in Affinity):')
+                R.append('   SOLO NEL PDF (aggiunto in impaginazione):')
                 for d in r['added'][:40]:
                     R.append('     pag. %-4d «%s»' % (d['page'] + 1, short(d['pdf'])))
             big = [m for m in r['moves'] if abs(m['to'] - m['from']) > 2]
@@ -1271,8 +1271,9 @@ if __name__ == '__main__':
         for p in pdfs:
             try:
                 pdfplumber.open(p).close()
-            except Exception as e:
-                sys.exit('Non riesco ad aprire %s.\n%s' % (os.path.basename(p), str(e)[:200]))
+            except Exception:
+                sys.exit('Il PDF «%s» non si apre: è danneggiato o protetto da password. '
+                         'Esportalo di nuovo e riprova.' % os.path.basename(p))
         # la versione precedente è il file modificato prima
         old, new = sorted((os.path.abspath(p) for p in pdfs), key=os.path.getmtime)
         print(compare_pdfs(old, new))
@@ -1282,6 +1283,6 @@ if __name__ == '__main__':
         sys.exit('Seleziona un solo PDF (e, se vuoi il confronto del testo, un solo .docx).')
     try:
         pdfplumber.open(pdfs[0]).close()
-    except Exception as e:
-        sys.exit('Non riesco ad aprire il PDF (è danneggiato o protetto da password?).\n%s' % str(e)[:200])
+    except Exception:
+        sys.exit('Il PDF non si apre: è danneggiato o protetto da password. Esportalo di nuovo e riprova.')
     print(main(os.path.abspath(pdfs[0]), os.path.abspath(docs[0]) if docs else None))

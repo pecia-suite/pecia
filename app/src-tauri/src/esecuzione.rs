@@ -84,6 +84,15 @@ pub(crate) fn date_dei_file(percorsi: Vec<String>) -> HashMap<String, f64> {
         .collect()
 }
 
+/// Peso (byte) e data dell\u{2019}ultima modifica (millisecondi dal 1970) di un file, per mostrarli al centro quando
+/// non c\u{2019}è un\u{2019}anteprima. `None` se il file non si legge.
+#[tauri::command]
+pub(crate) fn info_file(percorso: String) -> Option<(f64, f64)> {
+    let m = std::fs::metadata(&percorso).ok()?;
+    let ms = m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as f64;
+    Some((m.len() as f64, ms))
+}
+
 /// Il file delle scelte, accanto all\u{2019}IDML: «<nome>_copertina.idml» → «<nome>_copertina.pecia».
 /// Dentro: il file di partenza e le immagini con il solo nome (la cartella si può spostare), e tutte le scelte.
 pub(crate) fn salva_scelte_copertina(idml: &Path, primo: Option<&Path>, scelte: &HashMap<String, String>) {
@@ -264,7 +273,7 @@ pub(crate) fn riapri(percorso: &Path) -> Result<Riapertura, String> {
 pub(crate) fn copia_in(cartella: &Path, originale: &str, evita: Option<&str>) -> Result<PathBuf, String> {
     let da = Path::new(originale);
     if !da.is_file() {
-        return Err("Il file non si trova più: è stato spostato o cancellato?".into());
+        return Err("Il file non si trova più: è stato spostato o cancellato? Rimettilo dov\u{2019}era, oppure rimuovilo dalla libreria e aggiungilo di nuovo.".into());
     }
     // già dentro la cartella dei risultati (una copertina che si rifà): niente copia su se stesso
     let stessa = |a: &Path, b: &Path| a.canonicalize().ok().is_some_and(|x| b.canonicalize().ok() == Some(x));
@@ -344,10 +353,10 @@ pub(crate) fn esegui_in(
         }
     }
     if file.is_empty() && !s.senza_file {
-        return Err("Scegli prima un file nella libreria.".into());
+        return Err("Seleziona prima un file nella libreria.".into());
     }
     if !file.is_empty() && !Path::new(file).is_file() {
-        return Err("Il file non si trova più: è stato spostato o cancellato?".into());
+        return Err("Il file non si trova più: è stato spostato o cancellato? Rimettilo dov\u{2019}era, oppure rimuovilo dalla libreria e aggiungilo di nuovo.".into());
     }
     let errore_cartella = || "La cartella dei risultati non si può creare. Controlla lo spazio sul disco.".to_string();
     // dove lavora: una cartella nuova accanto al file, con le copie; senza file, in Documenti/Pecia
@@ -442,7 +451,7 @@ pub(crate) fn esegui_in(
         }
         comando.arg("--scelte").arg(&testo_scelte);
     } else {
-        let primo = primo.clone().ok_or_else(|| "Scegli prima un file nella libreria.".to_string())?;
+        let primo = primo.clone().ok_or_else(|| "Seleziona prima un file nella libreria.".to_string())?;
         let cartella = lavoro.clone().unwrap_or_else(|| primo.parent().unwrap_or(Path::new(".")).to_path_buf());
         let nome_primo = primo.file_name().map(|n| n.to_string_lossy().into_owned());
         // gli altri file scelti nel pannello: solo quelli che servono con le scelte fatte
@@ -492,7 +501,13 @@ pub(crate) fn esegui_in(
         let err = String::from_utf8_lossy(&uscita.stderr);
         let ultima = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
         // i messaggi degli script sono in italiano semplice; le tracce tecniche non si mostrano mai
-        return Err(if ultima.is_empty() || err.contains("Traceback") {
+        // un PDF che le librerie non riescono a leggere: si dice cosa fare, non il nome della libreria
+        let pdf_rotto = ["pypdf.errors.", "PdfiumError", "pdfminer.", "PDFSyntaxError", "fitz.FileDataError"]
+            .iter()
+            .any(|x| ultima.contains(x));
+        return Err(if pdf_rotto {
+            "Il PDF non si apre: è danneggiato o protetto da password. Esportalo di nuovo e riprova.".into()
+        } else if ultima.is_empty() || err.contains("Traceback") {
             "Lo strumento si è fermato per un problema imprevisto. Riprova con un altro file; se succede ancora, segnalalo.".into()
         } else {
             ultima.to_string()

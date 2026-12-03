@@ -2,7 +2,8 @@
   // La scheda di un componente facoltativo (Blender, LanguageTool con Java).
   // Grande nelle Impostazioni › Componenti; piccola dentro lo strumento che ne ha bisogno, quando manca.
   import { onDestroy, onMount } from 'svelte';
-  import { open as scegliFile, ask as chiedi } from '@tauri-apps/plugin-dialog';
+  import { open as scegliFile } from '@tauri-apps/plugin-dialog';
+  import { conferma } from './stato/conferma.svelte';
   import type { Testi } from '$lib/testi';
   import Aiuto from '$lib/Aiuto.svelte';
   import { componenti, mb, nomi, type Avanzamento, type StatoComponente } from '$lib/componenti.svelte';
@@ -92,11 +93,11 @@
   }
   async function togli() {
     if (!s) return;
-    const si = await chiedi(`${t.comp_togli_domanda.replace('{nome}', nome).replace('{mb}', mb(s.peso_pecia, lingua))}\n\n${t.comp_togli_aiuto}`, {
-      title: t.comp_togli,
-      kind: 'warning',
-      okLabel: t.comp_togli,
-      cancelLabel: t.comp_annulla,
+    const si = await conferma.chiedi({
+      titolo: t.comp_togli_domanda.replace('{nome}', nome).replace('{mb}', mb(s.peso_pecia, lingua)),
+      testo: t.comp_togli_aiuto,
+      si: t.comp_togli,
+      no: t.comp_annulla,
     });
     if (si) await componenti.esegui(id, 'componente_togli', {});
   }

@@ -1031,7 +1031,7 @@ class Cover:
                 self.report.append('«%s» usa l’immagine solo sul fronte.' % LAYOUTS[lay].split(' (')[0])
                 o['estensione'] = 'fronte'
         if lay in CON_IMMAGINE and self.img is None:
-            self.report.append('Nessuna immagine: al suo posto c’è una cornice vuota da riempire in Affinity.')
+            self.report.append('Nessuna immagine: al suo posto c’è una cornice vuota da riempire nel programma di impaginazione.')
         titolo = t.get('titolo') or SEGNAPOSTO['titolo']
         sotto = t.get('sottotitolo', '')
         autore = t.get('autore') or SEGNAPOSTO['autore']
@@ -1610,7 +1610,7 @@ class Cover:
         self.styles['Fronte – Titolo'] = tsize
         self.styles['Fronte – Sottotitolo'] = ssize
         if max_bottom is not None and y + total > max_bottom:
-            self.report.append('Titolo e sottotitolo sono lunghi per lo spazio disponibile: controlla in Affinity che '
+            self.report.append('Titolo e sottotitolo sono lunghi per lo spazio disponibile: controlla nel programma di impaginazione che '
                                'non escano dalla zona.')
         for i, k in enumerate(order):
             style, text, h, name = blocks[k]
@@ -1662,7 +1662,7 @@ class Cover:
                 return self.framed_image(x, w, top, bottom, frac=frac)
             return None
         if bottom - top < 12:
-            self.report.append('Poco spazio per «%s»: ingrandiscila o spostala a mano in Affinity.' % name)
+            self.report.append('Poco spazio per «%s»: ingrandiscila o spostala a mano nel programma di impaginazione.' % name)
             bottom = top + 12
         ar = img.width / img.height
         iw, ih = w * frac, w * frac / ar
@@ -1886,7 +1886,7 @@ class Cover:
         prezzo = o.get('prezzo') or '€ 00,00'
         if prezzo_dove == 'no':
             if o.get('prezzo'):
-                self.report.append('Hai scritto il prezzo, ma «Prezzo sulla copertina» è «Nessuno»: non lo stampo.')
+                self.report.append('C’è un prezzo, ma «Prezzo sulla copertina» è «Nessuno»: non si stampa.')
             right_edge = bc_x + bc_w
         elif tab:
             rot = -90 if o['lettura'] == 'alto' else 90
@@ -2713,7 +2713,7 @@ def window_spec(which, files):
     ruoli = [list(v) for v in RUOLI]
 
     # ---- 1. Immagini
-    immagini = [sez('Immagini scelte nel Finder')]
+    immagini = [sez('Immagini scelte')]
     for i, f in enumerate(imgs):
         immagini.append({'tipo': 'immagine', 'chiave': 'img%d' % (i + 1), 'percorso': os.path.abspath(f),
                          'etichetta': os.path.basename(f), 'voci': ruoli, 'predefinito': roles[f]})
@@ -2806,7 +2806,7 @@ def window_spec(which, files):
         dict({'etichetta': 'Titolo', 'tipo': 'colore', 'chiave': 'colore_titolo', 'chiave_hex': 'hex_titolo',
               'voci': [['auto', 'Automatico (adatto all’impaginazione)'], ['testo', 'Come gli altri testi'],
                        ['tono', 'Tono su tono'], ['accento', 'Il colore dell’illustrazione'],
-                       ['genova', 'Blu di Genova'], ['rosso', 'Rosso classico'], ['hex', 'Personalizzato (HEX)']],
+                       ['genova', 'Blu scuro'], ['rosso', 'Rosso classico'], ['hex', 'Personalizzato (HEX)']],
               'colori': {'genova': hexs(GENOVA), 'rosso': hexs(ROSSO)}, 'nome_rapporto': 'Titolo'}, **selettore),
         {'tipo': 'info', 'etichetta': '+ per un colore a scelta (RGB, HSB, CMYK, Lab). Il CMYK mostrato va nell’IDML.',
          'altezza': 2},
@@ -2926,7 +2926,7 @@ def window_spec_vecchia(which, files):
         return spec
     return {
         'titolo': 'Crea copertina – grafica e testi', 'bottone': 'Crea copertina',
-        'testo': 'I testi lasciati vuoti diventano segnaposto da scrivere in Affinity. Le illustrazioni su fondo '
+        'testo': 'I testi lasciati vuoti diventano segnaposto da scrivere nel programma di impaginazione. Le illustrazioni su fondo '
                  'bianco o trasparente stanno meglio con Vignetta, Biblioteca o Bianca.',
         'righe': [
             {'etichetta': 'Profilo editore', 'tipo': 'popup', 'chiave': 'profilo',
@@ -2956,7 +2956,7 @@ def window_spec_vecchia(which, files):
             {'etichetta': 'Colore del titolo', 'tipo': 'popup', 'chiave': 'colore_titolo',
              'voci': [['auto', 'Automatico (adatto all’impaginazione)'], ['testo', 'Come gli altri testi'],
                       ['tono', 'Tono su tono (il fondo più scuro)'], ['accento', 'Il colore dell’illustrazione'],
-                      ['genova', 'Blu di Genova'], ['rosso', 'Rosso classico'],
+                      ['genova', 'Blu scuro'], ['rosso', 'Rosso classico'],
                       ['hex', 'Personalizzato (HEX qui sotto)']]},
             {'etichetta': 'HEX titolo', 'tipo': 'campo', 'chiave': 'hex_titolo', 'suggerimento': 'es. #7A1E28'},
             {'etichetta': 'Carattere', 'tipo': 'font', 'chiave': 'font', 'predefinito': 'EB Garamond',
@@ -3282,10 +3282,10 @@ def main(args):
         r = resolve_font(fam, st)
         if r is None:
             if font_index():
-                font_notes.append('Il carattere «%s» (%s) non è installato su questo Mac: Affinity lo segnalerà come '
-                                  'mancante. Installalo o scegline un altro.' % (fam, what))
+                font_notes.append('Il carattere «%s» (%s) non è installato su questo Mac: il programma di impaginazione '
+                                  'lo segnalerà come mancante. Installalo o scegline un altro.' % (fam, what))
         elif _norm(r[3]) != _norm(st) and not (_norm(st) == 'regular' and _norm(r[3]) in ('book', 'roman', 'normal')):
-            font_notes.append('«%s» non ha lo stile «%s»: per il %s uso «%s», il più vicino.' % (fam, st, what, r[3]))
+            font_notes.append('«%s» non ha lo stile «%s»: per il %s si usa «%s», il più vicino.' % (fam, st, what, r[3]))
             if what == 'titolo':
                 peso = r[3]
     isbn_full, isbn_warn = isbn13(texts.get('isbn')) if texts.get('isbn') else (None, None)
@@ -3532,7 +3532,7 @@ def write_report(path, L):
     R += ['', 'CODICE A BARRE E PREZZO', sep]
     if L['isbn_warn']:
         R.append('  ' + L['isbn_warn'])
-    R.append('  Riquadro bianco %.0f × %.0f mm con «%s» in alto: sotto resta bianco per il codice di tec-it'
+    R.append('  Riquadro bianco %.0f × %.0f mm con «%s» in alto: sotto resta bianco per il codice a barre'
              % (REGOLE['codice'][0], REGOLE['codice'][1], ('ISBN ' + o['isbn_label']) if o.get('isbn_label')
                 else 'ISBN 978-88-XXXX-XXX-X'))
     R.append('  (la guida azzurra mostra dove incollarlo; mai un codice fatto con l’IA). Linguetta nera del prezzo a destra.')

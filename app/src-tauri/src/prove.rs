@@ -429,6 +429,10 @@ fn con_un_progetto_le_uscite_vanno_nella_cartella_del_progetto() {
     let date = date_dei_file(vec![file.clone(), "/non/esiste.docx".into()]);
     assert_eq!(date.len(), 1);
     assert!(date[&file] > 1.6e12);
+    // peso e data di un file, per il centro senza anteprima
+    let (byte, quando) = info_file(file.clone()).unwrap();
+    assert!(byte > 1000.0 && quando > 1.6e12);
+    assert!(info_file("/non/esiste.docx".into()).is_none());
 }
 
 #[test]
@@ -490,6 +494,13 @@ fn un_file_non_leggibile_da_un_errore_senza_traceback() {
     std::fs::write(&rotto, b"non sono un docx").unwrap();
     let e = esegui_prova(&m(), "pulisci", &rotto.to_string_lossy(), &scelte_base()).unwrap_err();
     assert!(!e.contains("Traceback") && !e.trim().is_empty(), "{e}");
+    // un PDF rovinato: niente nomi di librerie, si dice cosa fare
+    let pdf = dir.join("rotto.pdf");
+    std::fs::write(&pdf, b"%PDF-1.4\nrotto\n").unwrap();
+    for s in ["controlla_pdf", "ebook", "mockup"] {
+        let e = esegui_prova(&m(), s, &pdf.to_string_lossy(), &HashMap::new()).unwrap_err();
+        assert!(e.contains("danneggiato") && !e.contains("pypdf") && !e.contains("Root"), "{s}: {e}");
+    }
 }
 
 #[test]

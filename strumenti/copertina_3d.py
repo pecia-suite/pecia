@@ -395,7 +395,7 @@ def window_spec(path=None, interno=None):
          'voci': [['classico', 'Classico (cornice uniforme)'], ['tasti', 'Con i tasti voltapagina']]},
         sez('Immagini'),
         {'etichetta': 'Formato immagine', 'tipo': 'popup', 'chiave': 'immagine',
-         'voci': [['fiverr', 'Fiverr e Reedsy – orizzontale 1280×769'], ['verticale', 'Instagram feed – 4:5, 1080×1350'],
+         'voci': [['fiverr', 'Gallerie di portfolio – orizzontale 1280×769'], ['verticale', 'Instagram feed – 4:5, 1080×1350'],
                   ['tre_quarti', 'Instagram griglia – 3:4, 1080×1440'], ['quadrato', 'Quadrato – 1:1, 1080×1080'],
                   ['storia', 'Storie, reel, TikTok – 9:16, 1080×1920'], ['pin', 'Pinterest – 2:3, 1000×1500'],
                   ['link', 'Anteprima link (Facebook, LinkedIn, X) – 1200×630'], ['largo', 'Largo 16:9 – 1600×900']]},
@@ -551,7 +551,7 @@ def galleria(finite, ordine, fondo, dest, W=3200, H=1922):
 
 
 def main(args):
-    avanzamento.passo(0, 0, 'Leggo la copertina')
+    avanzamento.passo(0, 0, 'Lettura della copertina')
     opts = {'formato': '', 'dorso': '', 'pagine': '', 'scene': 'in_piedi,dritto,appoggiato,pila',
             'sfondo': 'auto', 'superficie': 'atmosfera', 'ombre': 'atmosfera', 'legatura': 'brossura', 'luce': '',
             'finitura': 'opaca', 'qualita': 'finale', 'uscita': '', 'immagine': 'fiverr', 'esposizione': '1',
@@ -728,7 +728,7 @@ def main(args):
             righe.append(riga)
             if riga.startswith('[copertina3d] rendo'):
                 n += 1
-                avanzamento.passo(n - 1, len(scene), '%sDisegno la scena%s' % (
+                avanzamento.passo(n - 1, len(scene), '%sResa della scena%s' % (
                     fase, ' %d di %d' % (n, len(scene)) if len(scene) > 1 else ''))
         p.wait()
         lettore.join()
@@ -751,9 +751,9 @@ def main(args):
     # le rese in più (sfondi, kit social) servono a scegliere o a pubblicare in piccolo: al massimo qualità Buona
     LEGGERA = opts['qualita'] if opts['qualita'] in ('lampo', 'bozza', 'buona') else 'buona'
 
-    avanzamento.passo(0, 0, 'Preparo la scena')
+    avanzamento.passo(0, 0, 'Preparazione della scena')
     blender(job, out, 'blender')
-    avanzamento.passo(0, 0, 'Salvo le immagini')
+    avanzamento.passo(0, 0, 'Salvataggio delle immagini')
     fatte, finite = [], {}
     for s in job['scene']:
         png = os.path.join(out, s + '.png')

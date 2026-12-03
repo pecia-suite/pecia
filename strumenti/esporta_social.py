@@ -30,7 +30,7 @@ FORMATI = {
     'pin': ('Pinterest 2:3', 1000, 1500, (0, 0), None),
     'link': ('Anteprima dei link (Facebook, LinkedIn, X) 1,91:1', 1200, 630, (0, 0), None),
     'largo': ('Orizzontale 16:9 (YouTube, siti)', 1600, 900, (0, 0), None),
-    'galleria': ('Gallerie Fiverr e Reedsy 1,66:1', 1280, 769, (0, 0), 5),
+    'galleria': ('Gallerie di portfolio 1,66:1', 1280, 769, (0, 0), 5),
 }
 FUOCO = {'centro': (0.5, 0.5), 'alto': (0.5, 0.0), 'basso': (0.5, 1.0), 'sinistra': (0.0, 0.5), 'destra': (1.0, 0.5)}
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB'))

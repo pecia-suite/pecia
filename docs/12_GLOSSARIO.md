@@ -11,6 +11,7 @@
 | Rimuovi dalla libreria | Remove from Library | Togli, Elimina, Cancella (il file resta sul disco) | confermato | |
 | Disinstalla (un componente) | Uninstall | Togli, Rimuovi | confermato | |
 | In corso | In progress | In lavorazione, Sto lavorando, Working | confermato | |
+| Disattivata (operazione esclusa da «Aggiorna tutto») · Disattiva · Riattiva | Disabled · Disable · Enable | Spenta, Spegni, Accendi, Off | confermato | |
 | Seleziona un file | Select a file | Scegli un file per attivare il pulsante | confermato | |
 | Operazione (uno strumento usato su un file, riga sotto il file nella libreria) | Operation | Effetto, Passaggio, Azione | ★ da confermare | |
 | Aggiornata / Da rifare (stato di un'operazione) | Up to date / Out of date | Vecchia, Scaduta, Obsoleta, Da aggiornare | ★ da confermare | |

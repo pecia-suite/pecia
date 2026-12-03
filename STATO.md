@@ -2,6 +2,35 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
+## Giro di rifinitura UX/UI fatto (3 dicembre 2026)
+
+**Cosa è fatto.** Il giro di `docs/13_GIRO_UX.md`, provato nell'app vera in italiano e in inglese (tabella «Esito» in fondo a quel file, scelte in `docs/07_DECISIONI.md`). In breve:
+- **Niente lavoro perso**: «Rimuovi» chiede conferma se il file ha operazioni; il clic destro non offre più «Ricarica» (che toglieva il lavoro non salvato) ma un menu vero con le azioni della riga.
+- **Domande dentro l'app**: Esc = no, Invio = sì, in qualunque lingua; dietro non si clicca niente finché la domanda è aperta.
+- **Stato vero al centro**: «○ Da rifare» invece di «✓ Fatto» quando il file o le scelte sono cambiati; per i .docx tipo, peso, data e «Mostra nel Finder».
+- **Libreria**: triangolino da un'operazione in su, stato ricordato; pulsanti della riga anche con Tab; «Disattivata» al posto di «Spenta».
+- **Errori che dicono cosa fare**: file spostato, immagine mancante, PDF rovinato.
+- **Testi**: grigi più leggibili, nomi degli strumenti nella lingua dell'app, singolare e plurale giusti, sottotitoli che dicono il risultato, script senza prima persona né nomi di marchi o persone («Blu di Genova» → «Blu scuro»).
+Prove automatiche: passano tutte (`prove/prova_tutto.sh`). Immagini prima/dopo in `~/Progetti/Pecia-giro/`.
+
+**Cosa provare tu** (apri `app/src-tauri/target/release/bundle/macos/Pecia.app`):
+1. Fai Pulisci su un .docx di prova, poi premi la × sulla sua riga: deve chiedere conferma. Premi Esc: non succede niente.
+2. Clic destro su un file, su un'operazione e su uno spazio vuoto: menu del Mac sulle righe, niente altrove.
+3. Correggi e salva il .docx in Word: al centro deve comparire «○ Da rifare», non «✓ Fatto».
+4. Clicca un .docx: al centro tipo, peso, data e «Mostra nel Finder».
+5. Chiudi e riapri il triangolino delle operazioni, chiudi l'app e riaprila: resta come l'hai lasciato.
+6. Premi Tab più volte: la riga col fuoco mostra i suoi pulsanti.
+7. Clic destro su un'operazione › «Disattiva»: la riga dice «Disattivata».
+8. Sposta un file in un'altra cartella e lancia uno strumento: il messaggio dice cosa fare.
+9. Metti l'app in inglese: nomi degli strumenti in inglese.
+10. Crea copertina: il colore del titolo «Blu scuro» (i progetti vecchi con «Blu di Genova» si aprono uguali).
+
+**Da decidere tu** (raccomandazioni nel rapporto della sessione e in «Esito»): Gabarit propone KDP 6×9 come predefinito (consiglio: nessuna tipografia scelta finché non la scegli tu, o la tipografia generica); il nome ★ «Fissati» e la voce «Sempre disponibile in ogni progetto»; «Ferma» per un solo lavoro come prossimo passo della roadmap (consiglio: sì, prima della 1.0).
+
+**Non provato**: VoiceOver; resa vera con Blender; prova prima/dopo di Gabarit con un'immagine (il confronto automatico non sa farlo senza; la prova del pacchetto passa); Tab dentro la schermata di benvenuto.
+
+**Prossimo passo.** Il tuo giro di prova qui sopra, in una **sessione nuova** con **Sonnet 5.5, effort medio** per le rifiniture che noti; per «Ferma» su un solo lavoro **Opus 5.5, effort alto**.
+
 ## Giro di rifinitura UX/UI preparato (3 dicembre 2026)
 
 **Cosa è fatto.** Prove automatiche rieseguite: passano tutte. Scritto `docs/13_GIRO_UX.md`: criteri, controlli, i 16 punti «da confermare» già decisi (si cambiano il 10, l'11 e il 15; aggiunte al 12) e il messaggio da incollare. Nessun codice cambiato.

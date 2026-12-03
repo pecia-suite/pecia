@@ -32,6 +32,8 @@
   import { tick } from 'svelte';
   import type { Testi } from './testi';
   import Icona, { type NomeIcona } from './Icona.svelte';
+  import { revealItemInDir } from '@tauri-apps/plugin-opener';
+  import { apriMenu, type VoceMenu } from './menuContestuale';
 
   let {
     voci = $bindable([]),
@@ -45,6 +47,8 @@
     operazioneAperta = null,
     onoperazione = () => {},
     onocchio = () => {},
+    tasti = { rimuovi: '', finder: '' },
+    uscitaDi = () => undefined,
   }: {
     voci: Voce[];
     cartelle: string[];
@@ -61,6 +65,10 @@
     operazioneAperta?: string | null;
     onoperazione?: (percorso: string, strumento: string) => void;
     onocchio?: (percorso: string, strumento: string) => void;
+    /** le combinazioni da mostrare nel menu del clic destro («CmdOrCtrl+R») */
+    tasti?: { rimuovi: string; finder: string };
+    /** dove sta il risultato di un'operazione, per «Mostra nel Finder» */
+    uscitaDi?: (percorso: string, strumento: string) => string | undefined;
   } = $props();
 
   const titoloOperazione = (o: Operazione) =>
@@ -73,9 +81,28 @@
     o.stato === 'lavoro' ? t.op_in_corso : o.spenta ? t.op_spenta : o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'errore' ? t.op_errore : '';
 
   const chiuse = new SvelteSet<string>();
-  // i file con le operazioni chiuse (il triangolino compare quando sono più di tre)
-  const opChiuse = new SvelteSet<string>();
-  const MOLTE = 3;
+  // i file con le operazioni chiuse: il triangolino c'è da un'operazione in su, aperto in partenza, e la scelta
+  // si ricorda anche chiudendo l'app (come le cartelle del Finder)
+  const CHIUSE_OP = 'pecia.operazioni-chiuse';
+  const opChiuse = new SvelteSet<string>(
+    (() => {
+      try {
+        const v = JSON.parse(localStorage.getItem(CHIUSE_OP) ?? '[]');
+        return Array.isArray(v) ? v.map(String) : [];
+      } catch {
+        return [];
+      }
+    })(),
+  );
+  function alternaOp(p: string) {
+    if (opChiuse.has(p)) opChiuse.delete(p);
+    else opChiuse.add(p);
+    try {
+      localStorage.setItem(CHIUSE_OP, JSON.stringify([...opChiuse]));
+    } catch {
+      // senza memoria del browser vale finché l'app resta aperta
+    }
+  }
   // chiuse, si vede lo stato che chiede più attenzione
   const peggiore = (ops: Operazione[]) =>
     (['lavoro', 'errore', 'da_rifare', 'aggiornata'] as const).find((s) => ops.some((o) => o.stato === s && (!o.spenta || s === 'lavoro'))) ??
@@ -198,6 +225,59 @@
     s.value = '';
     if (r) voci = voci.map((v) => (v.percorso === p ? { ...v, ruolo: r, incerto: false } : v));
   }
+  // ---- il clic destro: le stesse azioni dei pulsanti e dei menu «⋯» della riga
+  function menuFile(e: MouseEvent, v: Voce) {
+    scelto = v.percorso;
+    const menu: VoceMenu[] = [{ testo: t.mostra_nel_finder, tasti: tasti.finder, azione: () => revealItemInDir(v.percorso) }, '-'];
+    if (v.ruolo)
+      menu.push({
+        testo: t.ruolo,
+        voci: RUOLI.map((r) => ({
+          testo: (r === v.ruolo && !v.incerto ? '✓ ' : '') + nomeRuolo(r),
+          azione: () => scegliRuoloDi(v.percorso, r),
+        })),
+      });
+    if (cartelle.length)
+      menu.push({
+        testo: t.sposta_in.replace('\u2026', '').replace('…', ''),
+        voci: [
+          { testo: t.sposta_radice, attiva: !!v.cartella, azione: () => sposta(v.percorso, '') },
+          ...cartelle.map((c) => ({ testo: '\u2003'.repeat(c.split('/').length - 1) + ultimo(c), attiva: v.cartella !== c, azione: () => sposta(v.percorso, c) })),
+        ],
+      });
+    menu.push({ testo: t.fissa, azione: () => fissa(v.percorso) }, '-', { testo: t.rimuovi, tasti: tasti.rimuovi, azione: () => ontogli(v.percorso) });
+    apriMenu(e, menu);
+  }
+  function menuFissato(e: MouseEvent, v: Voce) {
+    scelto = v.percorso;
+    apriMenu(e, [
+      { testo: t.mostra_nel_finder, tasti: tasti.finder, azione: () => revealItemInDir(v.percorso) },
+      '-',
+      { testo: t.sfissa, azione: () => sfissa(v.percorso) },
+      { testo: t.togli_fissato, azione: () => togliFissato(v.percorso) },
+    ]);
+  }
+  function menuCartella(e: MouseEvent, c: string) {
+    apriMenu(e, [
+      { testo: t.cartella_nuova_dentro, azione: () => nuova(c) },
+      { testo: t.cartella_rinomina, azione: () => modificaNome(c) },
+      '-',
+      { testo: t.cartella_togli, azione: () => togliCartella(c) },
+    ]);
+  }
+  function menuOperazione(e: MouseEvent, p: string, o: Operazione) {
+    const uscita = uscitaDi(p, o.strumento);
+    apriMenu(e, [
+      { testo: t.op_apri_breve, azione: () => onoperazione(p, o.strumento) },
+      { testo: t.mostra_nel_finder, attiva: !!uscita, azione: () => uscita && revealItemInDir(uscita) },
+      '-',
+      { testo: o.spenta ? t.op_accendi : t.op_disattiva, attiva: o.stato !== 'lavoro', azione: () => onocchio(p, o.strumento) },
+    ]);
+  }
+  function scegliRuoloDi(p: string, r: string) {
+    voci = voci.map((v) => (v.percorso === p ? { ...v, ruolo: r, incerto: false } : v));
+  }
+
   function azioneFile(p: string, e: Event) {
     const s = e.currentTarget as HTMLSelectElement;
     const a = s.value;
@@ -223,7 +303,7 @@
           />
         </div>
       {:else}
-        <div class="riga">
+        <div class="riga" role="group" oncontextmenu={(e) => menuCartella(e, c)}>
           <button class="apri" onclick={() => (chiuse.has(c) ? chiuse.delete(c) : chiuse.add(c))} ondblclick={() => modificaNome(c)} aria-expanded={!chiuse.has(c)}>
             <span class="freccia" class:aperta={!chiuse.has(c)} aria-hidden="true"></span>
             <svg class="icona" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 4.5v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6.5a1 1 0 0 0-1-1H8L6.5 3h-4a1 1 0 0 0-1 1.5z" /></svg>
@@ -247,8 +327,15 @@
     </li>
   {/each}
   {#each fileIn(g) as v (v.percorso)}
-    <li class="voce" class:attivo={v.percorso === scelto} style:--livello={livello}>
-      <span class="ruolo" class:incerto={v.incerto} class:attesa={!v.ruolo} title={v.ruolo ? titoloRuolo(v) : ''}>
+    {@const ops = operazioni[v.percorso] ?? []}
+    {@const chiusa = opChiuse.has(v.percorso)}
+    <li class="voce" class:attivo={v.percorso === scelto} style:--livello={livello} oncontextmenu={(e) => menuFile(e, v)}>
+      {#if ops.length}
+        <button class="apri-op" aria-expanded={!chiusa} title={chiusa ? t.op_mostra : t.op_nascondi} aria-label={chiusa ? t.op_mostra : t.op_nascondi} onclick={() => alternaOp(v.percorso)}>
+          <span class="freccia" class:aperta={!chiusa} aria-hidden="true"></span>
+        </button>
+      {/if}
+      <span class="ruolo" class:con-freccia={ops.length > 0} class:incerto={v.incerto} class:attesa={!v.ruolo} title={v.ruolo ? titoloRuolo(v) : ''}>
         <Icona nome={iconaRuolo(v.ruolo)} size={14} />
         {#if v.ruolo}
           <select aria-label={titoloRuolo(v)} onchange={(e) => scegliRuolo(v.percorso, e)}>
@@ -262,6 +349,7 @@
         {/if}
       </span>
       <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
+      {#if ops.length && chiusa}<span class="stato riassunto {peggiore(ops)}" aria-hidden="true"></span>{/if}
       {#if cartelle.length}
         <span class="menu" title={t.sposta_in}>
           <Icona nome="azioni" />
@@ -279,23 +367,8 @@
       <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><Icona nome="puntina" /></button>
       <button class="togli" onclick={() => ontogli(v.percorso)} title={`${t.rimuovi} ${scorciatoiaRimuovi}`} aria-label={t.rimuovi}><Icona nome="rimuovi" /></button>
     </li>
-    {@const ops = operazioni[v.percorso] ?? []}
-    {#if ops.length > MOLTE}
-      {@const chiusa = opChiuse.has(v.percorso)}
-      <li class="operazione gruppo" style:--livello={livello}>
-        <button
-          aria-expanded={!chiusa}
-          title={chiusa ? t.op_mostra : t.op_nascondi}
-          onclick={() => (chiusa ? opChiuse.delete(v.percorso) : opChiuse.add(v.percorso))}
-        >
-          <span class="freccia" class:aperta={!chiusa} aria-hidden="true"></span>
-          <span class="nome">{t.op_quante.replace('{n}', String(ops.length))}</span>
-          {#if chiusa}<span class="stato {peggiore(ops)}" aria-hidden="true"></span>{/if}
-        </button>
-      </li>
-    {/if}
-    {#each ops.length > MOLTE && opChiuse.has(v.percorso) ? [] : ops as o (o.strumento)}
-      <li class="operazione riga" class:attiva={v.percorso === scelto && o.strumento === operazioneAperta} class:spenta={o.spenta} style:--livello={livello}>
+    {#each chiusa ? [] : ops as o (o.strumento)}
+      <li class="operazione riga" class:attiva={v.percorso === scelto && o.strumento === operazioneAperta} class:spenta={o.spenta} style:--livello={livello} oncontextmenu={(e) => menuOperazione(e, v.percorso, o)}>
         <button class="apri" onclick={() => onoperazione(v.percorso, o.strumento)} title={titoloOperazione(o)}>
           <span class="stato {o.stato}" aria-hidden="true"></span>
           <span class="nome">{o.nome}</span>
@@ -319,7 +392,7 @@
   <h3 class="sezione">{t.fissati_titolo}</h3>
   <ul class="fissati">
     {#each fissati as v (v.percorso)}
-      <li class="voce" class:attivo={v.percorso === scelto}>
+      <li class="voce" class:attivo={v.percorso === scelto} oncontextmenu={(e) => menuFissato(e, v)}>
         <button class="file" onclick={() => (scelto = v.percorso)} title={v.percorso}>{v.nome}</button>
         <button class="puntina fissata" onclick={() => sfissa(v.percorso)} title={t.sfissa} aria-label={t.sfissa}><Icona nome="puntina" /></button>
         <button class="togli" onclick={() => togliFissato(v.percorso)} title={t.togli_fissato} aria-label={t.togli_fissato}><Icona nome="rimuovi" /></button>
@@ -386,6 +459,29 @@
     padding: 2px;
     border-radius: 3px;
     color: var(--testo-3);
+  }
+  /* il triangolino delle operazioni sta nello stesso posto di quello delle cartelle */
+  .ruolo.con-freccia {
+    margin-left: 0;
+  }
+  .apri-op {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    align-self: stretch;
+    margin-left: var(--rientro);
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+  .apri-op:hover .freccia {
+    border-left-color: var(--testo);
+  }
+  .stato.riassunto {
+    margin: 0 4px;
   }
   .ruolo:hover {
     color: var(--testo);
@@ -501,6 +597,10 @@
   .voce.attivo .menu,
   .voce.attivo .togli,
   .voce.attivo .puntina:not(.fissata),
+  .voce:focus-within .menu,
+  .voce:focus-within .togli,
+  .voce:focus-within .puntina:not(.fissata),
+  .riga:focus-within .menu,
   .riga:hover .menu,
   .voce .menu:focus-within,
   .riga .menu:focus-within {
@@ -558,13 +658,6 @@
     border: 0;
     border-radius: var(--raggio);
     cursor: pointer;
-  }
-  .operazione.gruppo button {
-    padding-left: calc(24px + var(--rientro));
-    color: var(--testo-3);
-  }
-  .operazione.gruppo .nome {
-    font-size: 11px;
   }
   .operazione button:hover {
     color: var(--testo);

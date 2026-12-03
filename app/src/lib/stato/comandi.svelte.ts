@@ -9,6 +9,7 @@ import { progetto } from './progetto.svelte';
 import { operazioni } from './operazioni.svelte';
 import { anteprima } from './anteprima.svelte';
 import { menu } from './menu.svelte';
+import { conferma } from './conferma.svelte';
 
 class Comandi {
   cercaAperta = $state(false);
@@ -37,7 +38,8 @@ class Comandi {
     const n = e.target as HTMLElement;
     const inCampo = !!n.closest?.('input, textarea, select, [contenteditable="true"]');
     if (e.key === 'Escape') {
-      if (progetto.domanda) progetto.rispondi('annulla');
+      if (conferma.richiesta) conferma.rispondi(false);
+      else if (progetto.domanda) progetto.rispondi('annulla');
       else if (anteprima.prendiColore) anteprima.prendiColore = null;
       else if (document.querySelector('.didascalia')) return; // la chiude il «?»
       else if (anteprima.grande) anteprima.grande = '';
@@ -47,7 +49,7 @@ class Comandi {
       else if (strumenti.aperto) strumenti.chiudi();
       return;
     }
-    if (progetto.domanda || impostazioni.aperte || this.cercaAperta || impostazioni.primoAvvio) return;
+    if (conferma.richiesta || progetto.domanda || impostazioni.aperte || this.cercaAperta || impostazioni.primoAvvio) return;
     const combo = daTasto(e);
     if (inCampo) return;
     if (combo && combo === impostazioni.tasti('rimuovi')) {
@@ -63,7 +65,7 @@ class Comandi {
   };
 
   daMenu = async (voce: string) => {
-    if (progetto.domanda || menu.cattura) return;
+    if (conferma.richiesta || progetto.domanda || menu.cattura) return;
     if (voce.startsWith('recente:')) return progetto.apri(voce.slice('recente:'.length));
     if (voce.startsWith('strumento:')) return this.apriPerNome(voce.slice('strumento:'.length));
     switch (voce) {

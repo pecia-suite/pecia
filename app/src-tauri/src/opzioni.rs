@@ -314,7 +314,7 @@ pub(crate) fn prepara_immagini_copertina(
             continue;
         }
         if !Path::new(&p).is_file() {
-            return Err("Un\u{2019}immagine della copertina non si trova più: è stata spostata o cancellata?".into());
+            return Err("Un\u{2019}immagine della copertina non si trova più: è stata spostata o cancellata? Rimettila dov\u{2019}era o scegline un\u{2019}altra in «Immagini».".into());
         }
         scelte_img.push((p, ruolo));
     }

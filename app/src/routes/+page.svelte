@@ -10,6 +10,8 @@
   import Barra from '$lib/Barra.svelte';
   import PrimoAvvio from '$lib/PrimoAvvio.svelte';
   import Domanda from '$lib/Domanda.svelte';
+  import Conferma from '$lib/Conferma.svelte';
+  import { conferma } from '$lib/stato/conferma.svelte';
   import Impostazioni from '$lib/Impostazioni.svelte';
   import Cerca from '$lib/Cerca.svelte';
   import PannelloLibreria from '$lib/PannelloLibreria.svelte';
@@ -23,8 +25,10 @@
   import { anteprima } from '$lib/stato/anteprima.svelte';
   import { menu } from '$lib/stato/menu.svelte';
   import { comandi } from '$lib/stato/comandi.svelte';
+  import { senzaMenuWeb } from '$lib/menuContestuale';
 
   const t = $derived(impostazioni.t);
+  const sopra = $derived(!!(conferma.richiesta || impostazioni.primoAvvio || progetto.domanda || impostazioni.aperte || comandi.cercaAperta || anteprima.grande));
 
   // l'ordine conta: prima la scheda e le scelte, poi ciò che le salva, per ultime le anteprime
   strumenti.effetti();
@@ -66,6 +70,8 @@
 </script>
 
 <div class="finestra">
+  <!-- con una finestrella aperta, quello che sta dietro non si raggiunge con Tab né con VoiceOver -->
+  <div class="dietro" inert={sopra}>
   <Barra
     {t}
     nomeProgetto={progetto.nome}
@@ -78,10 +84,16 @@
     onimpostazioni={() => (impostazioni.aperte = true)}
     titoloImpostazioni={impostazioni.conTasti(t.impostazioni, 'impostazioni')}
   />
+  <PannelloLibreria />
+  <Anteprima />
+  <PannelloStrumenti />
+  </div>
 
   {#if impostazioni.primoAvvio}
     <PrimoAvvio {t} profili={impostazioni.profili} lingua={impostazioni.imp.lingua || linguaDiSistema()} errore={impostazioni.avviso} onsalva={impostazioni.salva} />
   {/if}
+
+  <Conferma />
 
   {#if progetto.domanda}
     <Domanda {t} nomeProgetto={progetto.nome} onrispondi={progetto.rispondi} />
@@ -112,12 +124,9 @@
     </div>
   {/if}
 
-  <PannelloLibreria />
-  <Anteprima />
-  <PannelloStrumenti />
 </div>
 
-<svelte:window onkeydown={comandi.premuto} />
+<svelte:window onkeydown={comandi.premuto} oncontextmenu={senzaMenuWeb} />
 
 <style>
   .finestra {
@@ -128,6 +137,9 @@
       'barra barra barra'
       'libreria anteprima strumenti';
     height: 100vh;
+  }
+  .dietro {
+    display: contents;
   }
   .velo.grande {
     z-index: 30;

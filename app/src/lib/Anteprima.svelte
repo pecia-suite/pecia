@@ -1,5 +1,6 @@
 <!-- Il centro della finestra: il file scelto, il risultato dello strumento, la copertina dal vivo. -->
 <script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { ritocca, daHex } from './colore';
   import Icona, { type NomeIcona } from './Icona.svelte';
@@ -15,6 +16,40 @@
   const esito = $derived(operazioni.esito);
   const voceScelta = $derived(progetto.voceScelta);
   const vivo = $derived(anteprima.vivo);
+
+  // l'operazione dello strumento aperto sul file scelto: se è da rifare, al centro non si dice «Fatto»
+  const daRifare = $derived.by(() => {
+    const o = (operazioni.perFile[progetto.scelto ?? ''] ?? []).find((x) => x.strumento === aperto?.id);
+    return o?.stato === 'da_rifare' ? (o.motivo === 'file' ? t.centro_file_cambiato : t.centro_scelte_cambiate) : '';
+  });
+
+  // un file senza anteprima: al centro almeno tipo, peso e data, e la via per aprirlo nel Finder
+  let info = $state<{ byte: number; quando: number } | null>(null);
+  $effect(() => {
+    const p = voceScelta?.percorso;
+    info = null;
+    if (!p || !anteprima.senzaVista) return;
+    invoke<[number, number] | null>('info_file', { percorso: p })
+      .then((r) => {
+        if (r && progetto.voceScelta?.percorso === p) info = { byte: Number(r[0]), quando: Number(r[1]) };
+      })
+      .catch(() => {});
+  });
+  const NBSP = '\u00a0';
+  function peso(b: number) {
+    const n = (x: number, d: number) => x.toLocaleString(impostazioni.imp.lingua || undefined, { maximumFractionDigits: d });
+    if (b < 1024) return `${n(b, 0)}${NBSP}${impostazioni.t.unita_byte}`;
+    if (b < 1024 * 1024) return `${n(Math.round(b / 1024), 0)}${NBSP}KB`;
+    return `${n(b / 1024 / 1024, 1)}${NBSP}MB`;
+  }
+  const descrizione = (nome: string, i: { byte: number; quando: number }) =>
+    t.anteprima_info
+      .replace('{tipo}', (nome.split('.').pop() ?? '').toUpperCase())
+      .replace('{peso}', peso(i.byte))
+      .replace(
+        '{data}',
+        new Date(i.quando).toLocaleString(impostazioni.imp.lingua || undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      );
 
   // il rapporto (testo a larghezza fissa) riga per riga, con gli spazi iniziali come rientro
   function righeRapporto(testo: string) {
@@ -59,7 +94,7 @@
     {#if anteprima.dalVivo && aperto}
       <div class="risultato vivo">
         <div class="testa-vivo">
-          <h2 class="nome-file">{aperto.nome}</h2>
+          <h2 class="nome-file">{strumenti.nomeOra(aperto.id, aperto.nome)}</h2>
           <span class="aiuto">{anteprima.vivoInCorso ? t.vivo_aggiorno : t.vivo_aiuto}</span>
         </div>
         <p class="aiuto percorso">{strumenti.inModifica ? t.modifica_dove : voceScelta ? voceScelta.percorso : t.senza_file_dove}</p>
@@ -69,7 +104,7 @@
           <p class="errore">{esito.messaggio}</p>
         {:else if esito?.stato === 'ok'}
           <div class="barra-esito">
-            <span class="fatto">✓ {t.vivo_salvata}</span>
+            {#if daRifare}<span class="da-rifare">○ {daRifare}</span>{:else}<span class="fatto">✓ {t.vivo_salvata}</span>{/if}
             <button class="indietro" title={impostazioni.conTasti(t.mostra_nel_finder, 'mostra_finder')} onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
         {/if}
@@ -120,6 +155,8 @@
           <div class="senza-vista">
             <Icona nome={`ruolo-${voceScelta.ruolo || 'altri'}` as NomeIcona} size={40} />
             <p class="aiuto">{t.anteprima_assente}</p>
+            {#if info}<p class="aiuto">{descrizione(voceScelta.nome, info)}</p>{/if}
+            <button class="indietro" title={impostazioni.conTasti(t.mostra_nel_finder, 'mostra_finder')} onclick={() => voceScelta && revealItemInDir(voceScelta.percorso)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
         {/if}
         {#if esito?.stato === 'lavoro'}
@@ -129,7 +166,7 @@
           <p class="errore">{esito.messaggio}</p>
         {:else if esito?.stato === 'ok'}
           <div class="barra-esito">
-            <span class="fatto">✓ {t.fatto}</span>
+            {#if daRifare}<span class="da-rifare">○ {daRifare}</span>{:else}<span class="fatto">✓ {t.fatto}</span>{/if}
             <button class="indietro" title={impostazioni.conTasti(t.mostra_nel_finder, 'mostra_finder')} onclick={() => esito.stato === 'ok' && revealItemInDir(esito.uscita)}><Icona nome="finder" />{t.mostra_nel_finder}</button>
           </div>
           {#if anteprima.viste.length}
@@ -246,8 +283,21 @@
     justify-content: space-between;
     margin-bottom: 18px;
   }
+  .barra-esito {
+    gap: var(--s3);
+  }
   .barra-esito .indietro {
     margin-bottom: 0;
+    flex: none;
+    white-space: nowrap;
+  }
+  .da-rifare {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--attenzione-testo);
+  }
+  .senza-vista .aiuto {
+    margin: 0;
   }
   .fatto {
     font-size: 13px;

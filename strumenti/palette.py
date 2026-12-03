@@ -232,7 +232,7 @@ def main(args):
     R += ['', 'CAMPIONI', sep,
           '  %s   per lo schermo e il web' % os.path.basename(base + '_palette_rgb.ase'),
           '  %s  per la stampa' % os.path.basename(base + '_palette_cmyk.ase'),
-          '  In Affinity: pannello Campioni › menu › Importa palette › scegli il file .ase.',
+          '  In InDesign, Illustrator o Affinity: pannello Campioni › importa il file .ase.',
           '  In InDesign: pannello Campioni › menu › Carica campioni.', '',
           'DA CONTROLLARE', sep,
           '  ☐ I CMYK sono indicativi (conversione senza profilo): per i colori importanti chiedi una prova di stampa.',

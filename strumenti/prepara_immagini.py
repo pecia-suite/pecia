@@ -239,7 +239,7 @@ def collect(args, work):
                     if got:
                         files.append(got)
                     else:
-                        missing.append(f + ' (PDF senza immagini dentro: inseriscilo direttamente in Affinity)')
+                        missing.append(f + ' (PDF senza immagini dentro: inseriscilo direttamente nell’impaginazione)')
         elif a.lower().endswith(EXT):
             files.append(a)
         elif a.lower().endswith(DOCS):
@@ -285,7 +285,7 @@ def main(args, profile, scelte=None):
     dest_prof = profilo(file_prof) if file_prof else None
     work = tempfile.mkdtemp(prefix='immagini_')
     try:
-        avanzamento.passo(0, 0, 'Cerco le immagini')
+        avanzamento.passo(0, 0, 'Ricerca delle immagini')
         files, missing, sources, didascalie = collect(args, work)
         if not files and not missing:
             sys.exit('Nessuna immagine trovata: scegli la cartella delle immagini, delle immagini o il manoscritto.')
@@ -399,7 +399,7 @@ def main(args, profile, scelte=None):
                  'Scelte: %s; %s; %s; %s.' % (nome_dest, 'JPG qualità massima' if jpg else 'TIFF senza perdita',
                                              'piccole portate a 300 dpi' if upscale else 'nessun ingrandimento',
                                              'livelli automatici leggeri' if livelli else 'nessun ritocco'), '']
-        avanzamento.passo(len(files), len(files), 'Scrivo il rapporto')
+        avanzamento.passo(len(files), len(files), 'Scrittura del rapporto')
         brief = '%d immagini preparate' % len(rows)
         if not web:
             brief += ('; %d troppo piccol%s' % (len(small), 'a' if len(small) == 1 else 'e')) if small else ', nessuna troppo piccola'

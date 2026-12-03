@@ -479,7 +479,7 @@ def build(pdf_path, pairs, color, size, paper, shadow, tilt, cover):
 def main(pdf_path, pages=None, color_name='sabbia', count=4, fmt='fiverr', paper='avorio', shadow='morbida',
          tilt=False, cover='grigio'):
     orig = pdf_path
-    avanzamento.passo(0, 0, 'Scelgo le doppie pagine')
+    avanzamento.passo(0, 0, 'Scelta delle doppie pagine')
     pdf_path, doppi = cp.pagine_singole(pdf_path)
     if doppi:
         print('il PDF è a doppie pagine (%d fogli doppi): le divido' % doppi, file=sys.stderr)
@@ -507,7 +507,7 @@ def main(pdf_path, pages=None, color_name='sabbia', count=4, fmt='fiverr', paper
             os.remove(pdf_path)
         except OSError:
             pass
-    avanzamento.passo(len(pairs), len(pairs) + 1, 'Salvo l’immagine')
+    avanzamento.passo(len(pairs), len(pairs) + 1, 'Salvataggio dell’immagine')
     base = os.path.splitext(os.path.abspath(orig))[0] + '_mockup_%d_%s' % (count, fmt)
     if rgb is None:
         base += '_trasparente'
@@ -533,7 +533,7 @@ def window_spec():
              'aiuto': 'Vuoto: apertura di capitolo, immagine, note, testo pieno'},
             {'tipo': 'sezione', 'etichetta': 'Immagine'},
             {'etichetta': 'Formato', 'tipo': 'popup', 'chiave': 'formato',
-             'voci': [['fiverr', 'Orizzontale – 1280×769, gallerie Fiverr e Reedsy (+ PNG 4000×2403)'],
+             'voci': [['fiverr', 'Orizzontale – 1280×769, gallerie di portfolio (+ PNG 4000×2403)'],
                       ['quadrato', 'Quadrato – 1080×1080 (+ PNG 3000×3000)'],
                       ['verticale', 'Verticale 4:5 – 1080×1350 (+ PNG 2400×3000)']]},
             {'etichetta': 'Sfondo', 'tipo': 'popup', 'chiave': 'sfondo',
