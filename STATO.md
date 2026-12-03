@@ -2,6 +2,18 @@
 
 *Da aggiornare alla fine di ogni sessione. La parte in alto è sempre quella attuale.*
 
+## La pagina dell'app divisa in pezzi (3 dicembre 2026)
+
+**Cosa è fatto.** Pulizia che non si vede: la pagina principale è passata da circa 1.900 a circa 140 righe. La colonna della libreria, l'anteprima al centro e il pannello degli strumenti hanno ciascuno un file proprio, e anche la memoria dell'app (progetto, strumenti, operazioni e «Aggiorna tutto», anteprime, impostazioni, menu, tasti). L'app deve comportarsi e vedersi **come prima**.
+
+**Provato nell'app vera** (copie dei file di `/esempi`), tutto come prima: Pulisci con avanzamento e rapporto; Crea copertina con anteprima dal vivo, colori e contagocce; «Da rifare», «Aggiorna tutto» con «Versioni precedenti» e occhio; titolo scritto nella Scheda che arriva in Crea copertina; frecce, Spazio, Esc, ricerca strumenti; Salva, «Salvare?», chiudi e riapri; Impostazioni. Controllo del codice senza errori né avvisi.
+
+**Cosa provare tu** (cinque minuti, apri `app/src-tauri/target/release/bundle/macos/Pecia.app`): trascina un file nella finestra; prova il doppio clic dove di solito lo usi; scegli un file con «Aggiungi file…»; cambia una voce da un menu a tendina; scrivi un titolo **con più parole** nella Scheda del libro. Sono le cose che da fuori non si possono comandare. Non riprovati dopo la divisione: «Ferma», «Modifica copertina», «Raccogli i file…», l'app in inglese.
+
+**Un difetto trovato** (c'era già prima, non è stato toccato): con **Crea copertina** aperto sull'interno, se si clicca la riga di un'operazione **Pulisci** sotto un altro file, il pannello dice «Pulisci» ma mostra le opzioni e il pulsante di Crea copertina. Si sistema in poco; è il primo passo consigliato.
+
+**Prossimo passo.** Correggere quel difetto, con **Sonnet, effort medio**, in una **sessione nuova**. Poi il tuo giro di prova e le risposte al punto 3 qui sotto; dopo, le versioni delle fonti con **Opus, effort alto**.
+
 ## Rapporto della notte (3 dicembre 2026)
 
 L'app da aprire: `app/src-tauri/target/release/bundle/macos/Pecia.app` (quella definitiva) o `app/src-tauri/target/debug/bundle/macos/Pecia.app`. Sono ricostruite tutte e due con il lavoro di stanotte.
@@ -52,7 +64,7 @@ L'app da aprire: `app/src-tauri/target/release/bundle/macos/Pecia.app` (quella d
 - **«Ferma»** di «Aggiorna tutto»; l'occhio dopo chiudi e riapri; rifare una **copertina** dall'app (le versioni sono provate in automatico).
 - L'**inglese** dei passi da 4 in poi. In inglese restano in italiano le opzioni degli strumenti e i messaggi d'errore.
 - Finestre di scelta file, menu a tendina e doppio clic: dal fondo non si comandano.
-- **Pulizia a metà**: la pagina principale dell'interfaccia è ancora circa 1.900 righe; va divisa con calma.
+- ~~Pulizia a metà~~: la pagina dell'interfaccia è stata divisa (vedi in alto).
 - **Non fatte**: le versioni delle fonti (v1, v2).
 - Nessun passo si è bloccato o è stato annullato.
 
@@ -74,7 +86,7 @@ Le tue impostazioni e la libreria sono rimesse com'erano; la cartella di prova �
 
 ### 6. Prossimo passo
 
-Prima il tuo giro di prova e le risposte al punto 3: le rifiniture si fanno con **Sonnet, effort medio**. Dopo, per le **versioni delle fonti** o per finire di dividere la pagina: **Opus, effort alto** (`/model opus`, `/effort high`), in una sessione nuova.
+Vedi il «Prossimo passo» nella sezione in cima.
 
 ### Diario dei passi
 

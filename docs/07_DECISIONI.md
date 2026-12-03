@@ -271,3 +271,10 @@ Una riga per decisione, la più recente in alto. Chi cambia idea aggiunge una ri
 ## 2026-12-03 · Secondo dimagrimento
 
 - Nuovi tagli in `app/python/dimagrisci.sh` (vedi `03_ARCHITETTURA.md`) e `opt-level = "s"` per il programma Rust: il lavoro pesante è in Python, la differenza di velocità non si sente. Verificati a mano: PDF cifrato AES-256 (pypdf e pdfplumber), mediane di numpy, ReportLab. Restano cryptography (serve ai PDF protetti, comuni in tipografia) e i dizionari non compressi (gli script non si toccavano in questo passo).
+
+## 2026-12-03 · Lo stato dell'interfaccia in moduli
+
+- La pagina (`routes/+page.svelte`) ora compone e collega gli eventi della finestra. La colonna di sinistra, il centro e quella di destra sono `PannelloLibreria`, `Anteprima`, `PannelloStrumenti`; lo stato condiviso è in `app/src/lib/stato/` (`impostazioni`, `progetto`, `strumenti`, `operazioni`, `anteprima`, `menu`, `comandi`), ciascuno un oggetto unico con `$state`; i tipi comuni in `lib/comune.ts`.
+- In una cartella a parte perché il disco del Mac non distingue le maiuscole: `impostazioni.svelte.ts` e `Impostazioni.svelte` nella stessa cartella si confondono.
+- Gli `$effect` stanno in metodi `effetti()` chiamati dalla pagina: l'ordine delle chiamate conta e va tenuto.
+- Nessun cambio di comportamento, difetti compresi (quello noto è in `STATO.md`).
