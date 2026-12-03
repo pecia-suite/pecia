@@ -8,7 +8,7 @@
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import { linguaDiSistema, testi, type Lingua } from '$lib/testi';
   import Opzioni, { type Spec, type LegameColore } from '$lib/Opzioni.svelte';
-  import Libreria, { type Voce, conGenitori, ordina } from '$lib/Libreria.svelte';
+  import Libreria, { type Voce, type Operazione, conGenitori, ordina } from '$lib/Libreria.svelte';
   import { aHex, daHex, ritocca } from '$lib/colore';
   import Componente from '$lib/Componente.svelte';
   import Icona from '$lib/Icona.svelte';
@@ -217,6 +217,8 @@
   // di prima; il file di partenza è quello della sua cartella, non quello scelto nella libreria
   let inModifica = $state<{ file: string | null } | null>(null);
   async function apriModifica(nome: string) {
+    chiaveAperta = null;
+    iniziali = null;
     aperto = { id: 'copertina', nome };
     spec = null;
     errore = '';
@@ -260,6 +262,10 @@
     if (comp) await componenti.aggiorna(comp);
     if (s.id === 'modifica_copertina') return apriModifica(s.nome);
     if (s.id === 'scheda') return apriScheda(s.nome);
+    // passando da uno strumento all'altro (riga della libreria, pillola) le scelte di quello di prima non si
+    // ricordano più: altrimenti lo svuotare del pannello qui sotto le cancellerebbe
+    chiaveAperta = null;
+    iniziali = null;
     inModifica = null;
     aperto = { id: s.id, nome: s.nome };
     spec = null;
@@ -315,7 +321,18 @@
   const estensioni = ['docx', 'doc', 'odt', 'rtf', 'pdf', 'png', 'jpg', 'jpeg', 'tif', 'tiff', 'txt', 'idml', 'pecia'];
   type Esito =
     | { stato: 'lavoro' }
-    | { stato: 'ok'; uscita: string; cartella: string; rapporto: string; anteprima: string; strumento: string; nome: string }
+    | {
+        stato: 'ok';
+        uscita: string;
+        cartella: string;
+        rapporto: string;
+        anteprima: string;
+        strumento: string;
+        nome: string;
+        /** quando è partito il lavoro (ms) e con quali scelte: servono a capire se è «da rifare» */
+        quando?: number;
+        scelte?: Record<string, string>;
+      }
     | { stato: 'errore'; messaggio: string };
   let libreria = $state<Voce[]>([]);
   // le cartelle della libreria (del progetto, non del disco), anche quelle vuote
@@ -340,7 +357,9 @@
   let albero = $state<ReturnType<typeof Libreria> | null>(null);
   let scelto = $state<string | null>(null);
   const fileInUso = $derived(inModifica ? inModifica.file : scelto);
+  // i risultati, uno per file e strumento (le «operazioni» sotto ogni fonte): chiave «file\nstrumento»
   let esiti = $state<Record<string, Esito>>({});
+  const chiaveEsito = (file: string, strumento: string) => file + '\n' + strumento;
   let trascino = $state(false);
   let avviso = $state('');
 
@@ -432,7 +451,17 @@
     scelto: string;
     aperto: string;
     scelte: { strumento: string; file: string; scelte: Record<string, string> }[];
-    esiti: { file: string; strumento: string; nome: string; uscita: string; cartella: string; rapporto: string; anteprima: string }[];
+    esiti: {
+      file: string;
+      strumento: string;
+      nome: string;
+      uscita: string;
+      cartella: string;
+      rapporto: string;
+      anteprima: string;
+      quando?: number;
+      scelte?: Record<string, string>;
+    }[];
     scheda?: Record<string, string>;
   };
   const VUOTO: StatoLavoro = { libreria: [], cartelle: [], cartella_di: {}, ruolo_di: {}, da_confermare: [], scelto: '', aperto: '', scelte: [], esiti: [], scheda: {} };
@@ -450,11 +479,12 @@
       return { strumento: k.slice(0, i), file: k.slice(i + 1), scelte: { ...v } };
     }),
     // i risultati dei file sempre disponibili non fanno parte del progetto
-    esiti: Object.entries(esiti).flatMap(([file, e]) =>
-      e.stato === 'ok' && (!file || libreria.some((v) => v.percorso === file))
-        ? [{ file, strumento: e.strumento, nome: e.nome, uscita: e.uscita, cartella: e.cartella, rapporto: e.rapporto, anteprima: e.anteprima }]
-        : [],
-    ),
+    esiti: Object.entries(esiti).flatMap(([k, e]) => {
+      const file = k.slice(0, k.indexOf('\n'));
+      if (e.stato !== 'ok' || (file && !libreria.some((v) => v.percorso === file))) return [];
+      const { stato: _, ...resto } = e;
+      return [{ file, ...resto }];
+    }),
     scheda: pulita(scheda),
   }));
   // il file scelto e lo strumento aperto non contano come modifiche, come la selezione in Photoshop
@@ -466,7 +496,7 @@
       st.libreria.map((p) => st.cartella_di[p] ?? ''),
       st.libreria.map((p) => (st.ruolo_di?.[p] ?? '') + (st.da_confermare?.includes(p) ? '?' : '')),
       st.scelte.map((x) => [x.strumento, x.file, Object.keys(x.scelte).sort().map((k) => [k, x.scelte[k]])]),
-      st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima]),
+      st.esiti.map((e) => [e.file, e.strumento, e.nome, e.uscita, e.cartella, e.rapporto, e.anteprima, e.quando ?? 0, firmaScelte(e.scelte)]),
       Object.entries(st.scheda ?? {}).sort(),
     ]);
   let salvatoStato: StatoLavoro = VUOTO;
@@ -496,11 +526,13 @@
     memoria = Object.fromEntries(st.scelte.map((x) => [x.strumento + '\n' + x.file, { ...x.scelte }]));
     scheda = { ...(st.scheda ?? {}) };
     schedaPrima = pulita(scheda);
-    esiti = Object.fromEntries(st.esiti.map(({ file, ...e }) => [file, { stato: 'ok' as const, ...e }]));
+    // i progetti di prima hanno un risultato per file: la chiave nuova si fa con il suo strumento
+    esiti = Object.fromEntries(st.esiti.map(({ file, ...e }) => [chiaveEsito(file, e.strumento), { stato: 'ok' as const, ...e }]));
     senzaFileDi = st.esiti.find((e) => !e.file)?.nome ?? '';
     const s = tuttiGliStrumenti.find((x) => x.id === st.aperto);
     if (s) await apri(s);
     riconosci();
+    aggiornaDate();
   }
 
   // la sessione (tutto il lavoro e il progetto aperto) si ricorda a ogni cambio, anche se l'app si chiude male:
@@ -696,7 +728,7 @@
   });
   function togli(p: string) {
     libreria = libreria.filter((v) => v.percorso !== p);
-    delete esiti[p];
+    for (const k of Object.keys(esiti)) if (k.startsWith(p + '\n')) delete esiti[k];
     if (scelto === p) scelto = libreria[0]?.percorso ?? null;
   }
   async function scegliDalMac() {
@@ -743,7 +775,6 @@
   // senza un file scelto (strumenti come Gabarit) il risultato si tiene sotto la chiave vuota
   const SENZA = '';
   let senzaFileDi = $state('');
-  const inLavoro = $derived(esiti[scelto ?? SENZA]?.stato === 'lavoro');
   // ---- avanzamento: per ogni file al lavoro, a che punto è lo script (evento «strumento» dal nucleo).
   // La barra resta almeno MINIMO ms e chiude con un breve «Fatto»: anche i lavori veloci non lampeggiano.
   type Lavoro = { strumento: string; nome: string; inviato: string; inizio: number; passo?: Passo; finito?: boolean };
@@ -751,6 +782,8 @@
   const MINIMO = 400;
   const FATTO_PER = 900;
   const lavoroQui = $derived(lavori[scelto ?? SENZA]);
+  // un lavoro alla volta per file
+  const inLavoro = $derived(!!lavori[scelto ?? SENZA] && !lavori[scelto ?? SENZA].finito);
   const lavoroNelPannello = $derived(lavoroQui && lavoroQui.strumento === aperto?.id ? lavoroQui : undefined);
   const percentoDi = (l: Lavoro) => (l.passo && l.passo.totale > 0 ? Math.min(100, Math.floor((l.passo.fatto / l.passo.totale) * 100)) : null);
   onMount(() => {
@@ -778,22 +811,28 @@
     const file = scelto ?? SENZA;
     if (!scelto) senzaFileDi = aperto.nome;
     const inizio = performance.now();
+    const chiave = chiaveEsito(file, quale.id);
     lavori[file] = { strumento: quale.id, nome: quale.nome, inviato: fileInUso ?? '', inizio };
-    esiti[file] = { stato: 'lavoro' };
+    esiti[chiave] = { stato: 'lavoro' };
     let nuovo: Esito;
+    const quando = Date.now();
+    const usate = $state.snapshot(scelte) as Record<string, string>;
     try {
+      // con un progetto salvato le uscite vanno nella sua cartella «… – Uscite»; senza, accanto al file
       const r = await invoke<{ uscita: string; cartella: string; rapporto: string; anteprima: string }>('esegui_strumento', {
         strumento: quale.id,
         file: fileInUso ?? null,
-        scelte: $state.snapshot(scelte),
+        scelte: usate,
+        progetto: inModifica ? null : progetto,
       });
-      nuovo = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome };
+      nuovo = { stato: 'ok', ...r, strumento: quale.id, nome: quale.nome, quando, scelte: { ...usate } };
     } catch (e) {
       nuovo = { stato: 'errore', messaggio: String(e) };
     }
     const resta = MINIMO - (performance.now() - inizio);
     if (resta > 0) await new Promise((r) => setTimeout(r, resta));
-    esiti[file] = nuovo;
+    esiti[chiave] = nuovo;
+    aggiornaDate();
     const l = lavori[file];
     if (!l || l.inizio !== inizio) return;
     if (nuovo.stato !== 'ok') {
@@ -805,7 +844,60 @@
       if (lavori[file]?.inizio === inizio) delete lavori[file];
     }, FATTO_PER);
   }
-  const esito = $derived(esiti[scelto ?? SENZA]);
+  // al centro il risultato dello strumento aperto sul file scelto; senza strumento aperto, il file
+  const esito = $derived(aperto ? esiti[chiaveEsito(scelto ?? SENZA, aperto.id)] : undefined);
+
+  // ---- le operazioni sotto le fonti (struttura del progetto, passo 3): ogni strumento usato su un file è una
+  // riga sotto il file, con il suo stato. «Da rifare» quando il file è cambiato dopo il lavoro o quando le scelte
+  // ricordate non sono più quelle con cui è stato fatto. Le date dei file si rileggono quando il progetto si apre,
+  // dopo ogni lavoro e quando si torna su Pecia (il manoscritto magari è stato corretto in Word).
+  const firmaScelte = (sc?: Record<string, string>) =>
+    sc ? JSON.stringify(Object.keys(sc).sort().map((k) => [k, String(sc[k] ?? '')])) : '';
+  let dataDi = $state<Record<string, number>>({});
+  async function aggiornaDate() {
+    const percorsi = [...new Set(Object.keys(esiti).map((k) => k.slice(0, k.indexOf('\n'))).filter(Boolean))];
+    if (!percorsi.length) return;
+    const r = await invoke<Record<string, number>>('date_dei_file', { percorsi }).catch(() => ({}) as Record<string, number>);
+    dataDi = Object.fromEntries(Object.entries(r).map(([p, ms]) => [p, Number(ms) || 0]));
+  }
+  onMount(() => {
+    const via = getCurrentWindow().onFocusChanged((e) => {
+      if (e.payload) aggiornaDate();
+    });
+    return () => {
+      via.then((f) => f());
+    };
+  });
+  /** perché un'operazione è da rifare: 'file', 'scelte', o '' se è aggiornata */
+  function perche(file: string, strumento: string, e: Esito): '' | 'file' | 'scelte' {
+    if (e.stato !== 'ok') return '';
+    if (e.quando && (dataDi[file] ?? 0) > e.quando) return 'file';
+    const ricordate = memoria[strumento + '\n' + file] ?? memoria[strumento + '\n'];
+    if (ricordate && e.scelte && firmaScelte($state.snapshot(ricordate) as Record<string, string>) !== firmaScelte(e.scelte)) return 'scelte';
+    return '';
+  }
+  const nomeDi = (id: string) => tuttiGliStrumenti.find((x) => x.id === id)?.nome ?? id;
+  const operazioni = $derived.by(() => {
+    const out: Record<string, Operazione[]> = {};
+    for (const [k, e] of Object.entries(esiti)) {
+      const i = k.indexOf('\n');
+      const file = k.slice(0, i);
+      const strumento = k.slice(i + 1);
+      if (!file) continue;
+      const motivo = perche(file, strumento, e);
+      const stato: Operazione['stato'] = e.stato === 'lavoro' ? 'lavoro' : e.stato === 'errore' ? 'errore' : motivo ? 'da_rifare' : 'aggiornata';
+      (out[file] ??= []).push({ strumento, nome: e.stato === 'ok' ? e.nome : nomeDi(strumento), stato, motivo });
+    }
+    for (const v of Object.values(out)) v.sort((a, b) => a.nome.localeCompare(b.nome));
+    return out;
+  });
+  // un clic sulla riga: il file, lo strumento con le sue scelte e il risultato al centro
+  async function apriOperazione(file: string, strumento: string) {
+    aggiornaDate();
+    scelto = file;
+    await tick();
+    if (aperto?.id !== strumento || inModifica) await apri({ id: strumento, nome: nomeDi(strumento) });
+  }
 
   // se cambia il file scelto, le opzioni proposte dal file (titolo, formato, immagini) si rileggono;
   // quello che hai già scritto o scelto resta, cambiano solo i valori proposti che non avevi toccato
@@ -1134,7 +1226,18 @@
         <Icona nome="cartella-nuova" />
       </button>
     </div>
-    <Libreria bind:this={albero} bind:voci={libreria} bind:cartelle bind:fissati bind:scelto {t} ontogli={togli} />
+    <Libreria
+      bind:this={albero}
+      bind:voci={libreria}
+      bind:cartelle
+      bind:fissati
+      bind:scelto
+      {t}
+      ontogli={togli}
+      {operazioni}
+      operazioneAperta={aperto && !inModifica ? aperto.id : null}
+      onoperazione={apriOperazione}
+    />
     {#if libreria.length === 0 && cartelle.length === 0}
       <div class="vuoto-libreria">
         <p class="vuoto-titolo">{trascino ? t.rilascia_qui : t.libreria_vuota_titolo}</p>

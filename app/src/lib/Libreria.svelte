@@ -4,6 +4,14 @@
   export type Voce = { percorso: string; nome: string; cartella: string; ruolo?: string; incerto?: boolean };
   export const RUOLI = ['manoscritto', 'interno', 'copertina', 'immagini', 'materiali', 'altri'] as const;
   export type Ruolo = (typeof RUOLI)[number];
+  /** Uno strumento usato su un file, come riga sotto il file (struttura del progetto, passo 3).
+   *  motivo: perché è da rifare (il file o le scelte sono cambiati dopo il lavoro). */
+  export type Operazione = {
+    strumento: string;
+    nome: string;
+    stato: 'aggiornata' | 'da_rifare' | 'lavoro' | 'errore';
+    motivo?: '' | 'file' | 'scelte';
+  };
 
   /** «A/B/C» → ["A", "A/B", "A/B/C"]: una cartella porta con sé quelle che la contengono. */
   export function conGenitori(c: string): string[] {
@@ -30,6 +38,9 @@
     scelto = $bindable(null),
     t,
     ontogli,
+    operazioni = {},
+    operazioneAperta = null,
+    onoperazione = () => {},
   }: {
     voci: Voce[];
     cartelle: string[];
@@ -38,7 +49,21 @@
     scelto: string | null;
     t: Testi;
     ontogli: (percorso: string) => void;
+    /** le operazioni di ogni file, per percorso */
+    operazioni?: Record<string, Operazione[]>;
+    /** lo strumento aperto a destra (la sua riga sotto il file scelto si vede accesa) */
+    operazioneAperta?: string | null;
+    onoperazione?: (percorso: string, strumento: string) => void;
   } = $props();
+
+  const titoloOperazione = (o: Operazione) =>
+    o.stato === 'da_rifare'
+      ? o.motivo === 'file'
+        ? t.op_file_cambiato
+        : t.op_scelte_cambiate
+      : t.op_apri.replace('{nome}', o.nome);
+  const scrittaStato = (o: Operazione) =>
+    o.stato === 'da_rifare' ? t.op_da_rifare : o.stato === 'lavoro' ? t.op_in_corso : o.stato === 'errore' ? t.op_errore : '';
 
   const chiuse = new SvelteSet<string>();
   // la cartella col nome in modifica (rinomina, o appena creata)
@@ -240,6 +265,15 @@
       <button class="puntina" onclick={() => fissa(v.percorso)} title={t.fissa} aria-label={t.fissa}><Icona nome="puntina" /></button>
       <button class="togli" onclick={() => ontogli(v.percorso)} title={t.rimuovi} aria-label={t.rimuovi}><Icona nome="rimuovi" /></button>
     </li>
+    {#each operazioni[v.percorso] ?? [] as o (o.strumento)}
+      <li class="operazione" class:attiva={v.percorso === scelto && o.strumento === operazioneAperta} style:--livello={livello}>
+        <button onclick={() => onoperazione(v.percorso, o.strumento)} title={titoloOperazione(o)}>
+          <span class="stato {o.stato}" aria-hidden="true"></span>
+          <span class="nome">{o.nome}</span>
+          {#if scrittaStato(o)}<span class="scritta {o.stato}">{scrittaStato(o)}</span>{/if}
+        </button>
+      </li>
+    {/each}
   {/each}
 {/snippet}
 
@@ -464,6 +498,77 @@
     padding: 4px 8px 4px 2px;
     cursor: pointer;
     line-height: 0;
+  }
+  /* le operazioni sotto il file, rientrate sotto il suo nome, come gli effetti sotto un livello */
+  .operazione button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    padding: 3px 8px 3px calc(36px + var(--rientro));
+    font: inherit;
+    font-size: 12px;
+    color: var(--testo-2);
+    text-align: left;
+    background: none;
+    border: 0;
+    border-radius: var(--raggio);
+    cursor: pointer;
+  }
+  .operazione button:hover {
+    color: var(--testo);
+  }
+  .operazione.attiva button {
+    color: var(--testo);
+    background: var(--rilievo);
+  }
+  .operazione .nome {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* lo stato: un pallino pieno = aggiornata; vuoto e colorato = da rifare; che pulsa = in corso */
+  .stato {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--testo-3);
+  }
+  .stato.aggiornata {
+    background: #79b38a;
+  }
+  .stato.da_rifare {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px #d9a441;
+  }
+  .stato.errore {
+    background: #e8a07a;
+  }
+  .stato.lavoro {
+    background: var(--accento);
+    animation: pulsa 1s ease-in-out infinite alternate;
+  }
+  @keyframes pulsa {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.3;
+    }
+  }
+  .scritta {
+    flex: none;
+    font-size: 11px;
+    color: var(--testo-3);
+  }
+  .scritta.da_rifare {
+    color: #d9a441;
+  }
+  .scritta.errore {
+    color: #e8a07a;
   }
   .errore {
     font-size: 12px;

@@ -209,6 +209,13 @@ La regola «non riscrivere gli script prima della 1.0» cade. Al suo posto: **si
 - Ogni valore si converte esplicitamente (un numero può arrivare come testo).
 - Script che parlano oggi: Copertina 3D (fasi e campioni di Blender), Mockup 2D (una riga per doppia pagina), Prepara immagini (una per immagine), Pulisci ed Ebook (le fasi principali).
 
+### Protocollo delle uscite (in uso dal 03/12/2026)
+
+- Con un progetto salvato il nucleo mette nella variabile d'ambiente **`PECIA_USCITE`** la cartella delle uscite del progetto («Libro – Uscite», accanto al `.pecia`). Senza progetto salvato la variabile non c'è e tutto va come prima, accanto al file.
+- Gli strumenti di cui il nucleo prepara la cartella (Confronta, Correzioni, Indice, Controlla PDF, Gabarit, Ebook, Copertina, Mockup, Copertina 3D, Palette) la ricevono già dentro «… – Uscite»: non devono fare niente.
+- Gli script che scelgono da soli dove scrivere chiedono la cartella a `strumenti/condivisi/uscite.py`: `cartella_di(sorgente)` restituisce `PECIA_USCITE` se c'è, altrimenti la cartella del file. Il nome della cartella che creano lì dentro resta quello di sempre («romanzo – Pulisci»). Oggi: Pulisci, Conta parole, Prepara immagini, Miniatura in negozio, Esporta per social.
+- L'anteprima dal vivo (cartella provvisoria) non riceve mai la variabile.
+
 ### Divisioni proposte (da verificare script per script)
 
 | Oggi | Domani |
@@ -224,7 +231,7 @@ La regola «non riscrivere gli script prima della 1.0» cade. Al suo posto: **si
 
 *Confermato dal curatore il 2 dicembre 2026: prima i Componenti, poi la struttura del progetto, poi il resto dei mockup. Il resto della proposta va riletto prima di cominciare la struttura.*
 
-*Stato (03/12/2026): Componenti fatti; della struttura sono fatte la **scheda del libro** e le **fonti con un ruolo** (`.pecia` versione 2, pagine lette dall'interno; vedi `07_DECISIONI.md`). Le **versioni** di una fonte (v1, v2…) non ci sono ancora. Prossimo: operazioni sotto le fonti, con stato e uscite in una cartella del progetto.*
+*Stato (03/12/2026): Componenti fatti; della struttura sono fatte la **scheda del libro** e le **fonti con un ruolo** (`.pecia` versione 2, pagine lette dall'interno; vedi `07_DECISIONI.md`). Le **versioni** di una fonte (v1, v2…) non ci sono ancora. Delle **operazioni** è fatto il primo pezzo (03/12/2026): righe sotto le fonti con stato aggiornata / da rifare / in corso / errore, un clic riapre strumento e risultato, uscite in «Libro – Uscite». Mancano occhio, «Aggiorna tutto», catene, varianti, uscite sotto la riga, «Versioni precedenti» e cestino del progetto.*
 
 Le parti dipendono una dall'altra: se continuiamo il 3D sul modello di oggi, poi va rifatto. Proposta:
 

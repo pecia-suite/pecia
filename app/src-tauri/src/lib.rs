@@ -565,6 +565,7 @@ async fn esegui_strumento(
     strumento: String,
     file: Option<String>,
     scelte: HashMap<String, String>,
+    progetto: Option<String>,
 ) -> Result<Risultato, String> {
     let documenti = app.path().document_dir().unwrap_or_else(|_| std::env::temp_dir());
     let mut motore = Motore::dell_app(&app);
@@ -579,7 +580,29 @@ async fn esegui_strumento(
             serde_json::json!({"strumento": strumento, "file": file, "fatto": p.fatto, "totale": p.totale, "testo": p.testo}),
         );
     };
-    esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, &avanza)
+    let uscite = progetto.filter(|p| !p.trim().is_empty()).map(|p| uscite_del_progetto(Path::new(&p)));
+    esegui_in(&motore, &strumento, &file, &scelte, &documenti.join("Pecia"), None, uscite.as_deref(), &avanza)
+}
+
+/// Le uscite di un progetto salvato (struttura del progetto, passo 3): una cartella sola accanto al `.pecia`,
+/// «Libro – Uscite», con dentro una cartella per file e strumento («romanzo – Pulisci»). Le fonti restano dove sono.
+fn uscite_del_progetto(progetto: &Path) -> PathBuf {
+    let nome = progetto.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "Progetto".into());
+    progetto.parent().unwrap_or(Path::new(".")).join(format!("{nome} \u{2013} Uscite"))
+}
+
+/// Quando è stato cambiato l\u{2019}ultima volta ogni file (millisecondi dal 1970): serve a capire se
+/// un\u{2019}operazione fatta prima è «da rifare». I file che non si leggono non ci sono.
+#[tauri::command]
+fn date_dei_file(percorsi: Vec<String>) -> HashMap<String, f64> {
+    percorsi
+        .into_iter()
+        .filter_map(|p| {
+            let quando = std::fs::metadata(&p).ok()?.modified().ok()?;
+            let ms = quando.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as f64;
+            Some((p, ms))
+        })
+        .collect()
 }
 
 /// A che punto è uno script: una riga `PECIA_AVANZAMENTO {"fatto": 3, "totale": 12, "testo": "…"}` su stderr
@@ -1511,7 +1534,7 @@ async fn anteprima_copertina(
 fn dal_vivo(motore: &Motore, file: &str, scelte: &HashMap<String, String>, dir: &Path) -> Result<DalVivo, String> {
     let mut scelte = scelte.clone();
     scelte.insert("_vivo".into(), "1".into());
-    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir), &|_| {})?;
+    let r = esegui_in(motore, "copertina", file, &scelte, dir, Some(dir), None, &|_| {})?;
     // l\u{2019}immagine la fa già Crea copertina (un processo solo); se manca, come prima
     let pronta = std::fs::read_dir(dir).ok().and_then(|d| {
         d.flatten().map(|e| e.path()).find(|p| p.to_string_lossy().ends_with("_anteprima_vivo.txt"))
@@ -1698,11 +1721,13 @@ fn esegui(
     scelte: &HashMap<String, String>,
     senza_file_in: &Path,
 ) -> Result<Risultato, String> {
-    esegui_in(motore, nome, file, scelte, senza_file_in, None, &|_| {})
+    esegui_in(motore, nome, file, scelte, senza_file_in, None, None, &|_| {})
 }
 
 /// `prova`: una cartella provvisoria dove fare una prova (l\u{2019}anteprima dal vivo della copertina): niente copie,
 /// niente cartelle accanto al file, tutto finisce lì dentro.
+/// `uscite`: la cartella delle uscite del progetto salvato; senza, le uscite nascono accanto al file (come prima).
+#[allow(clippy::too_many_arguments)]
 fn esegui_in(
     motore: &Motore,
     nome: &str,
@@ -1710,6 +1735,7 @@ fn esegui_in(
     scelte: &HashMap<String, String>,
     senza_file_in: &Path,
     prova: Option<&Path>,
+    uscite: Option<&Path>,
     avanza: &dyn Fn(Passo),
 ) -> Result<Risultato, String> {
     let s = strumento(nome).ok_or_else(|| non_disponibile(nome))?;
@@ -1755,13 +1781,17 @@ fn esegui_in(
         lavoro = Some(c.clone());
     } else if let Some(etichetta) = s.cartella {
         if let Some(originale) = primo.clone() {
-            let radice = originale.parent().unwrap_or(Path::new(".")).to_path_buf();
+            let radice = match uscite {
+                Some(u) => u.to_path_buf(),
+                None => originale.parent().unwrap_or(Path::new(".")).to_path_buf(),
+            };
             let stem = originale.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let c = radice.join(format!("{stem} – {etichetta}"));
             std::fs::create_dir_all(&c).map_err(|_| errore_cartella())?;
             primo = Some(copia_in(&c, file, None)?);
             lavoro = Some(c);
         } else {
+            let senza_file_in = uscite.unwrap_or(senza_file_in);
             std::fs::create_dir_all(senza_file_in).map_err(|_| errore_cartella())?;
             let c = cartella_libera(senza_file_in, etichetta);
             std::fs::create_dir_all(&c).map_err(|_| errore_cartella())?;
@@ -1773,8 +1803,12 @@ fn esegui_in(
     let mut provvisoria: Option<PathBuf> = None;
     if nome == "prepara_immagini" && !["docx", "doc", "odt", "rtf", "pdf"].contains(&estensione(file).as_str()) {
         let originale = PathBuf::from(file);
-        let radice = originale.parent().unwrap_or(Path::new(".")).to_path_buf();
+        let radice = match uscite {
+            Some(u) => u.to_path_buf(),
+            None => originale.parent().unwrap_or(Path::new(".")).to_path_buf(),
+        };
         let stem = originale.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        std::fs::create_dir_all(&radice).map_err(|_| errore_cartella())?;
         let c = cartella_libera(&radice, &stem);
         std::fs::create_dir_all(&c).map_err(|_| errore_cartella())?;
         primo = Some(copia_in(&c, file, None)?);
@@ -1788,6 +1822,11 @@ fn esegui_in(
     let mut comando = motore.comando(s.script)?;
     if let Some(c) = &lavoro {
         comando.current_dir(c);
+    }
+    // gli script che scelgono da soli dove scrivere (Pulisci, Conta parole, Prepara immagini, Miniatura, Social)
+    // scrivono nella cartella delle uscite del progetto: vedi `strumenti/condivisi/uscite.py`
+    if let (Some(u), None) = (uscite, prova) {
+        comando.env("PECIA_USCITE", u);
     }
     if s.con_scelte {
         // ogni valore va riportato a testo semplice, senza tabulazioni né a capo (lezione di Pulisci 5.6);
@@ -2230,7 +2269,7 @@ pub fn run() {
             std::thread::spawn(move || acceso::prepara(&motore));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![leggi_opzioni, opzioni_scheda, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, riconosci_file, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
+        .invoke_handler(tauri::generate_handler![leggi_opzioni, opzioni_scheda, esegui_strumento, anteprime, tabelle_colore, anteprima_copertina, riapri_copertina, leggi_sessione, salva_sessione, riconosci_file, date_dei_file, apri_progetto, salva_progetto, leggi_recenti, cancella_recenti, elenca_cartella, aggiorna_menu, leggi_impostazioni, salva_impostazioni, cartella_personale, leggi_fissati, salva_fissati, raccogli_file, componenti_stato, componente_stato, componente_indica, componente_scegli, componente_browser, componente_pagine, componente_togli, componenti_lavori, componente_procura, componente_annulla])
         .build(tauri::generate_context!())
         .expect("Pecia non è riuscita ad aprire la finestra")
         .run(|app, evento| {
@@ -2641,6 +2680,41 @@ if len(sys.argv) > 2:
         // l'originale non va toccato e le uscite stanno in una cartella nuova accanto
         assert!(Path::new(&file).is_file());
         assert!(r.cartella.contains("Pulisci"));
+    }
+
+    #[test]
+    fn con_un_progetto_le_uscite_vanno_nella_cartella_del_progetto() {
+        let file = copia_di_lavoro("manoscritto_esempio.docx");
+        let fonti = Path::new(&file).parent().unwrap().to_path_buf();
+        let altrove = cartella_nuova("uscite-progetto").canonicalize().unwrap();
+        let uscite = uscite_del_progetto(&altrove.join("Il mio libro.pecia"));
+        assert_eq!(uscite, altrove.join("Il mio libro \u{2013} Uscite"));
+        let documenti = altrove.join("documenti");
+        let r = esegui_in(&m(), "pulisci", &file, &scelte_base(), &documenti, None, Some(&uscite), &|_| {}).unwrap();
+        assert!(r.uscita.starts_with(uscite.join("manoscritto_esempio \u{2013} Pulisci").to_str().unwrap()), "{}", r.uscita);
+        assert!(Path::new(&r.uscita).is_file());
+        // accanto al manoscritto non nasce niente: c'è solo lui
+        let accanto: Vec<_> = std::fs::read_dir(&fonti).unwrap().flatten().collect();
+        assert_eq!(accanto.len(), 1);
+        // anche gli script che scelgono da soli dove scrivere: Conta parole e Prepara immagini
+        let r = esegui_in(&m(), "conta_parole", &file, &HashMap::new(), &documenti, None, Some(&uscite), &|_| {}).unwrap();
+        assert_eq!(Path::new(&r.uscita), uscite.join("manoscritto_esempio_preventivo.txt"));
+        let img = fonti.join("fronte.png");
+        let crea = format!("from PIL import Image; Image.new('RGB', (600, 900), (200, 80, 40)).save(r'{}')", img.display());
+        assert!(Command::new(&m().python).args(["-c", &crea]).status().map(|s| s.success()).unwrap_or(false));
+        let r = esegui_in(&m(), "prepara_immagini", img.to_str().unwrap(), &scelte(&[("uscita", "web")]), &documenti, None, Some(&uscite), &|_| {}).unwrap();
+        assert!(r.uscita.starts_with(uscite.join("fronte \u{2013} web").to_str().unwrap()), "{}", r.uscita);
+        let accanto: Vec<_> = std::fs::read_dir(&fonti).unwrap().flatten().collect();
+        assert_eq!(accanto.len(), 2, "accanto ai file non nasce niente");
+        // senza file (Gabarit): anche lui nella cartella del progetto, non in Documenti
+        let sc = scelte(&[("stampa", "kdp"), ("legatura", "brossura"), ("formato", "6x9"), ("pagine", "240")]);
+        let r = esegui_in(&m(), "gabarit", "", &sc, &documenti, None, Some(&uscite), &|_| {}).unwrap();
+        assert!(r.uscita.starts_with(uscite.to_str().unwrap()), "{}", r.uscita);
+        assert!(!documenti.exists());
+        // le date dei file: quelli che ci sono, in millisecondi; gli altri no
+        let date = date_dei_file(vec![file.clone(), "/non/esiste.docx".into()]);
+        assert_eq!(date.len(), 1);
+        assert!(date[&file] > 1.6e12);
     }
 
     #[test]

@@ -28,6 +28,7 @@ L'ultima riga stampata è il percorso della cartella creata.
 import sys, os, io, re, json, glob, tempfile, shutil
 from PIL import Image, ImageOps, ImageFilter, ImageCms
 from condivisi import avanzamento
+from condivisi.uscite import cartella_di as cartella_uscite
 
 VERSIONE = '2.1'
 EXT = ('.jpg', '.jpeg', '.png', '.tif', '.tiff', '.bmp', '.gif', '.webp', '.heic')
@@ -290,11 +291,13 @@ def main(args, profile, scelte=None):
             sys.exit('Nessuna immagine trovata: scegli la cartella delle immagini, delle immagini o il manoscritto.')
         first = os.path.abspath(args[0]).rstrip('/')
         if first.lower().endswith(DOCS):
-            out_dir = os.path.splitext(first)[0] + (' – immagini web' if web else ' – immagini stampa')
+            out_dir = os.path.join(cartella_uscite(first), os.path.splitext(os.path.basename(first))[0]
+                                   + (' – immagini web' if web else ' – immagini stampa'))
             label = os.path.basename(first)
         else:
             base_dir = first if os.path.isdir(first) else os.path.dirname(first)
-            out_dir = base_dir.rstrip('/') + (' – web' if web else ' – stampa')
+            out_dir = os.path.join(cartella_uscite(base_dir), os.path.basename(base_dir.rstrip('/'))
+                                   + (' – web' if web else ' – stampa'))
             label = base_dir
         os.makedirs(out_dir, exist_ok=True)
         gw, gh = cfg['gabbia_mm']

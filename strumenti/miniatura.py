@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apri_copertina  # noqa: E402
+from condivisi.uscite import cartella_di as cartella_uscite  # noqa: E402
 
 VERSIONE = '1.0'
 PT_MM = 25.4 / 72
@@ -250,7 +251,7 @@ def main(args):
     for suf in apri_copertina.SUFFISSI:                    # «x_copertina_anteprima.pdf» → «x»
         if os.path.basename(sorgente).endswith(suf):
             nome = os.path.basename(sorgente)[:-len(suf)]
-    cartella = os.path.join(os.path.dirname(sorgente), '%s – Miniatura' % nome)
+    cartella = os.path.join(cartella_uscite(sorgente), '%s – Miniatura' % nome)
     os.makedirs(cartella, exist_ok=True)
     base = os.path.join(cartella, nome)
     vetrina(front, genere, base + '_vetrina.png')

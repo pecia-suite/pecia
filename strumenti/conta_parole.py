@@ -19,6 +19,7 @@ import sys, os, re, json, glob, zipfile, tempfile, shutil, collections, datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pulisci
+from condivisi.uscite import cartella_di as cartella_uscite
 
 VERSIONE = '1.0'
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
@@ -154,7 +155,7 @@ def main(src, scelte):
     src = os.path.abspath(src)
     R = ['CONTA PAROLE – per il preventivo', 'Manoscritto: %s' % os.path.basename(src),
          'Data: %s' % datetime.date.today().strftime('%d/%m/%Y'), '']
-    out_path = os.path.splitext(src)[0] + '_preventivo.txt'
+    out_path = os.path.join(cartella_uscite(src), os.path.splitext(os.path.basename(src))[0] + '_preventivo.txt')
     tariffe = {}
     for k in ('tariffa_parole', 'tariffa_pagina', 'tariffa_immagine', 'tariffa_tabella'):
         v = (scelte.get(k) or '').replace('€', '').replace(',', '.').strip()

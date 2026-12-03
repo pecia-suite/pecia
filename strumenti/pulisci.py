@@ -25,6 +25,7 @@ import sys, os, re, json, zipfile, shutil, subprocess, datetime, collections, te
 from xml.sax.saxutils import escape
 from lxml import etree
 from condivisi import avanzamento
+from condivisi.uscite import cartella_di as cartella_uscite
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     import testo_check
@@ -2063,5 +2064,5 @@ if __name__ == '__main__':
     if len(args) == 3:
         out = args[2]
     else:
-        out = os.path.join(os.path.dirname(src), os.path.splitext(os.path.basename(src))[0] + ' – Pulisci')
+        out = os.path.join(cartella_uscite(src), os.path.splitext(os.path.basename(src))[0] + ' – Pulisci')
     print(main(src, prof, out, scelte))

@@ -12,6 +12,9 @@
 | Disinstalla (un componente) | Uninstall | Togli, Rimuovi | confermato | |
 | In corso | In progress | In lavorazione, Sto lavorando, Working | confermato | |
 | Seleziona un file | Select a file | Scegli un file per attivare il pulsante | confermato | |
+| Operazione (uno strumento usato su un file, riga sotto il file nella libreria) | Operation | Effetto, Passaggio, Azione | ★ da confermare | |
+| Aggiornata / Da rifare (stato di un'operazione) | Up to date / Out of date | Vecchia, Scaduta, Obsoleta, Da aggiornare | ★ da confermare | |
+| «‹Progetto› – Uscite» (cartella delle uscite di un progetto salvato) | «‹Project› – Output» | Risultati, Export, Esportazioni | ★ da confermare | |
 | Ruolo nel libro (di un file della libreria) | Role in the book | Tipo, Categoria (il tipo è l'estensione); mai solo «Ruolo» dove si parla di Profilo | ★ da confermare | |
 | Interno impaginato (ruolo: PDF o IDML dell'interno) | Typeset interior | Interno (da solo), Corpo del libro | ★ da confermare | |
 | Materiali (ruolo: foto dell'autore, logo, font) | Assets | Risorse, Allegati | ★ da confermare | |

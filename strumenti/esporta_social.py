@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageCms
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apri_copertina  # noqa: E402
+from condivisi.uscite import cartella_di as cartella_uscite  # noqa: E402
 
 VERSIONE = '1.0'
 # chiave: (nome, larghezza, altezza, fasce coperte in alto e in basso in px, peso massimo in MB o None)
@@ -184,7 +185,7 @@ def main(args):
     for suf in apri_copertina.SUFFISSI:
         if os.path.basename(sorgente).endswith(suf):
             nome = os.path.basename(sorgente)[:-len(suf)]
-    cartella = os.path.join(os.path.dirname(sorgente), '%s – Social' % nome)
+    cartella = os.path.join(cartella_uscite(sorgente), '%s – Social' % nome)
     os.makedirs(cartella, exist_ok=True)
     uscite, righe, note = [], [], []
     for chiave in formati:
